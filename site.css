@@ -953,16 +953,16 @@ main .doc li + li {
 
 .demo .meeting {
   position: absolute;
-  top: 9.5rem;
+  top: 8.5rem;
   right: 0;
-  width: min(19.5rem, 84%);
+  width: min(19rem, 57%);
 }
 
 .demo .notes {
   position: absolute;
   bottom: 0;
-  left: 5%;
-  width: min(19rem, 80%);
+  left: 0;
+  width: min(14.5rem, 42%);
 }
 
 .demo .state {
@@ -976,8 +976,8 @@ main .doc li + li {
 
 .demo .pill.rec {
   position: absolute;
-  top: 7rem;
-  right: 1rem;
+  top: 5.75rem;
+  right: 0.5rem;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1279,6 +1279,10 @@ main .doc li + li {
 
 /* The still frame: dictation done, the call recording and its notes. */
 @media (prefers-reduced-motion: reduce) {
+  .demo {
+    height: 34rem;
+  }
+
   .demo .dictate {
     display: none;
   }
