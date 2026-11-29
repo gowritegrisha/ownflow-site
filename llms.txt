@@ -2,15 +2,15 @@
 
 > Ownflow is free, unlimited dictation in every Mac app, and meeting notes without a bot (Apple silicon, macOS 14.4 or later). Speech is turned into text on your Mac. During a call, a small card shows the last lines and answers What to say next, Recap and Follow-up questions. No bot joins the call, and audio is not stored as a file.
 
-Ownflow is free for everyone during the test. Meetings and cloud features need a Google sign-in, with no invitation. An iPhone app is coming soon. Claude Desktop, Claude Code and Cursor can read your Ownflow meetings through a local, read-only MCP server.
+Dictation is free and unlimited. Every new account can try Pro free for 3 meeting hours or 7 days, with no card. Meetings and cloud features need a Google sign-in, with no invitation. An iPhone app is coming soon. Claude Desktop, Claude Code and Cursor can read your Ownflow meetings through a local, read-only MCP server.
 
 ## Product
 
-- [Home](https://ownflow.ai/): What Ownflow does: dictation in every Mac app, meeting notes before, during and after a call, and what leaves your Mac.
+- [Home](https://ownflow.ai/): What Ownflow does: dictation in every Mac app, meeting notes before, during and after a call, what leaves your Mac, and your notes in your AI.
 - [Meetings](https://ownflow.ai/meetings.html): How meeting notes work, where audio, transcripts and notes go, and how long they are kept.
 - [Connect your AI](https://ownflow.ai/connect-ai.html): Set up Claude Desktop, Claude Code or Cursor to read your Ownflow meetings. The five read-only tools, the trust model and the setup steps.
-- [Pricing](https://ownflow.ai/pricing.html): Free (dictation and one welcome meeting hour), Pro at €15 a month with 6 meeting hours, Business at €30 per user a month with 10. Nothing is billed during the test.
-- [Download](https://ownflow.ai/download.html): Install steps for the Mac app.
+- [Pricing](https://ownflow.ai/pricing.html): Free (dictation, and a Pro trial of 3 meeting hours or 7 days), Pro at €15 or $15 a month with 6 meeting hours and full history, Business at €30 or $30 per user a month with 10 hours and AI help in and after calls.
+- [Download](https://ownflow.ai/download.html): Ownflow 0.4.0 for Mac and its install steps.
 
 ## Trust and help
 
