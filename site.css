@@ -1693,6 +1693,7 @@ main .feat li {
 }
 
 .table-scroll {
+  position: relative;
   overflow-x: auto;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-card);
@@ -1711,6 +1712,18 @@ table.compare {
   border-top: 0;
   border-bottom: 1px solid var(--color-line);
   vertical-align: top;
+}
+
+.compare thead th:first-child {
+  width: 46%;
+}
+
+.compare thead th:not(:first-child) {
+  width: 18%;
+}
+
+.table-scroll + .fine {
+  margin-top: var(--space-3);
 }
 
 .compare thead th {
