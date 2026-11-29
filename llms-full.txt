@@ -26,7 +26,7 @@ Hold Option+Space in any Mac app, say what you want to write, and let go. Speech
 
 Turn on cleanup, and Ownflow drops the ums, keeps only your correction and fixes the punctuation. The recognized text is sent for cleanup and isn't stored. For example, "so um the launch is on the fourteenth, no, the fifteenth, and Maya owns the copy" becomes "The launch is on the fifteenth, and Maya owns the copy."
 
-Cleanup needs a free account. Without an account, Ownflow is dictation only, and your dictation stays on the Mac.
+Cleanup needs a Google sign-in, and it is part of Pro once billing starts. Without an account, Ownflow is dictation only, and your dictation stays on the Mac.
 
 Wherever your cursor is: Mail, Messages, Notes, your team chat, your docs, your AI assistant, your code editor, the browser.
 
