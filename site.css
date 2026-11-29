@@ -1379,7 +1379,7 @@ main .where li {
 
 .facts-row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
   gap: var(--space-4) var(--space-5);
   margin-top: 4.5rem;
 }
@@ -1391,9 +1391,48 @@ main .where li {
   font-weight: var(--weight-title);
 }
 
-.facts-row p {
+.facts-row p,
+.facts-row dd {
   margin: 0;
   color: var(--color-meta);
+}
+
+.facts-row dt {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  line-height: 1.25;
+}
+
+dl.facts-row {
+  margin-top: 0;
+  margin-bottom: var(--space-4);
+}
+
+.meeting-list {
+  gap: 0;
+  padding-block: 0.25rem;
+}
+
+.meeting-list div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--color-panel-line);
+}
+
+.meeting-list div:last-child {
+  border-bottom: 0;
+}
+
+.meeting-list time {
+  color: var(--color-panel-meta);
+}
+
+.shot .hero-rec {
+  top: -1rem;
+  right: 1rem;
 }
 
 /* ---------- What leaves your Mac ---------- */
@@ -1443,7 +1482,7 @@ main .steps li {
   gap: var(--space-3);
   margin-top: var(--space-section);
   padding: 4rem var(--space-4);
-  border-block: 1px solid var(--color-line);
+  border-top: 1px solid var(--color-line);
   text-align: center;
 }
 
@@ -2048,9 +2087,6 @@ button.btn {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .facts-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
 
   .site-footer {
     grid-template-columns: minmax(0, 1fr);
