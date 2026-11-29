@@ -65,16 +65,17 @@
   </header>
   <main id="content">
     <h1>Privacy</h1>
-    <p>Version 2026-11-29.1. This notice covers two things. First, the free Ownflow app for Mac, which you use without an account. Second, invited accounts, which add sign-in, cleanup, rewrite, meeting notes and screen questions. The part on invited accounts is tester notice 2026-11-29.1.</p>
+    <p>Version 2026-11-29.2. This notice covers two things. First, the free Ownflow app for Mac, which you use without an account. Second, Ownflow accounts, which add sign-in, cleanup, rewrite, meeting notes and screen questions, on the free plan or on the paid Pro and Business plans. The part on accounts is tester notice 2026-11-29.1, with paid plans and payments added.</p>
 
     <nav class="toc" aria-label="On this page">
       <ol>
         <li><a href="#free-app">The free app, without an account</a></li>
-        <li><a href="#accounts">Invited accounts</a></li>
+        <li><a href="#accounts">Accounts and plans</a></li>
         <li><a href="#responsible">Who is responsible</a></li>
         <li><a href="#accept">What you are being asked to accept</a></li>
         <li><a href="#purpose">What the app is for</a></li>
         <li><a href="#where">Where the data sits</a></li>
+        <li><a href="#payments">Paid plans and payments</a></li>
         <li><a href="#processors">Who else processes it</a></li>
         <li><a href="#retention">How long Ownflow keeps it</a></li>
         <li><a href="#rights">Your rights</a></li>
@@ -92,12 +93,14 @@
         <li><strong>A mail draft, only if you open one.</strong> Report a problem opens a draft in your own mail app. The draft holds the app version, the source SHA and the macOS version, and what you write. The app doesn't send it. You do, if you choose to.</li>
       </ul>
       <p>The dictation audio, the dictation text, your history and your dictionary stay on the Mac. Without an account there is no sign-in, no cleanup, and no usage or diagnostic events, apart from that one first open. GitHub and Supabase are listed under <a href="#processors">who else processes it</a>.</p>
-      <p>This website is hosted on GitHub Pages. When you visit it, GitHub receives your IP address and the page asked for. The site sets no cookies and has no analytics. If you ask for an invite with the form on the download page, your email address goes to Ownflow's database at Supabase, with a salted hash of your IP address so repeated requests can be limited. <a href="#purpose">What the app is for</a> and <a href="#retention">how long Ownflow keeps it</a> say how they are used and when they go.</p>
+      <p>This website is hosted on GitHub Pages. When you visit it, GitHub receives your IP address and the page asked for. The site sets no cookies. It counts visits only if you allow it, as the next paragraph says. If you ask for an invite with the form on the download page, your email address goes to Ownflow's database at Supabase, with a salted hash of your IP address so repeated requests can be limited. <a href="#purpose">What the app is for</a> and <a href="#retention">how long Ownflow keeps it</a> say how they are used and when they go.</p>
+      <p id="site-analytics"><strong>Site analytics, only if you allow it.</strong> On your first visit a banner asks whether the site may count your visit. Until you answer, and if you say no, nothing is sent and nothing is stored, except your answer, which stays in your browser so the banner doesn't ask again. If you say yes, the site loads PostHog from PostHog's EU cloud and sends it the pages you open and leave, the download button and other main buttons you click, the links to other sites you click, and the campaign tags (<code>utm_</code> parameters) in the link that brought you. PostHog adds what a browser sends with every page: the page address, the page you came from, the browser, operating system, screen size, language and time zone. A random ID in your browser's storage tells your visits apart. It holds no name or email address, and the site doesn't link it to an Ownflow account. PostHog uses your IP address to estimate your country and city, then discards the address. PostHog keeps the events for one year. If your browser sends Do Not Track or Global Privacy Control, the banner doesn't appear and nothing is counted. To change your answer, use Analytics at the foot of any page. Saying no there deletes what PostHog stored in your browser. Your answer is kept for 12 months. Then the banner asks again and the old ID is deleted. The lawful basis is your consent.</p>
+      <p>Buying a paid plan happens on ownflow.ai and on Stripe's checkout page. What that sends, and to whom, is in <a href="#payments">paid plans and payments</a>.</p>
       <p>The controller is Grisha, as in <a href="#responsible">who is responsible</a>. The contact details are in the <a href="legal.html">aviso legal</a>. To ask about your data, or for help, use the <a href="support.html">support page</a>. The same <a href="#rights">rights</a> apply to you without an account.</p>
     </section>
 
-    <h2 id="accounts">Invited accounts</h2>
-    <p>Meetings and cloud features are invite-only for now. The rest of this notice is the tester notice for invited accounts.</p>
+    <h2 id="accounts">Accounts and plans</h2>
+    <p>Meetings and cloud features need an Ownflow account, with a Google sign-in. Every account starts on the free plan, which includes one welcome meeting hour. The paid Pro and Business plans are bought on ownflow.ai through Stripe, as the <a href="terms.html">terms</a> say. The rest of this notice covers every account, on any plan, and the testers who joined during the beta.</p>
 
     <table class="summary">
       <caption class="sr-only">Where each kind of data sits, and how long Ownflow keeps it.</caption>
@@ -145,7 +148,7 @@
     <details class="fold" id="responsible" open>
       <summary>Who is responsible</summary>
       <div class="fold-body">
-        <p>The controller is Grisha, personally, until a company takes over before any paid use. Ownflow is not a company yet. The address for notices is in the <a href="legal.html">aviso legal</a>. Grisha accepted the tester notice text, version 2026-11-29.1, on 29 Nov 2026.</p>
+        <p>The controller is Grisha (Grigorii Grigorev), personally. He sells Ownflow as an autónomo (sole trader) in Spain. Ownflow is not a company. His tax id and the address for notices are in the <a href="legal.html">aviso legal</a>. Grisha accepted the tester notice text, version 2026-11-29.1, on 29 Nov 2026.</p>
         <p>To ask for access, correction, a copy, deletion, or help, use the <a href="support.html">support page</a>. The support address will be a mailbox on ownflow.ai. This notice doesn't name it. The app doesn't send email or chat messages on its own. Don't put a recording, a transcript, a screenshot, or a password in the message. Say what broke, and the app version if you have it.</p>
       </div>
     </details>
@@ -161,12 +164,13 @@
       <summary>What the app is for</summary>
       <div class="fold-body">
         <ul>
-          <li>Sign you in with Google and keep your tester account.</li>
+          <li>Sign you in with Google and keep your account.</li>
           <li>Dictate on your Mac, including when the cloud is unavailable.</li>
           <li>Send dictation text for cleanup, and selected text for rewrite, when you are online.</li>
           <li>Record a call you start, transcribe it, and draft notes.</li>
           <li>Answer a question about a window on your screen. That uses a vision model.</li>
-          <li>Count usage so the beta can stay on the current free plans.</li>
+          <li>Count usage to apply your plan: the free welcome hour, and the pause of meetings for the rest of a day after very heavy use.</li>
+          <li>Sell and run a paid plan: the checkout, the trial, renewals, plan changes, failed payments, refunds and cancelling, and keep the billing records the law asks for. <a href="#payments">Paid plans and payments</a> says what this uses.</li>
           <li>The Mac app tells Ownflow when you reach a few points in using it, so the operator can see how far each group of testers gets and whether people come back. These are: each onboarding screen you reach, your first dictation, your first rewrite, your first paste into another app, the practice meeting, a meeting starting, a meeting ending (with its length as one of six ranges, such as 15 to 30 minutes), an update to a new app version (the old and new version numbers), and opening the app, at most once a day. Each record is the event, a number or two, your account, and the time. It never holds what you said or wrote, a meeting title, the app you were in, your email or any other text. The operator sees only counts of testers per group and week, next to how many accounts signed in. This starts once you accept this notice. You can turn it off in the app, in Settings, About, Privacy, "Product events". These records are part of your export and are deleted with your account.</li>
           <li>Before you sign in, the app counts its first open on your Mac once, with a random install id made on your Mac that holds no name or email. It sends that id, the day and the app version only after you accept this notice in the app, and when you sign in, the day of that first open joins your account once; Ownflow doesn't store which install id is yours.</li>
           <li>Let you ask for help without attaching the contents of a dictation or a meeting.</li>
@@ -223,6 +227,11 @@
               <td><span class="cell-label">In the cloud</span><span class="cell-value">Google receives the sign-in (openid, email, profile). The beta project stores the account.</span></td>
             </tr>
             <tr>
+              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Paid plan and payments</span></th>
+              <td><span class="cell-label">On your Mac</span><span class="cell-value">No card or billing details.</span></td>
+              <td><span class="cell-label">In the cloud</span><span class="cell-value">Stripe holds your card or wallet details and your billing details. Ownflow's database holds your Stripe customer and subscription ids, the plan, the currency, the status and its dates, as <a href="#payments">paid plans and payments</a> says. Never a card number.</span></td>
+            </tr>
+            <tr>
               <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Calendar events, from the calendars you turn on</span></th>
               <td><span class="cell-label">On your Mac</span><span class="cell-value">Yes. For the next 12 hours: title, start and end, call link, location, and attendee names and emails, in a file in your account's folder. Event notes are read to find a call link and are not stored.</span></td>
               <td><span class="cell-label">In the cloud</span><span class="cell-value">No. When you record a meeting, its title and the names you use for speakers are saved with that meeting, as for any meeting.</span></td>
@@ -249,6 +258,16 @@
             </tr>
           </tbody>
         </table>
+      </div>
+    </details>
+
+    <details class="fold" id="payments" open>
+      <summary>Paid plans and payments</summary>
+      <div class="fold-body">
+        <p>You buy Pro or Business on ownflow.ai, signed in with Google, and pay on Stripe's checkout page. Stripe is the payment processor. It collects what a payment needs: your name, email address, billing address and country, your card or wallet details (card, Apple Pay, Google Pay or Link), a tax id if you give one, and the device and network details its fraud checks use. Card numbers go to Stripe only. Ownflow never receives or stores them.</p>
+        <p>Ownflow's database, at Supabase in Frankfurt, keeps your Stripe customer id and subscription id, the plan, the currency, the status (trial, active, payment failed, cancelled), the trial and billing period dates, a scheduled plan change, and the date of a failed payment. It reads the billing country once, to check that the sale is to the EU or the US, and doesn't store it apart from Stripe's notice. Stripe sends Ownflow signed notices of each change. Ownflow stores each notice as Stripe sent it, which can include your billing name, email and address, and deletes its contents 30 days after it is processed. Ownflow uses these records to give you the plan you paid for, to send the trial reminder and payment prompts in the app and on the site, and to answer refund requests and disputes.</p>
+        <p>Stripe calculates and collects VAT and US sales tax from your billing address. Each payment gets an invoice and receipt from Stripe, issued in Grisha's name. "Manage billing" on your account page opens Stripe's billing portal for your card, your invoices and cancelling.</p>
+        <p>The lawful basis is the contract with you, and for the billing records, the tax and accounting duties the law gives the seller. When you delete your account, the subscription is cancelled first. The Stripe customer id, the subscription record and the invoices then stay as a minimal finance record, no longer tied to your account, for as long as Spanish tax and commercial law requires. Nothing else about you stays.</p>
       </div>
     </details>
 
@@ -298,7 +317,19 @@
           <p><span class="k">Region</span> Not pinned to Frankfurt by Ownflow.</p>
           <p><span class="k">Training and retention</span> GitHub receives the download requests, with your IP address. It gets no dictation, account or meeting data from Ownflow.</p>
         </article>
-        <p>The evidence, with the page addresses, is in the processor register that ships next to this file in the Ownflow source. Provider lists change. The provider pages were read on 1 Nov 2026, and Anthropic's on 16 Nov 2026. The 2 Nov changes are the vision model, zero data retention, the Mac backups, and account export and deletion.</p>
+        <article class="proc">
+          <h3>Stripe</h3>
+          <p><span class="k">Role</span> Payments for Pro and Business: the checkout page, cards and wallets, subscriptions, the trial charge and renewals, refunds, invoices and receipts, VAT and sales tax calculation (Stripe Tax), fraud checks, and the billing portal. It gets the billing details listed under <a href="#payments">paid plans and payments</a>. It gets no dictation, meeting or screen data from Ownflow.</p>
+          <p><span class="k">Region</span> Not pinned to Frankfurt by Ownflow. Stripe's privacy policy for Ireland, updated 20 Nov 2026, says Stripe transfers data to countries including the United States and India, under the EU standard contractual clauses, and that Stripe, LLC takes part in the EU-U.S. Data Privacy Framework. Its data processing agreement, updated 28 Sep 2026, allows transfers worldwide, including to Stripe, LLC in the US.</p>
+          <p><span class="k">Training and retention</span> For Ownflow's payments, Stripe processes the data under its agreement with Ownflow. Its privacy policy says it also uses payment data for its own purposes where the law allows, such as security and preventing fraud, and keeps data for as long as it provides the service and longer where tax, accounting or anti-fraud duties require. The card-issuing bank is a separate controller.</p>
+        </article>
+        <article class="proc">
+          <h3>PostHog</h3>
+          <p><span class="k">Role</span> Website analytics on ownflow.ai, only for visitors who allow it in the banner. The app doesn't use it.</p>
+          <p><span class="k">Region</span> PostHog's EU cloud, which PostHog's docs say is hosted in Frankfurt. PostHog Inc. is a US company.</p>
+          <p><span class="k">Training and retention</span> PostHog keeps the events for one year on the plan this project uses. The project discards IP addresses after the country and city lookup.</p>
+        </article>
+        <p>The evidence, with the page addresses, is in the processor register that ships next to this file in the Ownflow source. Provider lists change. The provider pages were read on 1 Nov 2026, Anthropic's on 16 Nov 2026, PostHog's on 28 Nov 2026, and Stripe's on 29 Nov 2026. The 2 Nov changes are the vision model, zero data retention, the Mac backups, and account export and deletion.</p>
       </div>
     </details>
 
@@ -380,6 +411,21 @@
               <td><span class="cell-label">Today</span><span class="cell-value">A daily job deletes requests older than 90 days. A salted hash of the website visitor's IP address is kept so repeated requests can be limited. The hash is not the IP address itself. The active database drops it within about two hours. Decided addresses are deleted when Grisha decides.</span></td>
             </tr>
             <tr>
+              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Billing records: Stripe customer and subscription ids, plan, status, dates, invoices</span></th>
+              <td><span class="cell-label">Intended period</span><span class="cell-value">As long as Spanish tax and commercial law requires.</span></td>
+              <td><span class="cell-label">Today</span><span class="cell-value">Kept when the account is deleted, with the link to your account removed. Stripe keeps its own copy under its own policy.</span></td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Stripe's notices to Ownflow</span></th>
+              <td><span class="cell-label">Intended period</span><span class="cell-value">Contents 30 days after processing.</span></td>
+              <td><span class="cell-label">Today</span><span class="cell-value">The daily job empties each notice 30 days after it was processed. The event id and type stay, so a late duplicate is still recognised.</span></td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Site analytics events, if you allowed them</span></th>
+              <td><span class="cell-label">Intended period</span><span class="cell-value">One year.</span></td>
+              <td><span class="cell-label">Today</span><span class="cell-value">PostHog's free plan deletes events after one year.</span></td>
+            </tr>
+            <tr>
               <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Database backups</span></th>
               <td><span class="cell-label">Intended period</span><span class="cell-value">Seven days on the operator's Mac.</span></td>
               <td><span class="cell-label">Today</span><span class="cell-value">Supabase does not take a daily backup of a free project. A launchd job on the operator's Mac runs at 03:15 local. It dumps the <code>public</code>, <code>private</code>, and <code>auth</code> schemas with <code>pg_dump</code>. The files sit in the operator's home folder (<code>ownflow-backups</code>). Files older than seven days are deleted. A dump is restored only into a local database, never into the live project. Before that restore is treated as usable, it runs <code>private.replay_account_deletions()</code>, so a deleted account is not brought back. If a deletion record still has an export file path, the restore is not treated as usable. Storage files are not inside a database dump.</span></td>
@@ -412,9 +458,9 @@
           <li>There isn't a hidden mode. The panel steps aside when the screen is captured. It isn't invisible.</li>
           <li>It doesn't accept Supabase, Deepgram, Groq or Anthropic terms or DPAs on the controller's behalf.</li>
           <li>It doesn't claim the service is EU-only.</li>
-          <li>It doesn't add an analytics product. Product events stay in Ownflow's own database. Diagnostic detail is versions, error codes and timings, not contents.</li>
+          <li>It doesn't add an analytics product to the app. Product events stay in Ownflow's own database. The website's analytics, only with your consent, are described under <a href="#site-analytics">site analytics</a>. Diagnostic detail is versions, error codes and timings, not contents.</li>
         </ul>
-        <p>Source version 2026-11-29.1. It builds on 2026-11-19.1. It adds product events in the app, the first open counted before sign-in with a random install id, and their 12-month retention. The controller accepted the tester notice text, version 2026-11-29.1, on 29 Nov 2026. Provider pages were read on 1 Nov 2026.</p>
+        <p>Page version 2026-11-29.2. It builds on 2026-11-29.1, the tester notice the controller accepted on 29 Nov 2026, and keeps all of it. It drops the invite-only wording, names the seller as an autónomo, and adds paid plans and payments through Stripe, and the website analytics with consent through PostHog. 2026-11-29.1 added product events in the app, the first open counted before sign-in with a random install id, and their 12-month retention. Provider pages were read on 1 Nov 2026.</p>
         <p>This isn't a company privacy policy, and it isn't legal advice.</p>
       </div>
     </details>
