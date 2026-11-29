@@ -29,6 +29,10 @@ const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Conte
 const REAL_POSTHOG = process.env.POSTHOG_ARRAY_JS || "";
 const HAVE_CHROME = fs.existsSync(CHROME);
 const KEY = "phc_test_key";
+// The consent version analytics.js writes today, so a bump doesn't need a test edit.
+const CONSENT_VERSION = Number(
+  /const CONSENT_VERSION = (\d+);/.exec(fs.readFileSync(path.join(SITE, "analytics.js"), "utf8"))[1]
+);
 const PAGES = [
   "index.html",
   "meetings.html",
@@ -399,7 +403,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     assert.equal(await page.js(BANNER), null);
     const saved = JSON.parse(await page.js("localStorage.getItem('ownflow_analytics_consent')"));
     assert.equal(saved.choice, "denied");
-    assert.equal(saved.version, 1);
+    assert.equal(saved.version, CONSENT_VERSION);
     for (const name of ["index.html", "download.html", "meetings.html"]) {
       await page.open(`${base}/on/${name}`);
       await page.wait(250);
@@ -549,7 +553,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
         assert.equal(await page.js(BANNER), null);
         assert.equal(await page.js(FOOTER_BUTTON), null);
         await page.js(
-          "localStorage.setItem('ownflow_analytics_consent', JSON.stringify({ choice: 'granted', version: 1, saved_at: new Date().toISOString() }))"
+          `localStorage.setItem('ownflow_analytics_consent', JSON.stringify({ choice: 'granted', version: ${CONSENT_VERSION}, saved_at: new Date().toISOString() }))`
         );
         await page.reload();
         await page.wait(250);
@@ -579,8 +583,8 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
 
   test("consent: a choice older than a year, or from another version, asks again and drops PostHog's old ID", async () => {
     for (const saved of [
-      { choice: "granted", version: 1, saved_at: new Date(Date.now() - 400 * 86400000).toISOString() },
-      { choice: "granted", version: 0, saved_at: new Date().toISOString() },
+      { choice: "granted", version: CONSENT_VERSION, saved_at: new Date(Date.now() - 400 * 86400000).toISOString() },
+      { choice: "granted", version: CONSENT_VERSION - 1, saved_at: new Date().toISOString() },
       "not json",
     ]) {
       await fresh();
