@@ -65,7 +65,7 @@
   </header>
   <main id="content">
     <h1>Privacy</h1>
-    <p>Version 2026-11-19.1. This notice covers two things. First, the free Ownflow app for Mac, which you use without an account. Second, invited accounts, which add sign-in, cleanup, rewrite, meeting notes and screen questions. The part on invited accounts is tester notice 2026-11-19.1.</p>
+    <p>Version 2026-11-29.1. This notice covers two things. First, the free Ownflow app for Mac, which you use without an account. Second, invited accounts, which add sign-in, cleanup, rewrite, meeting notes and screen questions. The part on invited accounts is tester notice 2026-11-29.1.</p>
 
     <nav class="toc" aria-label="On this page">
       <ol>
@@ -84,13 +84,14 @@
 
     <section id="free-app">
       <h2>The free app, without an account</h2>
-      <p>Dictation is recognised on your Mac. Without an account, the app makes only two kinds of request, and nothing else. It also opens a mail draft, but only if you ask.</p>
+      <p>Dictation is recognised on your Mac. Without an account, the app makes only two kinds of request on its own, and a third only if you accept it. It also opens a mail draft, but only if you ask.</p>
       <ul>
         <li><strong>The speech model download.</strong> The first run downloads the speech model, and choosing another model downloads that one. The file comes from Ownflow's releases on GitHub. If GitHub fails, it comes from Ownflow's model storage at Supabase in Frankfurt. Like any download, the server sees your IP address and the file asked for.</li>
         <li><strong>The update check.</strong> When it checks for updates, the app asks GitHub whether a newer version exists, and downloads it from GitHub if there is one. GitHub sees your IP address and the request.</li>
+        <li><strong>The first open, only if you accept.</strong> The app asks whether it may count its first open on your Mac. If you accept, it sends Ownflow, once, a random install id made on your Mac, the day of the first open and the app version, to Ownflow's database at Supabase in Frankfurt. The id holds no name or email, and nothing else goes with it. If you sign in later, the day of that first open joins your account once; Ownflow doesn't store which install id is yours. You can turn this off in the app, in Settings, About, Privacy, "Product events".</li>
         <li><strong>A mail draft, only if you open one.</strong> Report a problem opens a draft in your own mail app. The draft holds the app version, the source SHA and the macOS version, and what you write. The app doesn't send it. You do, if you choose to.</li>
       </ul>
-      <p>The dictation audio, the dictation text, your history and your dictionary stay on the Mac. Without an account there is no sign-in, no cleanup, and no usage or diagnostic events. GitHub and Supabase are listed under <a href="#processors">who else processes it</a>.</p>
+      <p>The dictation audio, the dictation text, your history and your dictionary stay on the Mac. Without an account there is no sign-in, no cleanup, and no usage or diagnostic events, apart from that one first open. GitHub and Supabase are listed under <a href="#processors">who else processes it</a>.</p>
       <p>This website is hosted on GitHub Pages. When you visit it, GitHub receives your IP address and the page asked for. The site sets no cookies and has no analytics. If you ask for an invite with the form on the download page, your email address goes to Ownflow's database at Supabase, with a salted hash of your IP address so repeated requests can be limited. <a href="#purpose">What the app is for</a> and <a href="#retention">how long Ownflow keeps it</a> say how they are used and when they go.</p>
       <p>The controller is Grisha, as in <a href="#responsible">who is responsible</a>. The contact details are in the <a href="legal.html">aviso legal</a>. To ask about your data, or for help, use the <a href="support.html">support page</a>. The same <a href="#rights">rights</a> apply to you without an account.</p>
     </section>
@@ -144,7 +145,7 @@
     <details class="fold" id="responsible" open>
       <summary>Who is responsible</summary>
       <div class="fold-body">
-        <p>The controller is Grisha, personally, until a company takes over before any paid use. Ownflow is not a company yet. The address for notices is in the <a href="legal.html">aviso legal</a>. Grisha accepted the tester notice text, version 2026-11-19.1, on 20 Nov 2026.</p>
+        <p>The controller is Grisha, personally, until a company takes over before any paid use. Ownflow is not a company yet. The address for notices is in the <a href="legal.html">aviso legal</a>. Grisha accepted the tester notice text, version 2026-11-29.1, on 29 Nov 2026.</p>
         <p>To ask for access, correction, a copy, deletion, or help, use the <a href="support.html">support page</a>. The support address will be a mailbox on ownflow.ai. This notice doesn't name it. The app doesn't send email or chat messages on its own. Don't put a recording, a transcript, a screenshot, or a password in the message. Say what broke, and the app version if you have it.</p>
       </div>
     </details>
@@ -152,7 +153,7 @@
     <details class="fold" id="accept" open>
       <summary>What you are being asked to accept</summary>
       <div class="fold-body">
-        <p>The controller accepted the tester notice text, version 2026-11-19.1, on 20 Nov 2026. You tell the other people on the call yourself. The app won't tell them.</p>
+        <p>The controller accepted the tester notice text, version 2026-11-29.1, on 29 Nov 2026. You tell the other people on the call yourself. The app won't tell them.</p>
       </div>
     </details>
 
@@ -166,6 +167,8 @@
           <li>Record a call you start, transcribe it, and draft notes.</li>
           <li>Answer a question about a window on your screen. That uses a vision model.</li>
           <li>Count usage so the beta can stay on the current free plans.</li>
+          <li>The Mac app tells Ownflow when you reach a few points in using it, so the operator can see how far each group of testers gets and whether people come back. These are: each onboarding screen you reach, your first dictation, your first rewrite, your first paste into another app, the practice meeting, a meeting starting, a meeting ending (with its length as one of six ranges, such as 15 to 30 minutes), an update to a new app version (the old and new version numbers), and opening the app, at most once a day. Each record is the event, a number or two, your account, and the time. It never holds what you said or wrote, a meeting title, the app you were in, your email or any other text. The operator sees only counts of testers per group and week, next to how many accounts signed in. This starts once you accept this notice. You can turn it off in the app, in Settings, About, Privacy, "Product events". These records are part of your export and are deleted with your account.</li>
+          <li>Before you sign in, the app counts its first open on your Mac once, with a random install id made on your Mac that holds no name or email. It sends that id, the day and the app version only after you accept this notice in the app, and when you sign in, the day of that first open joins your account once; Ownflow doesn't store which install id is yours.</li>
           <li>Let you ask for help without attaching the contents of a dictation or a meeting.</li>
           <li>Read the calendars you turn on in macOS Calendar, and a Google account you connect (read-only), so the app knows your upcoming meetings. It never changes your calendar.</li>
           <li>Notice a Zoom, Meet, Teams or Slack call and ask whether to record it. It never starts on its own.</li>
@@ -238,6 +241,11 @@
               <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Usage and diagnostic events</span></th>
               <td><span class="cell-label">On your Mac</span><span class="cell-value">Usage events are not stored on the Mac.</span></td>
               <td><span class="cell-label">In the cloud</span><span class="cell-value">Counts, timings and error events. Event details are numbers, not the contents of a meeting.</span></td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Product events</span></th>
+              <td><span class="cell-label">On your Mac</span><span class="cell-value">A random install id, the day of the first open, the notice version you accepted, and which events were already sent, in a small file in the app's folder.</span></td>
+              <td><span class="cell-label">In the cloud</span><span class="cell-value">The events listed under <a href="#purpose">what the app is for</a>, with your account and the time. Before sign-in, only the first open: the install id, the day and the app version, with no account.</span></td>
             </tr>
           </tbody>
         </table>
@@ -337,6 +345,11 @@
               <td><span class="cell-label">Today</span><span class="cell-value">The daily job does not delete them yet. Event payloads are numbers.</span></td>
             </tr>
             <tr>
+              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Product events and first opens</span></th>
+              <td><span class="cell-label">Intended period</span><span class="cell-value">12 months.</span></td>
+              <td><span class="cell-label">Today</span><span class="cell-value">The daily job deletes product events, and first opens counted before sign-in, older than 12 months.</span></td>
+            </tr>
+            <tr>
               <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Dictionary</span></th>
               <td><span class="cell-label">Intended period</span><span class="cell-value">Until you delete the term or the account.</span></td>
               <td><span class="cell-label">Today</span><span class="cell-value">The daily job does not delete terms.</span></td>
@@ -399,9 +412,9 @@
           <li>There isn't a hidden mode. The panel steps aside when the screen is captured. It isn't invisible.</li>
           <li>It doesn't accept Supabase, Deepgram, Groq or Anthropic terms or DPAs on the controller's behalf.</li>
           <li>It doesn't claim the service is EU-only.</li>
-          <li>It doesn't add an analytics product. Diagnostic detail is versions, error codes and timings, not contents.</li>
+          <li>It doesn't add an analytics product. Product events stay in Ownflow's own database. Diagnostic detail is versions, error codes and timings, not contents.</li>
         </ul>
-        <p>Source version 2026-11-19.1. It builds on 2026-11-04.2. It adds calendars, call detection and AI agents you connect, names Anthropic for screen questions and for meeting-card help with "Include screen", and says the Google sign-in app has been In production since 15 Nov 2026. The controller accepted the tester notice text, version 2026-11-19.1, on 20 Nov 2026. Provider pages were read on 1 Nov 2026.</p>
+        <p>Source version 2026-11-29.1. It builds on 2026-11-19.1. It adds product events in the app, the first open counted before sign-in with a random install id, and their 12-month retention. The controller accepted the tester notice text, version 2026-11-29.1, on 29 Nov 2026. Provider pages were read on 1 Nov 2026.</p>
         <p>This isn't a company privacy policy, and it isn't legal advice.</p>
       </div>
     </details>
