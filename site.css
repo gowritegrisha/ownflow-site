@@ -529,6 +529,168 @@ main .tiers li li {
   font-weight: 600;
 }
 
+/* Checkout and account (billing.js). One filled button per view: the rest
+   are edge-outlined with ink text, like the header's Download. */
+.btn-secondary,
+button.btn.btn-secondary {
+  border: 1px solid var(--color-edge);
+  background: transparent;
+  color: var(--color-ink);
+}
+
+.btn-secondary:visited {
+  color: var(--color-ink);
+}
+
+.btn-secondary:hover {
+  background: var(--color-wash);
+}
+
+.tiers > li {
+  display: flex;
+  flex-direction: column;
+}
+
+.tiers > li > ul {
+  flex: 1 0 auto;
+}
+
+.tiers .tier-act {
+  margin: var(--space-4) 0 var(--space-2);
+}
+
+.tiers .tier-act .btn {
+  width: 100%;
+}
+
+.tiers .fine {
+  margin: 0;
+  color: var(--color-meta);
+}
+
+.tiers > li.is-picked {
+  border-color: var(--color-edge);
+}
+
+.currency-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block: var(--space-4) 0;
+}
+
+.currency-switch button {
+  min-height: var(--control);
+  padding: 0 1rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-meta);
+  font: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.currency-switch button[aria-pressed="true"] {
+  border-color: var(--color-edge);
+  background: var(--color-wash);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.billing-who {
+  margin-top: var(--space-3);
+  color: var(--color-meta);
+  font-size: 0.9375rem;
+}
+
+.billing-who strong {
+  color: var(--color-ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.billing-who p {
+  margin: 0;
+}
+
+.billing-message {
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-edge);
+  border-radius: var(--radius-control);
+}
+
+.billing-message[data-tone="error"] {
+  border-color: var(--color-warning);
+}
+
+.billing-message p {
+  margin: 0;
+}
+
+.billing-message .btn {
+  margin-top: var(--space-3);
+  white-space: normal;
+  text-align: center;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+
+.link-button[aria-disabled="true"],
+.btn[aria-disabled="true"] {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.plan-box {
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-window);
+  background: var(--color-side);
+}
+
+.plan-box > :last-child {
+  margin-bottom: 0;
+}
+
+.plan-name {
+  font-family: var(--font-display);
+  font-size: var(--text-section);
+  font-weight: var(--weight-title);
+  line-height: var(--leading-title);
+}
+
+.plan-alert {
+  font-weight: 600;
+}
+
+.plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-block: var(--space-4) var(--space-3);
+}
+
+.plan-confirm {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+
+[hidden] {
+  display: none !important;
+}
+
 /* Code in text and in snippets. */
 :not(pre) > code {
   padding: 0.1em 0.35em;
