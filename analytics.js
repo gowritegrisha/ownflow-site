@@ -38,7 +38,7 @@
   if (privacySignalOn()) return;
 
   const CONSENT_KEY = "ownflow_analytics_consent";
-  const CONSENT_VERSION = 1;
+  const CONSENT_VERSION = 2;
   const CONSENT_MAX_AGE_DAYS = 365;
   const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
   const DOWNLOAD_PATH = /\/releases\/(?:latest\/)?download\/|\.dmg$/i;
