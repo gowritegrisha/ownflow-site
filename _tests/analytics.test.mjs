@@ -504,8 +504,8 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
       "home-header_download",
       "home-hero_download",
       "home-meetings_link",
-      "home-connect_ai_link",
       "home-close_download",
+      "home-pricing_link",
     ]);
     await page.js("document.querySelectorAll('[data-cta-id]').forEach((el) => el.click())");
     assert.deepEqual(
