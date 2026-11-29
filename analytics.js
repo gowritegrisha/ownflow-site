@@ -28,7 +28,7 @@
   // The one switch. Set posthog_key to the project API key (phc_...) of the
   // PostHog EU project, and only after privacy.html describes analytics.
   const SITE_ANALYTICS_CONFIG = {
-    posthog_key: "",
+    posthog_key: "phc_rnhUHsg4rhukztqRhULcXmzv7bRfJDDgEDcwHP4M5wDJ",
     posthog_api_host: "https://eu.i.posthog.com",
     posthog_ui_host: "https://eu.posthog.com",
   };

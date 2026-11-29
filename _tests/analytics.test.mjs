@@ -6,7 +6,7 @@
 // default); without Chrome every test is skipped. Jekyll does not publish
 // folders that start with "_", so this file is not on the site.
 //
-// The pages are served from 127.0.0.1. /off/ is the repo as committed. /on/
+// The pages are served from 127.0.0.1. /off/ is the repo with the key emptied. /on/
 // is a temporary copy with a test key, and PostHog's API host pointed at /ph/
 // on the same server, so nothing leaves the Mac. /ph/static/array.js is a fake
 // PostHog that records every call in window.__ph. Set POSTHOG_ARRAY_JS to the
@@ -23,6 +23,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 
+let offRoot;
 const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const REAL_POSTHOG = process.env.POSTHOG_ARRAY_JS || "";
@@ -90,15 +91,25 @@ function copySite(dest) {
   });
 }
 
+// A copy of the site with the key emptied: what every page does while tracking is off.
+function switchOff(root) {
+  const file = path.join(root, "analytics.js");
+  const text = fs.readFileSync(file, "utf8");
+  const key = /posthog_key: "[^"]*",/g;
+  assert.equal((text.match(key) || []).length, 1, "analytics.js: expected one posthog_key");
+  fs.writeFileSync(file, text.replace(key, 'posthog_key: "",'));
+}
+
 function switchOn(root, port) {
   const file = path.join(root, "analytics.js");
   let text = fs.readFileSync(file, "utf8");
   const swaps = [
-    ['posthog_key: "",', `posthog_key: "${KEY}",`],
-    ['posthog_api_host: "https://eu.i.posthog.com",', `posthog_api_host: "http://127.0.0.1:${port}/ph",`],
+    // The key may be empty (tracking off) or the live project key.
+    [/posthog_key: "[^"]*",/g, `posthog_key: "${KEY}",`],
+    [/posthog_api_host: "https:\/\/eu\.i\.posthog\.com",/g, `posthog_api_host: "http://127.0.0.1:${port}/ph",`],
   ];
   for (const [from, to] of swaps) {
-    assert.equal(text.split(from).length, 2, `analytics.js: expected one ${from}`);
+    assert.equal((text.match(from) || []).length, 1, `analytics.js: expected one ${from}`);
     text = text.replace(from, to);
   }
   fs.writeFileSync(file, text);
@@ -142,7 +153,7 @@ function startServer(onRoot) {
         return;
       }
       const [, scope, ...rest] = url.pathname.split("/");
-      const root = scope === "off" ? SITE : scope === "on" ? onRoot() : null;
+      const root = scope === "off" ? offRoot : scope === "on" ? onRoot() : null;
       const file = root && path.join(root, rest.join("/") || "index.html");
       if (!file || !file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
         res.writeHead(404);
@@ -294,6 +305,9 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
   let base;
 
   before(async () => {
+    offRoot = fs.mkdtempSync(path.join(os.tmpdir(), "ownflow-analytics-off-"));
+    copySite(offRoot);
+    switchOff(offRoot);
     onRoot = fs.mkdtempSync(path.join(os.tmpdir(), "ownflow-analytics-site-"));
     copySite(onRoot);
     srv = await startServer(() => onRoot);
@@ -307,6 +321,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     await chrome?.close();
     srv?.server.close();
     if (onRoot) fs.rmSync(onRoot, { recursive: true, force: true });
+    if (offRoot) fs.rmSync(offRoot, { recursive: true, force: true });
   });
 
   async function fresh() {
@@ -339,7 +354,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     assert.ok(await page.until(`${CALLS}.some((c) => c[0] === "init")`), "PostHog initialised");
   }
 
-  test("off: the committed pages load nothing, store nothing and show no banner", async () => {
+  test("off: with no key the pages load nothing, store nothing and show no banner", async () => {
     for (const name of PAGES) {
       await fresh();
       await page.open(`${base}/off/${name}`);
