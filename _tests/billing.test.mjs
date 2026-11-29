@@ -257,7 +257,18 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
     await page.wait(250);
     assert.equal(await page.js("document.querySelectorAll('[data-checkout]').length"), 2);
     assert.match(await page.js("document.querySelector('h1').textContent"), /Pricing/);
-    assert.doesNotMatch(await page.js("document.body.textContent"), /during the test|€90/);
+    assert.doesNotMatch(await page.js("document.body.textContent"), /during the test|€90|7-day|Card needed|40 h|extra hours|welcome meeting hour/i);
+    assert.match(await page.js("document.body.textContent"), /3 meeting hours or 7 days/);
+    assert.match(await page.js("document.body.textContent"), /6 meeting hours a month/);
+    assert.match(await page.js("document.body.textContent"), /10 meeting hours a month per user/);
+    assert.match(await page.js("document.body.textContent"), /last 30 days/);
+    // "Download for free" is the one call to action: every filled button and every card button is the download.
+    assert.deepEqual(
+      await page.js("[...document.querySelectorAll('main .btn')].map((b) => [b.textContent, b.classList.contains('btn-secondary')])"),
+      [["Download for free", false], ["Download for free", true], ["Download for free", true]]
+    );
+    assert.deepEqual(await page.js("[...document.querySelectorAll('[data-checkout]')].map((b) => b.textContent)"), ["Get Pro", "Get Business"]);
+    assert.equal(await page.js("document.querySelector('[data-checkout]').classList.contains('link-button')"), true);
     assert.equal(await page.js("typeof window.supabase"), "undefined");
     assert.ok(!srv.log.some((r) => r.path === "/sb/supabase.js"), "no supabase-js");
     assert.deepEqual(apiCalls(), []);
@@ -300,12 +311,26 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
     assert.equal(await page.js("document.querySelector('[data-currency=usd]').getAttribute('aria-pressed')"), "true");
     await page.js("document.querySelector('[data-currency=eur]').click()");
     assert.equal(await page.js("document.querySelector('[data-price-of=pro]').textContent"), "€15");
-    assert.match(await page.js("document.querySelector('[data-trial-note=pro]').textContent"), /then €15 a month/);
     await page.reload();
     assert.equal(await page.js("document.querySelector('[data-price-of=pro]').textContent"), "€15", "choice kept");
   });
 
-  test("pricing: Start 7-day trial signed out asks Google, back to /pricing", async () => {
+  test("pricing: the Mac app's ?plan=pro makes Get Pro the one filled button", async () => {
+    await fresh();
+    await page.open(`${base}/pricing?plan=pro`);
+    assert.ok(await page.js("document.querySelector('[data-plan-card=pro]').classList.contains('is-picked')"));
+    assert.deepEqual(
+      await page.js("[...document.querySelectorAll('main .btn:not(.btn-secondary)')].map((b) => b.textContent)"),
+      ["Get Pro"]
+    );
+    assert.equal(await page.js("document.querySelector('[data-plan-card=pro] [data-download]')"), null, "no download on the picked card");
+    assert.equal(await page.js("document.querySelector('[data-buy=pro]').textContent"), "Use the Google account you use in the app.");
+    await page.js("document.querySelector('[data-checkout=pro]').click()");
+    assert.ok(await page.until(`${SB_CALLS}.some((c) => c[0] === "signInWithOAuth")`), "sign-in started");
+    assert.deepEqual(JSON.parse(await page.js("sessionStorage.getItem('ownflow_pending_checkout')")), { plan_id: "pro", currency: "eur" });
+  });
+
+  test("pricing: Get Business signed out asks Google, back to /pricing", async () => {
     await fresh();
     await page.open(`${base}/pricing`);
     await page.js("document.querySelector('[data-checkout=business]').click()");
@@ -384,7 +409,8 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
       body: { error: { code: "subscription_exists", message: "x" } },
     };
     await page.open(`${base}/pricing`);
-    assert.ok(await page.until("document.querySelector('[data-checkout=pro]').textContent === 'Choose Pro'"), "no trial label");
+    assert.ok(await page.until("!document.querySelector('[data-billing-who]').hidden"), "signed-in line");
+    assert.equal(await page.js("document.querySelector('[data-checkout=pro]').textContent"), "Get Pro", "no trial label");
     await page.js("document.querySelector('[data-checkout=pro]').click()");
     assert.ok(await page.until(`${MESSAGE}.includes("already has a plan")`));
     assert.equal(await page.js("document.querySelector('[data-billing-message] a').getAttribute('href')"), "account.html");
@@ -462,13 +488,16 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
     assert.equal(signIn.options.redirectTo, `${base}/account`);
   });
 
-  test("account: Free with the trial on offer", async () => {
+  test("account: Free points to the Pro taste in the app, with no card", async () => {
     await fresh({ session: SESSION });
     srv.state.stub["GET /billing/status"] = { status: 200, body: { subscription: null, trial_available: true, stale: false } };
     await page.open(`${base}/account`);
     assert.ok(await page.until("document.querySelector('.plan-name')"));
     assert.equal(await page.js("document.querySelector('.plan-name').textContent"), "Free");
-    assert.match(await page.js("document.querySelector('[data-plan-box]').textContent"), /free for 7 days/);
+    const freeBox = await page.js("document.querySelector('[data-plan-box]').textContent");
+    assert.match(freeBox, /last 30 days/);
+    assert.match(freeBox, /Try Pro free in the Mac app for 3 meeting hours or 7 days, with no card/);
+    assert.doesNotMatch(freeBox, /welcome|trial/i);
   });
 
   test("account: trialing Pro, upgrade asks first, then change_plan; Manage billing opens the portal", async () => {
@@ -483,9 +512,10 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
     assert.ok(await page.until("document.querySelector('.plan-name')"));
     const box = "document.querySelector('[data-plan-box]').textContent";
     assert.equal(await page.js("document.querySelector('.plan-name').textContent"), "Pro");
-    assert.match(await page.js(box), /Trial until 6 Dec 2026\. Then €15 a month/);
+    assert.match(await page.js(box), /€15 a month\. First payment on 6 Dec 2026\./);
+    assert.doesNotMatch(await page.js(box), /trial/i);
     await page.js("document.querySelector('[data-action=ask_change][data-plan=business]').click()");
-    assert.match(await page.js(box), /Business starts now and your trial still ends on 6 Dec 2026\. Then €30 a month/);
+    assert.match(await page.js(box), /Business starts now\. Your first payment stays on 6 Dec 2026, at €30 a month\./);
     assert.equal(apiCalls().filter((r) => r.method === "POST").length, 0, "nothing changed before confirming");
     await page.js("document.querySelector('.plan-confirm [data-action=change_plan]').click()");
     assert.ok(await page.until(`${MESSAGE}.includes("You're on Business now")`));
@@ -535,7 +565,7 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
     assert.ok(await page.until(`${MESSAGE}.includes("no billing yet")`));
   });
 
-  test("done: the session id leaves the address bar; confirming, then 'Your trial has started' and checkout_done once", async () => {
+  test("done: the session id leaves the address bar; confirming, then 'Pro is on' and checkout_done once", async () => {
     await fresh({ session: SESSION, analytics: true });
     srv.state.stub["GET /billing/status"] = [
       { status: 200, body: { subscription: null, trial_available: true, stale: false } },
@@ -544,12 +574,12 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
     await page.open(`${base}/billing/done?session_id=cs_test_123`);
     assert.equal(await page.js("location.search"), "");
     assert.equal(await page.js("document.querySelector('[data-done-title]').textContent"), "Confirming your payment");
-    assert.ok(await page.until("document.querySelector('[data-done-title]').textContent === 'Your trial has started'", 8000));
-    assert.match(await page.js("document.querySelector('[data-done-detail]').textContent"), /until 6 Dec 2026\. Then €15 a month/);
+    assert.ok(await page.until("document.querySelector('[data-done-title]').textContent === 'Pro is on'", 8000));
+    assert.match(await page.js("document.querySelector('[data-done-detail]').textContent"), /€15 a month\. Your first payment is on 6 Dec 2026\./);
     assert.equal(await page.js("document.querySelector('[data-done-email]').textContent"), "name@example.com");
     assert.deepEqual(await page.js("window.__events"), [["checkout_done", { plan_id: "pro", currency: "eur", status: "trialing" }]]);
     await page.reload();
-    assert.ok(await page.until("document.querySelector('[data-done-title]').textContent === 'Your trial has started'", 8000));
+    assert.ok(await page.until("document.querySelector('[data-done-title]').textContent === 'Pro is on'", 8000));
     assert.deepEqual(await page.js("window.__events"), [], "not sent again on reload");
     // The page's links work from the billing/ folder.
     assert.equal(await page.js("document.querySelector('[data-cta-id=billing_done-download]').href"), `${base}/download.html`);

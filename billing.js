@@ -6,8 +6,8 @@
  * - Sign-in is Google through the app's own Supabase project, so the same
  *   Google account is the same Ownflow account. supabase-js comes from a
  *   pinned jsDelivr build with a subresource integrity hash, and only when it
- *   is needed: on the pricing page that is a click on "Start 7-day trial" or a
- *   sign-in already stored in this browser. A visitor who only reads the
+ *   is needed: on the pricing page that is a click on "Get Pro" or "Get Business"
+ *   or a sign-in already stored in this browser. A visitor who only reads the
  *   pricing page loads nothing from another host and stores nothing.
  * - Supabase sends the browser back with ?code=… (PKCE). This script takes the
  *   code out of the address bar before anything else runs, so it never reaches
@@ -57,7 +57,7 @@
     forbidden: "Sign in with Google to buy a plan.",
     account_disabled: "This account is disabled. Write to support if you think that's a mistake.",
     subscription_exists: "This account already has a plan. Change it on your account page.",
-    subscription_missing: "This account has no billing yet. Start a trial on the pricing page.",
+    subscription_missing: "This account has no billing yet. Choose a plan on the pricing page.",
     billing_not_configured: "Payments aren't open yet. Try again later.",
     unavailable: "Payments are unavailable for a moment. Try again in a few minutes.",
     sign_in_failed: "Sign-in didn't finish. Try again.",
@@ -434,33 +434,39 @@
       renderPlans();
     }
 
+    // "Download for free" is the page's one call to action. Buying is a small
+    // "Already on Ownflow? Get Pro" link; the free Pro taste starts in the app.
     function renderPlans() {
       const held = state.status && state.status.subscription;
-      const trial = !state.status || state.status.trial_available;
       document.querySelectorAll("[data-checkout]").forEach((button) => {
         const planId = button.getAttribute("data-checkout");
-        const note = document.querySelector('[data-trial-note="' + planId + '"]');
-        const price = priceOf(planId, state.currency);
+        const lead = document.querySelector('[data-buy="' + planId + '"] [data-buy-lead]');
         if (held) {
           button.textContent = held.plan_id === planId ? "Your plan" : "Change plan";
-          if (note) note.textContent = "Manage your plan on your account page.";
-        } else if (trial) {
-          button.textContent = "Start 7-day trial";
-          if (note) {
-            note.textContent =
-              "Free for 7 days, then " + price + " a month. Card needed. Cancel before the trial ends and you pay nothing.";
-          }
+          if (lead) lead.textContent = held.plan_id === planId ? "On your account: " : "On " + planName(held.plan_id) + " now? ";
         } else {
-          button.textContent = "Choose " + planName(planId);
-          if (note) note.textContent = price + " a month, charged today. This account already had its trial.";
+          button.textContent = "Get " + planName(planId);
+          if (lead) lead.textContent = "Already on Ownflow? ";
         }
       });
     }
 
+    // The Mac app's Upgrade link (?plan=pro|business) comes from someone who
+    // already has the app, so that card's buy link takes the download's place
+    // as the one filled button, and the other downloads turn secondary.
     function pickPlanFromLink() {
       const planId = (landing.plan || "").toLowerCase();
+      if (!PLANS[planId]) return;
       const card = document.querySelector('[data-plan-card="' + planId + '"]');
-      if (card) card.classList.add("is-picked");
+      const buy = card && card.querySelector("[data-checkout]");
+      const act = card && card.querySelector(".tier-act");
+      if (!card || !buy || !act) return;
+      card.classList.add("is-picked");
+      document.querySelectorAll("[data-download]").forEach((link) => link.classList.add("btn-secondary"));
+      buy.className = "btn";
+      act.replaceChildren(buy);
+      const row = card.querySelector('[data-buy="' + planId + '"]');
+      if (row) row.replaceChildren("Use the Google account you use in the app.");
     }
 
     async function loadStatus() {
@@ -590,8 +596,8 @@
       else if (name === "sign_out") signOut();
     });
 
-    renderCurrency();
     pickPlanFromLink();
+    renderCurrency();
 
     (async function boot() {
       const pending = readPending();
@@ -660,11 +666,11 @@
       if (!sub) {
         planBox.appendChild(el("p", { class: "plan-name", text: "Free" }));
         planBox.appendChild(
-          line("Dictation, history and search on your Mac, connecting your own AI, and one welcome meeting hour.")
+          line("Unlimited dictation on your Mac, and meeting history and your own AI for the last 30 days.")
         );
         planBox.appendChild(
           el("p", {}, [
-            status.trial_available ? "Try Pro or Business free for 7 days. " : "Add Pro or Business any time. ",
+            "Try Pro free in the Mac app for 3 meeting hours or 7 days, with no card. Pro keeps your full history. ",
             el("a", { href: pricingHref(), text: "See plans" }),
           ])
         );
@@ -685,8 +691,8 @@
         planBox.appendChild(
           line(
             sub.cancel_at_period_end
-              ? "Trial, cancelled. " + planName(sub.plan_id) + " stays until " + trialEnd + ", and you won't be charged."
-              : "Trial until " + trialEnd + "." + (price ? " Then " + price + " a month, charged automatically." : "")
+              ? "Cancelled. " + planName(sub.plan_id) + " stays until " + trialEnd + ", and you won't be charged."
+              : (price ? price + " a month. " : "") + "First payment on " + trialEnd + "."
           )
         );
       } else if (sub.status === "active") {
@@ -776,9 +782,9 @@
       if (up && sub.status === "trialing") {
         text =
           planName(planId) +
-          " starts now and your trial still ends on " +
+          " starts now. Your first payment stays on " +
           formatDate(sub.trial_end) +
-          ". Then " +
+          ", at " +
           price +
           " a month.";
       } else if (up) {
@@ -942,15 +948,11 @@
       const price = priceOf(sub.plan_id, sub.currency);
       if (sub.status === "trialing") {
         show(
-          "Your trial has started",
-          planName(sub.plan_id) +
-            " is yours until " +
-            formatDate(sub.trial_end) +
-            "." +
-            (price ? " Then " + price + " a month, unless you cancel before." : "")
+          planName(sub.plan_id) + " is on",
+          (price ? price + " a month. " : "") + "Your first payment is on " + formatDate(sub.trial_end) + "."
         );
       } else {
-        show("Payment received", "You're on " + planName(sub.plan_id) + ".");
+        show(planName(sub.plan_id) + " is on", "Payment received.");
       }
       const key = [sub.plan_id, sub.currency, sub.status].join("-");
       if (storageGet(window.sessionStorage, DONE_SENT_KEY) !== key) {
