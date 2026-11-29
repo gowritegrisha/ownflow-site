@@ -2063,6 +2063,12 @@ button.btn {
   white-space: nowrap;
 }
 
+/* analytics.js adds this button to the footer list; match the links. */
+.site-footer .analytics-footer-button {
+  min-height: var(--control);
+  font-size: 0.9375rem;
+}
+
 /* ---------- Narrow windows ---------- */
 
 /* Four links and the button need about 52rem. Below it, the links fold into the menu. */
