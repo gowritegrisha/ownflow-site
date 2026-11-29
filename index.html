@@ -40,21 +40,21 @@
     {
       "@type": "Offer",
       "name": "Free",
-      "description": "Unlimited dictation on your Mac and one welcome meeting hour.",
+      "description": "Unlimited dictation on your Mac, and a free Pro trial of 3 meeting hours or 7 days with no card.",
       "price": "0",
       "priceCurrency": "EUR"
     },
     {
       "@type": "Offer",
       "name": "Pro",
-      "description": "6 meeting hours a month and full meeting history, per month.",
+      "description": "6 meeting hours a month and full meeting history while subscribed, per month.",
       "price": "15",
       "priceCurrency": "EUR"
     },
     {
       "@type": "Offer",
       "name": "Business",
-      "description": "10 meeting hours a month and in-call help, per user per month.",
+      "description": "10 meeting hours a month per user, with AI help in and after your calls, per user per month.",
       "price": "30",
       "priceCurrency": "EUR"
     }
@@ -112,7 +112,7 @@
       "name": "What happens at the limit?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Dictation has no limit. Meeting notes come in hours: one welcome hour on Free, 6 hours a month on Pro and 10 on Business. Ownflow never stops a meeting part-way. You get a note at 80% of your hours, after the meeting, and a call that runs past them still gets its notes. Nothing is billed during the test."
+        "text": "Dictation has no limit. Meeting notes come in hours: 6 a month on Pro and 10 per user on Business, and every new account can try Pro free for 3 meeting hours or 7 days. Ownflow never stops a meeting part-way: a call that runs past your hours finishes, and you still get the notes. If Pro's hours run out before the month ends, you can move up to Business."
       }
     },
     {
@@ -391,16 +391,31 @@
       <p>Without an account, Ownflow is dictation only, and your dictation stays on the Mac. What's stored, and for how long, is in the <a href="privacy.html">privacy notice</a>.</p>
     </section>
 
-    <!-- "Your notes in your AI" (Ownflow for agents) is left out: the build on
-         the download page is the 0.2.0 test build, which doesn't have it. Add the
-         section here once a release build with Settings > Agents is published. -->
+    <!-- Ownflow for agents ships in 0.4.0 (CHANGELOG.md, built with OWNFLOW_MCP=1).
+         This PR merges only once 0.4.0 is on the download page. -->
+    <section class="band wide" id="your-ai" aria-labelledby="your-ai-title">
+      <div class="split">
+        <div>
+          <p class="kicker">Your notes in your AI</p>
+          <h2 id="your-ai-title">Ask your AI about yesterday's call</h2>
+          <p>Turn on Ownflow for agents in Settings › Agents, and AI apps you connect on this Mac, such as Claude Desktop, Claude Code or Cursor, can read your ended meetings and your dictionary. Ask them what you promised in a call, or have them turn it into tickets, with no copy and paste.</p>
+          <p><a href="connect-ai.html" data-cta-id="home-connect_ai_link">Connect your AI</a></p>
+        </div>
+        <ul class="points">
+          <li><strong>Off until you turn it on</strong>Until then, no agent can read anything.</li>
+          <li><strong>Read-only</strong>Agents can read your meetings. They can't change anything or hear audio.</li>
+          <li><strong>You choose about the other people's words</strong>Including whether agents may read what the others said.</li>
+          <li><strong>Remove any app</strong>Its next request is refused.</li>
+        </ul>
+      </div>
+    </section>
 
     <!-- A note from Grisha goes here: four or five sentences in Grisha's own words.
          Not written yet. Never invent it. -->
 
     <section class="teaser wide" aria-labelledby="teaser-title">
       <h2 id="teaser-title">Dictation is free. Meeting notes start free.</h2>
-      <p>Your first meeting hour is on us. Then try Pro for 3 meeting hours or 7 days, with no card. During the test, everything is free.</p>
+      <p>Free is the trial: every new account can try Pro for 3 meeting hours or 7 days, whichever comes first. No card, so nothing is charged when it ends.</p>
       <div class="acts">
         <a class="btn btn-big" href="download.html" data-cta-id="home-close_download">Download for free</a>
         <a class="text-link" href="pricing.html" data-cta-id="home-pricing_link">See pricing</a>
@@ -427,7 +442,7 @@
       </details>
       <details>
         <summary>What happens at the limit?</summary>
-        <p>Dictation has no limit. Meeting notes come in hours: one welcome hour on Free, 6 hours a month on Pro and 10 on Business. Ownflow never stops a meeting part-way. You get a note at 80% of your hours, after the meeting, and a call that runs past them still gets its notes. Nothing is billed during the test.</p>
+        <p>Dictation has no limit. Meeting notes come in hours: 6 a month on Pro and 10 per user on Business, and every new account can try Pro free for 3 meeting hours or 7 days. Ownflow never stops a meeting part-way: a call that runs past your hours finishes, and you still get the notes. If Pro's hours run out before the month ends, you can move up to Business.</p>
       </details>
       <details>
         <summary>Which Macs does it run on?</summary>
