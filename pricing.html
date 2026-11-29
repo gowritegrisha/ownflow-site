@@ -3,21 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ownflow pricing: free dictation, meeting notes from €15 a month</title>
-  <meta name="description" content="Dictation on your Mac is free and unlimited. Free includes a welcome meeting hour, Pro is €15 a month with 6 meeting hours, Business €30 per user with 10. Nothing is billed during the test.">
+  <title>Ownflow pricing: free dictation, Pro and Business</title>
+  <meta name="description" content="Dictation on your Mac is free, and every new account can try Pro free for 3 meeting hours or 7 days, with no card. Pro is €15 or $15 a month with 6 meeting hours and full history; Business is €30 or $30 per user with 10 hours and AI help in and after your calls.">
   <link rel="canonical" href="https://ownflow.ai/pricing.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Ownflow">
-  <meta property="og:title" content="Ownflow pricing: free dictation, meeting notes from €15 a month">
-  <meta property="og:description" content="Dictation on your Mac is free and unlimited. Free includes a welcome meeting hour, Pro is €15 a month with 6 meeting hours, Business €30 per user with 10. Nothing is billed during the test.">
+  <meta property="og:title" content="Ownflow pricing: free dictation, Pro and Business">
+  <meta property="og:description" content="Dictation on your Mac is free, and every new account can try Pro free for 3 meeting hours or 7 days, with no card. Pro is €15 or $15 a month with 6 meeting hours and full history; Business is €30 or $30 per user with 10 hours and AI help in and after your calls.">
   <meta property="og:url" content="https://ownflow.ai/pricing.html">
   <meta property="og:image" content="https://ownflow.ai/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Ownflow: your voice-first work buddy.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Ownflow pricing: free dictation, meeting notes from €15 a month">
-  <meta name="twitter:description" content="Dictation on your Mac is free and unlimited. Free includes a welcome meeting hour, Pro is €15 a month with 6 meeting hours, Business €30 per user with 10. Nothing is billed during the test.">
+  <meta name="twitter:title" content="Ownflow pricing: free dictation, Pro and Business">
+  <meta name="twitter:description" content="Dictation on your Mac is free, and every new account can try Pro free for 3 meeting hours or 7 days, with no card. Pro is €15 or $15 a month with 6 meeting hours and full history; Business is €30 or $30 per user with 10 hours and AI help in and after your calls.">
   <meta name="twitter:image" content="https://ownflow.ai/og.png">
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#f7f5f0">
@@ -61,54 +61,67 @@
   <main id="content">
     <div class="page-head wide">
       <h1>Pricing</h1>
-      <p>Dictation is free on every plan. Pay for meeting hours and your full meeting history. Monthly, in euros, VAT included.</p>
-      <p class="test-line">During the test, nothing is billed and every plan is free.</p>
+      <p>Dictation is free on every plan. Pay for meeting hours and full history. Monthly, cancel any time.</p>
+      <!-- billing.js (PR #7) drives the currency switch and the two "Already on
+           Ownflow?" rows below. They stay hidden until billing.js is on the page. -->
+      <div class="currency-switch" role="group" aria-label="Currency" hidden>
+        <button type="button" data-currency="eur" aria-pressed="true">Euro €</button>
+        <button type="button" data-currency="usd" aria-pressed="false">US dollar $</button>
+      </div>
+      <div class="billing-who" data-billing-who hidden></div>
+      <div class="billing-message" data-billing-message role="status" aria-live="polite" hidden></div>
     </div>
 
     <ul class="plans wide">
-      <li>
-        <div class="plan-head"><h2>Free</h2><p>Dictation for everyone, and a first taste of meeting notes</p></div>
+      <li data-plan-card="free">
+        <div class="plan-head"><h2>Free</h2><p>Dictation for everyone, and a first taste of meeting notes.</p></div>
         <div class="plan-body">
-          <p class="price"><b>€0</b><span>for good</span></p>
-          <a class="btn" href="download.html" data-cta-id="pricing-free_download">Download for free</a>
-          <p class="hours">1 welcome meeting hour<small>Once, with every feature on</small></p>
+          <p class="price"><b data-free-price>€0</b> <span>forever</span></p>
+          <p class="tier-act"><a class="btn" href="download.html" data-download data-cta-id="pricing-free_download">Download for free</a></p>
+          <p class="hours">Try Pro free<small>3 meeting hours or 7 days, whichever comes first</small></p>
           <ul class="feat">
             <li>Unlimited dictation on your Mac</li>
-            <li>Your dictionary of names and terms</li>
-            <li>Meeting notes from the last 30 days</li>
-            <li>Try Pro free: 3 meeting hours or 7 days</li>
+            <li>Meeting history from the last 30 days</li>
+            <li>Connect your own AI (MCP), last 30 days</li>
           </ul>
+          <p class="fine">No card, nothing to cancel.</p>
         </div>
       </li>
-      <li>
-        <div class="plan-head"><h2>Pro</h2><p>For one person with a few calls a week</p></div>
+      <li data-plan-card="pro">
+        <div class="plan-head"><h2>Pro</h2><p>For one person with a few calls a week.</p></div>
         <div class="plan-body">
-          <p class="price"><b>€15</b><span>a month</span></p>
-          <a class="btn btn-quiet" href="download.html" data-cta-id="pricing-pro_download">Download for free</a>
-          <p class="hours">6 meeting hours a month<small>Need more? Add hours</small></p>
+          <p class="price"><b data-price-of="pro">€15</b> <span data-tax-line>per month, VAT included</span></p>
+          <p class="tier-act"><a class="btn btn-secondary" href="download.html" data-download data-cta-id="pricing-pro_download">Download for free</a></p>
+          <p class="hours">6 meeting hours a month<small>Need more? Move up to Business</small></p>
           <ul class="feat">
             <li>Everything in Free</li>
-            <li>Full meeting history</li>
+            <li>Full meeting history, kept while you're subscribed</li>
+            <li>Meeting transcripts and notes</li>
             <li>Dictation cleanup and rewrite</li>
           </ul>
+          <p class="fine" data-buy="pro" hidden><span data-buy-lead>Already on Ownflow? </span><button type="button" class="link-button" data-checkout="pro" data-cta-id="pricing-pro_checkout">Get Pro</button></p>
         </div>
       </li>
-      <li>
-        <div class="plan-head"><h2>Business</h2><p>For people who spend the day in calls</p></div>
+      <li data-plan-card="business">
+        <div class="plan-head"><h2>Business</h2><p>For people who spend the day in calls. Priced per user.</p></div>
         <div class="plan-body">
-          <p class="price"><b>€30</b><span>per user a month</span></p>
-          <a class="btn btn-quiet" href="download.html" data-cta-id="pricing-business_download">Download for free</a>
-          <p class="hours">10 meeting hours a month per user<small>Need more? Add hours</small></p>
+          <p class="price"><b data-price-of="business">€30</b> <span data-tax-line>per month, VAT included</span></p>
+          <p class="tier-act"><a class="btn btn-secondary" href="download.html" data-download data-cta-id="pricing-business_download">Download for free</a></p>
+          <p class="hours">10 meeting hours a month per user<small>For each person on the plan</small></p>
           <ul class="feat">
             <li>Everything in Pro</li>
-            <li>In-call help on the meeting card</li>
-            <li>A picture of your screen with a question in a call</li>
-            <li>One bill for several people</li>
+            <li>Follow-up drafts and AI briefs</li>
+            <li>In-call help, screen questions and assist chat</li>
+            <li>Ask across all your meetings</li>
           </ul>
+          <p class="fine" data-buy="business" hidden><span data-buy-lead>Already on Ownflow? </span><button type="button" class="link-button" data-checkout="business" data-cta-id="pricing-business_checkout">Get Business</button></p>
         </div>
       </li>
     </ul>
-    <p class="plans-note wide">Every new account can try Pro free for 3 meeting hours or 7 days, whichever comes first. No card, and nothing to cancel.</p>
+    <div class="plans-note wide">
+      <p>Free is the trial: every new account can try Pro free for 3 meeting hours or 7 days, whichever comes first, in the Mac app. We don't ask for a card, so nothing is charged when it ends.</p>
+      <p>On Free the app shows your last 30 days. Pro and Business keep your full history for as long as you're subscribed. If Pro's 6 meeting hours run out before the month ends, you can move up to Business for 10. Dictation has no limit on any plan.</p>
+    </div>
 
     <section class="band wide" id="compare" aria-labelledby="compare-title">
       <h2 id="compare-title">Compare plans</h2>
@@ -120,48 +133,46 @@
           <tbody>
             <tr class="sec"><th scope="colgroup" colspan="4">Dictation</th></tr>
             <tr><th scope="row">Dictation in any Mac app</th><td>Unlimited</td><td>Unlimited</td><td>Unlimited</td></tr>
-            <tr><th scope="row">Your dictionary of names and terms</th><td><span class="yes" role="img" aria-label="Included"></span></td><td><span class="yes" role="img" aria-label="Included"></span></td><td><span class="yes" role="img" aria-label="Included"></span></td></tr>
-            <tr><th scope="row">Cleanup and rewrite</th><td class="no">–<span class="sr-only">Not included</span></td><td><span class="yes" role="img" aria-label="Included"></span></td><td><span class="yes" role="img" aria-label="Included"></span></td></tr>
+            <tr><th scope="row">Dictation cleanup and rewrite</th><td class="no">–<span class="sr-only">Not included</span></td><td><span class="yes" role="img" aria-label="Included"></span></td><td><span class="yes" role="img" aria-label="Included"></span></td></tr>
             <tr class="sec"><th scope="colgroup" colspan="4">Meetings</th></tr>
-            <tr><th scope="row">Meeting hours</th><td>1 welcome hour<small>once</small></td><td>6 a month</td><td>10 a month<small>per user</small></td></tr>
-            <tr><th scope="row">Extra hours</th><td class="no">–<span class="sr-only">Not included</span></td><td>Add any time<small>price to be set</small></td><td>Add any time<small>price to be set</small></td></tr>
-            <tr><th scope="row">Notes and a Me and Them transcript, with no bot in the call</th><td>Welcome hour</td><td><span class="yes" role="img" aria-label="Included"></span></td><td><span class="yes" role="img" aria-label="Included"></span></td></tr>
-            <tr><th scope="row">In-call help: What to say next, Recap, Follow-up questions</th><td>Welcome hour</td><td class="no">–<span class="sr-only">Not included</span></td><td><span class="yes" role="img" aria-label="Included"></span></td></tr>
-            <tr><th scope="row">A picture of your screen with a question in a call</th><td>Welcome hour</td><td class="no">–<span class="sr-only">Not included</span></td><td><span class="yes" role="img" aria-label="Included"></span></td></tr>
-            <tr class="sec"><th scope="colgroup" colspan="4">History</th></tr>
-            <tr><th scope="row">Meeting history in the app</th><td>Last 30 days<small>older notes stored, not deleted</small></td><td>Full</td><td>Full</td></tr>
-            <tr><th scope="row">Search your meetings</th><td>Last 30 days</td><td>Full</td><td>Full</td></tr>
+            <tr><th scope="row">Meeting hours</th><td>Pro trial<small>3 hours or 7 days</small></td><td>6 a month</td><td>10 a month<small>per user</small></td></tr>
+            <tr><th scope="row">Meeting transcripts and notes, with no bot in the call</th><td>Pro trial</td><td><span class="yes" role="img" aria-label="Included"></span></td><td><span class="yes" role="img" aria-label="Included"></span></td></tr>
+            <tr><th scope="row">In-call help, screen questions and assist chat</th><td class="no">–<span class="sr-only">Not included</span></td><td class="no">–<span class="sr-only">Not included</span></td><td><span class="yes" role="img" aria-label="Included"></span></td></tr>
+            <tr><th scope="row">Follow-up drafts and AI briefs</th><td class="no">–<span class="sr-only">Not included</span></td><td class="no">–<span class="sr-only">Not included</span></td><td><span class="yes" role="img" aria-label="Included"></span></td></tr>
+            <tr><th scope="row">Ask across all your meetings</th><td class="no">–<span class="sr-only">Not included</span></td><td class="no">–<span class="sr-only">Not included</span></td><td><span class="yes" role="img" aria-label="Included"></span></td></tr>
+            <tr class="sec"><th scope="colgroup" colspan="4">History and your AI</th></tr>
+            <tr><th scope="row">Meeting history in the app</th><td>Last 30 days</td><td>Full<small>while subscribed</small></td><td>Full<small>while subscribed</small></td></tr>
+            <tr><th scope="row">Connect your own AI (MCP)</th><td>Last 30 days</td><td>Full history</td><td>Full history</td></tr>
             <tr class="sec"><th scope="colgroup" colspan="4">Billing</th></tr>
             <tr><th scope="row">Monthly, cancel any time</th><td class="no">–<span class="sr-only">Not included</span></td><td><span class="yes" role="img" aria-label="Included"></span></td><td><span class="yes" role="img" aria-label="Included"></span></td></tr>
-            <tr><th scope="row">One bill for several people</th><td class="no">–<span class="sr-only">Not included</span></td><td class="no">–<span class="sr-only">Not included</span></td><td><span class="yes" role="img" aria-label="Included"></span></td></tr>
-            <tr><th scope="row">iPhone app (coming soon)</th><td>Free</td><td>Included</td><td>Included</td></tr>
+            <tr><th scope="row">Priced per user</th><td class="no">–<span class="sr-only">Not included</span></td><td class="no">–<span class="sr-only">Not included</span></td><td><span class="yes" role="img" aria-label="Included"></span></td></tr>
           </tbody>
         </table>
       </div>
-      <p class="fine">Full history means every meeting Ownflow still keeps: transcripts are deleted after 90 days and notes after 12 months, as the <a href="privacy.html">privacy notice</a> says. Hours and prices are a draft and can still change before billing starts.</p>
+      <p class="fine">Euro prices include VAT. Dollar prices are plus US sales tax where it applies. We sell in the EU and the US. You can cancel any time and keep the plan to the end of the paid month. The first payment is refunded in full if you ask within 14 days. Details are in the <a href="terms.html">terms</a>; what each feature stores, and for how long, is in the <a href="privacy.html">privacy notice</a>.</p>
     </section>
 
     <section class="band wide faq" id="faq" aria-labelledby="faq-title">
       <h2 id="faq-title">Questions</h2>
       <details open>
         <summary>What happens at the limit?</summary>
-        <p>We never stop a meeting part-way. At 80% of your hours you see a note in the app, after the meeting. If a call runs past your hours, it finishes and you still get the notes. After that you can add hours, move to a bigger plan or wait for the next month. Dictation has no limit on any plan.</p>
+        <p>We never stop a meeting part-way. If a call runs past your hours, it finishes and you still get the notes. If Pro's 6 meeting hours run out before the month ends, you can move up to Business for 10, or wait for the next month. Dictation has no limit on any plan.</p>
       </details>
       <details>
         <summary>Is there a free trial?</summary>
-        <p>Free is the trial. You get one welcome meeting hour with every feature on, and then you can try Pro free for 3 meeting hours or 7 days, whichever comes first. We don't ask for a card, so there's nothing to cancel.</p>
+        <p>Free is the trial. Every new account can try Pro free in the Mac app for 3 meeting hours or 7 days, whichever comes first. We don't ask for a card, so nothing is charged when it ends.</p>
       </details>
       <details>
         <summary>What happens to my notes after 30 days on Free?</summary>
-        <p>They're stored, not deleted. The app shows the last 30 days, and older notes come back when you move to Pro or Business.</p>
+        <p>The app shows your last 30 days on Free. Pro and Business keep your full history for as long as you're subscribed.</p>
       </details>
       <details>
-        <summary>Is anything billed during the test?</summary>
-        <p>No. During the test every plan is free, and meetings and cloud features need only a Google sign-in. We'll say on this page before billing starts.</p>
+        <summary>How do I buy a plan?</summary>
+        <p>Download Ownflow and start in the Mac app. Buying a plan signs you in with Google: use the same Google account as in the Mac app, so the plan lands on your account. Payment runs through Stripe.</p>
       </details>
       <details>
         <summary>Can I cancel? Do you refund?</summary>
-        <p>Cancel any time from your account. Your plan runs to the end of the month you paid for. If you ask within 14 days of your first payment, we refund it in full.</p>
+        <p>Cancel any time. You keep the plan to the end of the paid month. The first payment is refunded in full if you ask within 14 days.</p>
       </details>
       <details>
         <summary>Does a bot join my calls? What leaves my Mac?</summary>
@@ -171,15 +182,6 @@
         <summary>Is there an iPhone app?</summary>
         <p>Not yet. iPhone is coming soon.</p>
       </details>
-    </section>
-
-    <section class="teaser wide" aria-labelledby="close-title">
-      <h2 id="close-title">Try Ownflow on your next call.</h2>
-      <p>It's free to start, and dictation stays free.</p>
-      <div class="acts">
-        <a class="btn btn-big" href="download.html" data-cta-id="pricing-close_download">Download for free</a>
-      </div>
-      <p class="fine">Apple silicon, macOS 14.4+ · no card · dictation needs no account</p>
     </section>
   </main>
   <footer class="site-footer">
