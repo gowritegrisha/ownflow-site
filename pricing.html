@@ -62,9 +62,9 @@
     <div class="page-head wide">
       <h1>Pricing</h1>
       <p>Dictation is free on every plan. Pay for meeting hours and full history. Monthly, cancel any time.</p>
-      <!-- billing.js (PR #7) drives the currency switch and the two "Already on
-           Ownflow?" rows below. They stay hidden until billing.js is on the page. -->
-      <div class="currency-switch" role="group" aria-label="Currency" hidden>
+      <!-- billing.js drives the currency switch, the sign-in line, the message
+           box and the two "Already on Ownflow?" rows below. -->
+      <div class="currency-switch" role="group" aria-label="Currency">
         <button type="button" data-currency="eur" aria-pressed="true">Euro €</button>
         <button type="button" data-currency="usd" aria-pressed="false">US dollar $</button>
       </div>
@@ -99,7 +99,7 @@
             <li>Meeting transcripts and notes</li>
             <li>Dictation cleanup and rewrite</li>
           </ul>
-          <p class="fine" data-buy="pro" hidden><span data-buy-lead>Already on Ownflow? </span><button type="button" class="link-button" data-checkout="pro" data-cta-id="pricing-pro_checkout">Get Pro</button></p>
+          <p class="fine" data-buy="pro"><span data-buy-lead>Already on Ownflow? </span><button type="button" class="link-button" data-checkout="pro" data-cta-id="pricing-pro_checkout">Get Pro</button></p>
         </div>
       </li>
       <li data-plan-card="business">
@@ -114,7 +114,7 @@
             <li>In-call help, screen questions and assist chat</li>
             <li>Ask across all your meetings</li>
           </ul>
-          <p class="fine" data-buy="business" hidden><span data-buy-lead>Already on Ownflow? </span><button type="button" class="link-button" data-checkout="business" data-cta-id="pricing-business_checkout">Get Business</button></p>
+          <p class="fine" data-buy="business"><span data-buy-lead>Already on Ownflow? </span><button type="button" class="link-button" data-checkout="business" data-cta-id="pricing-business_checkout">Get Business</button></p>
         </div>
       </li>
     </ul>
@@ -204,6 +204,7 @@
     </nav>
   </footer>
   <script src="site.js"></script>
+  <script src="billing.js"></script>
   <script src="analytics.js"></script>
 </body>
 </html>

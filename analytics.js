@@ -19,6 +19,8 @@
  *   download_click         a link to the disk image, with cta_id if it has one
  *   cta_click              any other element with data-cta-id
  *   outbound_click         a link to another host
+ *   checkout_started       billing.js, before the browser goes to Stripe Checkout
+ *   checkout_done          billing.js, on /billing/done once Stripe reports the plan
  * utm_* parameters on the page where the visitor says yes are added to every
  * event of that session.
  */
@@ -34,6 +36,16 @@
   };
 
   const config = SITE_ANALYTICS_CONFIG;
+  // The site root, from this script's own address, so links in the banner
+  // also work from pages in a folder (billing/done.html).
+  const SITE_ROOT = (function () {
+    const own = document.currentScript && document.currentScript.src;
+    try {
+      return own ? new URL(".", own).href : "";
+    } catch (e) {
+      return "";
+    }
+  })();
   if (!config.posthog_key) return;
   if (privacySignalOn()) return;
 
@@ -116,6 +128,24 @@
       pending.push([name, properties]);
     }
   }
+
+  // Named events from other site scripts (billing.js). Sent only after
+  // "Allow", like every other event; before that, or after "Don't allow",
+  // they are dropped, never queued. Values are short strings, numbers or booleans.
+  const NAMED_EVENTS = ["checkout_started", "checkout_done"];
+  window.ownflowAnalytics = Object.freeze({
+    capture: function (name, properties) {
+      if (!started || NAMED_EVENTS.indexOf(name) < 0) return false;
+      const clean = {};
+      Object.keys(properties || {}).slice(0, 10).forEach((key) => {
+        const value = properties[key];
+        if (typeof value === "string") clean[key] = value.slice(0, 40);
+        else if (typeof value === "number" || typeof value === "boolean") clean[key] = value;
+      });
+      send(name, clean);
+      return true;
+    },
+  });
 
   function onClick(event) {
     if (event.type === "auxclick" && event.button !== 1) return;
@@ -331,7 +361,7 @@
     text.textContent =
       "Can we count this visit? If you allow it, this site sends the pages you open and the main buttons you click to PostHog in the EU, and keeps a random ID in this browser. Nothing is sent until you choose. ";
     const more = document.createElement("a");
-    more.href = "privacy.html#site-analytics";
+    more.href = SITE_ROOT + "privacy.html#site-analytics";
     more.textContent = "Privacy";
     text.appendChild(more);
     banner.appendChild(text);

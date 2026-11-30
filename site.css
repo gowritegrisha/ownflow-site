@@ -1774,11 +1774,11 @@ table.compare {
   transform: translateY(-0.2em) rotate(-45deg);
 }
 
-/* ---------- Checkout and account (billing.js, PR #7) ----------
-   The pricing page carries billing.js's hooks (data-plan-card, data-price-of,
-   data-tax-line, data-free-price, data-download, .tier-act, data-buy,
-   data-checkout, .currency-switch). Until billing.js ships, the currency
-   switch and the "Already on Ownflow?" rows stay hidden. */
+/* ---------- Checkout and account (billing.js) ----------
+   Pricing, account and billing/done. billing.js reads the hooks on the
+   pricing cards (data-plan-card, data-price-of, data-tax-line,
+   data-free-price, data-download, .tier-act, data-buy, data-checkout,
+   .currency-switch) and builds the plan box on the account page. */
 
 .tier-act {
   margin: 0;
