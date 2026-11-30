@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ownflow Meetings: notes from your calls, no bot</title>
-  <meta name="description" content="Ownflow records your call from your Mac and turns your notes and the transcript into meeting notes. No bot joins.">
+  <meta name="description" content="Ownflow records your call from your Mac and turns your typed notes and the transcript into meeting notes. No bot joins.">
   <link rel="canonical" href="https://ownflow.ai/meetings.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Ownflow">
@@ -20,190 +20,220 @@
   <meta name="twitter:description" content="Ownflow records your call from your Mac and turns your notes and the transcript into meeting notes. No bot joins.">
   <meta name="twitter:image" content="https://ownflow.ai/og.png">
   <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#f8f7f3">
+  <meta name="theme-color" content="#f7f5f0">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="tokens.css">
-  <link rel="stylesheet" href="meetings.css">
+  <link rel="stylesheet" href="site.css">
 </head>
-<body class="mt">
+<body>
   <a class="skip" href="#content">Skip to content</a>
   <header class="site-header">
-    <a class="mark" href="index.html"><img src="lockup-light.svg" alt="Ownflow" width="147" height="22"></a>
-    <nav class="nav-bar" aria-label="Pages">
-      <ul>
-        <li><a href="index.html">Home</a></li>
-        <li><a href="meetings.html" aria-current="page">Meetings</a></li>
-        <li><a href="connect-ai.html">Connect your AI</a></li>
-        <li><a href="pricing.html">Pricing</a></li>
-        <li><a href="privacy.html">Privacy</a></li>
-        <li><a href="support.html">Support</a></li>
-      </ul>
-    </nav>
-    <a class="btn" href="download.html" data-cta-id="meetings-header_download">Download</a>
-    <details class="nav-menu">
-      <summary aria-label="Menu">
-        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-          <path d="M2 4.5h14M2 9h14M2 13.5h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-        </svg>
-      </summary>
-      <nav aria-label="Menu">
+    <div class="nav-pill">
+      <a class="mark" href="index.html"><img src="lockup-paper.svg" alt="Ownflow" width="120" height="18"></a>
+      <nav class="nav-bar" aria-label="Pages">
         <ul>
-          <li><a href="index.html">Home</a></li>
+          <li><a href="index.html#dictation">Dictation</a></li>
           <li><a href="meetings.html" aria-current="page">Meetings</a></li>
-          <li><a href="connect-ai.html">Connect your AI</a></li>
           <li><a href="pricing.html">Pricing</a></li>
           <li><a href="privacy.html">Privacy</a></li>
-          <li><a href="support.html">Support</a></li>
         </ul>
       </nav>
-    </details>
+      <a class="btn" href="download.html" data-cta-id="meetings-header_download">Download for free</a>
+      <details class="nav-menu">
+        <summary aria-label="Menu">
+          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+            <path d="M2 4.5h14M2 9h14M2 13.5h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </summary>
+        <nav aria-label="Menu">
+          <ul>
+            <li><a href="index.html#dictation">Dictation</a></li>
+            <li><a href="meetings.html" aria-current="page">Meetings</a></li>
+            <li><a href="pricing.html">Pricing</a></li>
+            <li><a href="privacy.html">Privacy</a></li>
+            <li><a href="connect-ai.html">Connect your AI</a></li>
+            <li><a href="support.html">Support</a></li>
+          </ul>
+        </nav>
+      </details>
+    </div>
   </header>
 
   <main id="content">
-    <section class="mt-hero">
+    <div class="hero">
       <div>
-        <a class="mt-badge" href="download.html" data-cta-id="meetings-badge"><b>New</b> Meeting notes, no bot →</a>
-        <h1>Notes for <span class="nb">back-to-back</span> calls</h1>
-        <p class="sub">Ownflow listens from your Mac. Nobody has to admit a bot.</p>
-        <p class="act"><a class="btn big" href="download.html" data-cta-id="meetings-hero_download">Download for free ↓</a></p>
-        <p class="plat">Apple silicon, macOS 14.4+ · free during the test</p>
+        <p class="kicker">Ownflow meetings</p>
+        <h1>Meeting notes without a bot</h1>
+        <p class="lead">Ownflow records the call from your Mac and turns your typed notes and the transcript into meeting notes. Nobody has to admit a bot.</p>
+        <div class="hero-actions">
+          <a class="btn btn-big" href="download.html" data-cta-id="meetings-hero_download">Download for free</a>
+          <p class="hero-meta">Apple silicon, macOS 14.4+ · meetings need a free Google sign-in</p>
+        </div>
       </div>
-      <figure class="mt-art" style="margin:0">
-        <div class="halftone" aria-hidden="true"></div>
-        <div class="lime" aria-hidden="true"></div>
-        <div class="ink" aria-hidden="true"></div>
-        <div class="mt-card" aria-hidden="true">
-          <div class="mt-lights"><i></i><i></i><i></i></div>
-          <p class="title">Client check-in</p>
-          <div class="mt-pills"><span>Today</span><span>2 people</span></div>
-          <div class="mt-stage">
-            <div class="mt-raw">
-              <p>Send Maya the revised timeline before Thursday.</p>
-              <p>Ask if the onboarding copy is locked.</p>
-              <p>Launch slips if onboarding isn't ready.</p>
-            </div>
-            <span class="mt-make">✦ Make notes</span>
-            <div class="mt-work"><i></i>Making notes</div>
-            <div class="mt-made">
-              <p class="h">From the call</p>
-              <ul><li>Ship Thursday if the copy is locked.</li></ul>
-              <p class="h">Your notes</p>
-              <ul><li>Send Maya the revised timeline before Thursday.</li><li>Ask if the onboarding copy is locked.</li><li>Launch slips if onboarding isn't ready.</li></ul>
-            </div>
+      <figure class="shot">
+        <div class="win wide-win" aria-hidden="true">
+          <div class="win-bar"><span class="lights"><i></i><i></i><i></i></span><span>Client check-in</span></div>
+          <div class="doc">
+            <div class="tabs"><span class="on">Notes</span><span>Transcript</span></div>
+            <h4>Client check-in</h4>
+            <h5>From the call</h5>
+            <ul><li>Ship on Thursday if the onboarding copy is locked.</li></ul>
+            <h5>Your notes</h5>
+            <ul><li>Send Maya the revised timeline before Thursday.</li><li>Ask if the onboarding copy is locked.</li><li>Launch slips if onboarding isn't ready.</li></ul>
           </div>
         </div>
-        <div class="mt-call" aria-hidden="true">
-          <div class="mt-tile"><span>Me</span><span class="mt-bars"><i></i><i></i><i></i><i></i></span></div>
-          <div class="mt-tile"><span>Them</span><span class="mt-bars"><i></i><i></i><i></i><i></i></span></div>
-          <div class="mt-rec"><i></i>21:10</div>
-        </div>
-        <figcaption class="sr-only">Ownflow during a client check-in. Three typed notes turn into meeting notes that keep all three lines word for word and add what was said on the call: ship Thursday if the copy is locked. A recording tile shows Me and Them and a timer at 21:10.</figcaption>
+        <span class="pill rec hero-rec" aria-hidden="true"><span class="dot"></span>21:10<span class="bars"><i style="--i:0"></i><i style="--i:2"></i></span><span class="bars"><i style="--i:3"></i><i style="--i:5"></i></span></span>
+        <figcaption class="sr-only">Ownflow's notes for a client check-in. Your three typed notes are kept word for word, and the notes add what was said on the call: ship on Thursday if the onboarding copy is locked. A recording pill shows a timer at 21:10 and sound bars for Me and Them.</figcaption>
       </figure>
-    </section>
+    </div>
 
-    <div class="mt-wrap"><p class="mt-peek" aria-hidden="true">Nobody joins.</p></div>
-    <section class="mt-dark" data-reveal aria-labelledby="goes-title">
-      <div class="mt-wrap">
-        <h2 id="goes-title" class="lede">Ownflow records on your Mac. Here is where each part of a meeting goes.</h2>
-        <div class="mt-grid">
-          <div><h3>Audio</h3><p>Leaves your Mac to be transcribed. No meeting audio is kept on our servers, and it is deleted from your Mac once its transcript is saved.</p></div>
-          <div><h3>Transcript</h3><p>Stored with your account. Deleted after 90 days.</p></div>
-          <div><h3>Meeting notes</h3><p>Stored with your account. Deleted after 12 months.</p></div>
-          <div><h3>Your typed notes</h3><p>Kept, with the title, until you delete the meeting.</p></div>
-        </div>
+    <ul class="lines wide">
+      <li>No bot joins the call</li>
+      <li>Your typed notes, kept word for word</li>
+      <li>Delete a meeting and all of it goes</li>
+    </ul>
+
+    <section class="band wide" id="moments" aria-labelledby="moments-title">
+      <div class="band-head">
+        <h2 id="moments-title">One meeting, from the minute before to later</h2>
       </div>
-    </section>
 
-    <section class="mt-walk mt-wrap" aria-labelledby="walk-title">
-      <h2 id="walk-title">One meeting, three moments</h2>
-      <div class="mt-walk-grid">
-        <nav class="mt-tabs" aria-label="On this page">
-          <ol>
-            <li><a href="#during" aria-current="location">During the call</a></li>
-            <li><a href="#after">Right after</a></li>
-            <li><a href="#later">Later</a></li>
-          </ol>
-        </nav>
-        <div class="mt-steps">
-          <article class="mt-step" id="during">
-            <h3>During the call</h3>
-            <p>Press Cmd+Shift+M to start. It records your microphone as Me and the call audio as Them, on your Mac, with no bot joining. Use headphones. Ownflow warns you when the sound is going to the speakers.</p>
-            <p>A recording pill stays on screen the whole time. If someone objects, pause, stop and discard, or delete the Them channel right there. Text you dictate with push-to-talk stays out of the meeting record. A marker shows where it happened.</p>
-            <div class="mt-panel" aria-hidden="true">
-              <div class="row"><span>Me</span><span>12:04</span><span>The launch slips if onboarding isn't ready.</span></div>
-              <div class="row"><span>Them</span><span>18:22</span><span>We can ship Thursday if the copy is locked.</span></div>
-            </div>
-          </article>
-          <article class="mt-step" id="after">
-            <h3>Right after</h3>
-            <p>Your typed notes, the transcript and a template become structured notes. Your own words are kept as you wrote them. Edit the result, or make the notes again. The earlier version is kept.</p>
-            <p>The transcript follows the languages on the call. The notes are written in English for now, whatever language the call used.</p>
-            <div class="mt-panel mt-chips" aria-hidden="true">
-              <span>Typed notes</span><span>Transcript</span><span>Template</span><b>Meeting notes</b>
-            </div>
-          </article>
-          <article class="mt-step" id="later">
-            <h3>Later</h3>
-            <p>Past meetings are in one list. Open one to read the notes or the transcript. Delete any meeting and its transcript, typed notes and notes go with it.</p>
-            <div class="mt-panel mt-list" aria-hidden="true">
-              <div><span>Client check-in</span><span>Today</span></div>
-              <div><span>Design review</span><span>Tuesday</span></div>
-              <div><span>Weekly planning</span><span>Monday</span></div>
-            </div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="mt-green" data-reveal aria-labelledby="words-title">
-      <div class="mt-wrap inner">
+      <div class="split" id="before">
         <div>
-          <p class="kicker">Ownflow notes</p>
-          <h2 id="words-title">Your words, kept word for word</h2>
-          <p class="txt">Type while you talk. Ownflow keeps what you wrote exactly as you wrote it, and builds the rest of the notes around it from the transcript.</p>
+          <p class="kicker">Before</p>
+          <h3>A card offers to record</h3>
+          <p>Turn on Calendar in Settings and pick which of your macOS calendars Ownflow may read. The widget lists today's next meetings with a Record button, and a minute before a call starts, a card offers to record it. Nothing starts until you click, and Ownflow never changes your calendar.</p>
+          <p>Or press Cmd+Shift+M at any time to start.</p>
         </div>
-        <div class="mt-note" aria-hidden="true">
-          <p class="typed">Send Maya the revised timeline before Thursday.<span class="cursor"></span></p>
-          <span class="chip"><i>T</i>Typed notes</span>
+        <figure class="shot">
+          <div class="win" aria-hidden="true">
+            <div class="reminder">
+              <p><b>Client check-in</b></p>
+              <p class="meta">Starts in 1 minute · Tell them you're recording.</p>
+              <div class="acts"><span class="primary">Record</span><span>Snooze</span><span>Dismiss</span></div>
+            </div>
+          </div>
+          <figcaption class="sr-only">The reminder card: Client check-in starts in 1 minute. Tell them you're recording. Buttons: Record, Snooze, Dismiss.</figcaption>
+        </figure>
+      </div>
+
+      <div class="split flip" id="during">
+        <div>
+          <p class="kicker">During</p>
+          <h3>It records Me and Them on your Mac</h3>
+          <p>Ownflow records your microphone as Me and the call audio as Them, on your Mac, with no bot joining. Use headphones: Ownflow warns you when the sound is going to the speakers.</p>
+          <p>A recording pill stays on screen the whole time. If someone objects, pause, stop and discard, or delete the Them channel right there. Text you dictate with push-to-talk stays out of the meeting record, and a marker shows where it happened.</p>
+          <p>The meeting card shows the last lines of the call with who said them, and buttons for What to say next, Recap and Follow-up questions. The answer shows on the card and is never pasted. Type a quick note on the card and press Enter, and it goes into the notes with the time in the call.</p>
         </div>
+        <figure class="shot">
+          <div class="win" aria-hidden="true">
+            <div class="call-card">
+              <div class="call-head"><span class="dot"></span>Client check-in<span class="time">18:22</span></div>
+              <ul class="call-lines">
+                <li><b>Me</b><span>The launch slips if onboarding isn't ready.</span></li>
+                <li><b>Them</b><span>We can ship Thursday if the copy is locked.</span></li>
+              </ul>
+              <div class="call-acts"><span>What to say next</span><span>Recap</span><span>Follow-up questions</span></div>
+              <div class="answer"><b>Recap</b>Launch is Thursday if the onboarding copy is locked. Otherwise it slips.</div>
+              <div class="call-note">Add a note…</div>
+            </div>
+          </div>
+          <figcaption class="sr-only">The meeting card during a call: two lines from Me and Them, the buttons What to say next, Recap and Follow-up questions, a recap answer and a field to add a note.</figcaption>
+        </figure>
+      </div>
+
+      <div class="split" id="after">
+        <div>
+          <p class="kicker">Right after</p>
+          <h3>Your notes, the transcript and a template become meeting notes</h3>
+          <p>Your own words are kept as you wrote them, and the rest of the notes is built around them from the transcript. Edit the result, or make the notes again: the earlier version is kept.</p>
+          <p>The transcript follows the languages on the call. The notes are written in the language of the call, and when a call mixes languages they use the one spoken most.</p>
+        </div>
+        <figure class="shot">
+          <div class="win wide-win" aria-hidden="true">
+            <div class="win-bar"><span class="lights"><i></i><i></i><i></i></span><span>Client check-in</span></div>
+            <div class="doc">
+              <div class="tabs"><span>Notes</span><span class="on">Transcript</span></div>
+              <div class="transcript">
+                <div><b>Me</b><time>12:04</time><span>The launch slips if onboarding isn't ready.</span></div>
+                <div><b>Them</b><time>18:22</time><span>We can ship Thursday if the copy is locked.</span></div>
+                <div><b>Me</b><time>21:10</time><span>I'll send Maya the timeline tonight.</span></div>
+              </div>
+            </div>
+          </div>
+          <figcaption class="sr-only">A meeting's transcript tab, with lines from Me and Them and the time of each.</figcaption>
+        </figure>
+      </div>
+
+      <div class="split flip" id="later">
+        <div>
+          <p class="kicker">Later</p>
+          <h3>Every meeting in one list</h3>
+          <p>Past meetings are in one list. Search them by words, open one to read the notes or the transcript, and name the people in the transcript. Delete a meeting and its transcript, typed notes and notes go with it.</p>
+        </div>
+        <figure class="shot">
+          <div class="win" aria-hidden="true">
+            <div class="doc meeting-list">
+              <div><span>Client check-in</span><time>Today</time></div>
+              <div><span>Design review</span><time>Tuesday</time></div>
+              <div><span>Weekly planning</span><time>Monday</time></div>
+            </div>
+          </div>
+          <figcaption class="sr-only">The meeting list: Client check-in today, Design review on Tuesday, Weekly planning on Monday.</figcaption>
+        </figure>
       </div>
     </section>
 
-    <section class="mt-privacy mt-wrap" data-reveal aria-labelledby="priv-title">
-      <div class="head">
-        <h2 id="priv-title">Yours to delete</h2>
-        <p>Delete a meeting at any time and its transcript, typed notes and notes go with it. The full list is in the <a href="privacy.html">privacy notice</a>.</p>
+    <section class="band wide" id="where" aria-labelledby="where-title">
+      <div class="band-head">
+        <p class="kicker">Privacy</p>
+        <h2 id="where-title">Where each part of a meeting goes</h2>
       </div>
-      <div class="mt-scene" aria-hidden="true">
-        <div class="mt-modal">
-          <h3>Client check-in</h3>
-          <dl>
-            <div><dt>Audio</dt><dd>Deleted from your Mac once its transcript is saved.</dd></div>
-            <div><dt>Transcript</dt><dd>Deleted after 90 days.</dd></div>
-            <div><dt>Notes</dt><dd>Deleted after 12 months.</dd></div>
-            <div><dt>Typed notes</dt><dd>Kept until you delete the meeting.</dd></div>
-          </dl>
-        </div>
+      <dl class="facts-row">
+        <div><dt>Audio</dt><dd>Leaves your Mac to be transcribed. No meeting audio is kept on our servers, and it is deleted from your Mac once its transcript is saved.</dd></div>
+        <div><dt>Transcript</dt><dd>Stored with your account. Deleted after 90 days.</dd></div>
+        <div><dt>Meeting notes</dt><dd>Stored with your account. Deleted after 12 months.</dd></div>
+        <div><dt>Your typed notes</dt><dd>Kept, with the title, until you delete the meeting.</dd></div>
+      </dl>
+      <p>The full list is in the <a href="privacy.html">privacy notice</a>.</p>
+    </section>
+
+    <section class="band wide tell" aria-labelledby="tell-title">
+      <div class="band-head">
+        <h2 id="tell-title">No bot, so you tell people</h2>
+        <p>Nothing joins the call, so nobody sees a guest called "Notetaker". That also means Ownflow can't announce itself. You tell the other people on the call that you are recording, and the recording pill is there for you to show them. Meetings are for your own calls and calls with friends.</p>
       </div>
-      <p class="mt-tell"><b>No bot, so you tell people.</b>Nothing joins the call, so nobody sees a guest called "Notetaker". That also means Ownflow can't announce itself. You tell the other people on the call that you are recording, and the recording pill is there for you to show them.</p>
-      <div class="mt-cta">
-        <p>Dictation is free. Meetings need a Google sign-in, and they are free during the test.</p>
-        <a class="btn big" href="download.html" data-cta-id="meetings-close_download">Download for free ↓</a>
+    </section>
+
+    <section class="teaser wide" aria-labelledby="close-title">
+      <h2 id="close-title">Dictation is free. Meeting notes start free.</h2>
+      <p>Meetings need a Google sign-in. Every new account can try Pro free for 3 meeting hours or 7 days, with no card.</p>
+      <div class="acts">
+        <a class="btn btn-big" href="download.html" data-cta-id="meetings-close_download">Download for free</a>
+        <a class="text-link" href="pricing.html" data-cta-id="meetings-pricing_link">See pricing</a>
       </div>
     </section>
   </main>
   <footer class="site-footer">
+    <div class="foot-brand">
+      <img src="lockup-paper.svg" alt="Ownflow" width="120" height="18">
+      <p>Ownflow for Mac. Apple silicon, macOS 14.4 or later. iPhone is coming soon.</p>
+    </div>
     <nav aria-label="Footer">
       <ul>
+        <li><a href="meetings.html" aria-current="page">Meetings</a></li>
+        <li><a href="pricing.html">Pricing</a></li>
+        <li><a href="connect-ai.html">Connect your AI</a></li>
+        <li><a href="download.html">Download</a></li>
         <li><a href="support.html">Support</a></li>
+        <li><a href="https://github.com/gowritegrisha/ownflow-releases/releases/latest">Release notes</a></li>
         <li><a href="privacy.html">Privacy</a></li>
         <li><a href="terms.html">Terms</a></li>
         <li><a href="legal.html">Legal</a></li>
       </ul>
     </nav>
-    <img class="mt-giant" src="lockup-light.svg" alt="" width="500" height="75">
   </footer>
-  <script src="meetings.js"></script>
+  <script src="site.js"></script>
   <script src="analytics.js"></script>
 </body>
 </html>

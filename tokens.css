@@ -1,14 +1,13 @@
-/* Night (spec-brand-night, bn-4): the colour values of
-   _bmad-output/specs/spec-brand-night/tokens.md, the same ones the app carries
-   in apps/desktop/src/styles/theme.css. Dark first; the light values follow
-   prefers-color-scheme. No accent hue: buttons are ink, links are ink and
-   underlined. --color-live is only the recording light in the hero mock.
-   website/test_tokens.py checks the values, every text pair at 4.5:1, control
-   edges at 3:1, and where the live red may appear. */
+/* Paper (item 331, chosen 29 Nov 2026): warm paper, ink text, a warm grey for
+   secondary text and hairline rules. Light only for version one. Buttons are
+   ink on paper. Ownflow red (--color-live) appears only where the app uses it:
+   the recording dot and the Ownflow glyph. Product pictures are the app's dark
+   windows (--color-panel-*) set on the paper.
+   Contrast on --color-paper: ink 15.6:1, meta 5.2:1 (4.8:1 on --color-side),
+   control edges 3.4:1, the red glyph and dot 3.1:1. */
 
-/* Onest is the one brand typeface (spec-brand-night CAP-2): Onest 2.001,
-   variable wght 400 to 700, self-hosted beside its licence (fonts/OFL.txt).
-   No font is fetched from another host. */
+/* Onest is the text face: Onest 2.001, variable wght 400 to 700, self-hosted
+   beside its licence (fonts/OFL.txt). */
 @font-face {
   font-family: "Onest";
   src: url("fonts/onest.woff2") format("woff2");
@@ -17,42 +16,60 @@
   font-display: swap;
 }
 
-:root {
-  color-scheme: dark;
+/* Newsreader is the display face for page titles and section headings only:
+   a static weight 500 cut, self-hosted beside its licence
+   (fonts/NEWSREADER-OFL.txt, fonts/NEWSREADER-SOURCE.md). No font is fetched
+   from another host. */
+@font-face {
+  font-family: "Newsreader";
+  src: url("fonts/newsreader.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
 
-  --color-paper: #1f1f1d;
-  --color-side: #262624;
-  --color-ink: #f2f1ed;
-  --color-meta: #a4a39c;
-  --color-line: #33322f;
-  --color-edge: #77766f;
-  --color-wash: rgba(242, 241, 237, 0.07);
-  --color-panel: #141413;
+:root {
+  color-scheme: light;
+
+  --color-paper: #f7f5f0;
+  --color-side: #efece5;
+  --color-ink: #1d1c1a;
+  --color-meta: #6b665d;
+  --color-line: #e2ded5;
+  --color-edge: #8a8478;
+  --color-wash: rgba(29, 28, 26, 0.05);
+  --color-on-ink: #f7f5f0;
+  --color-live: #ff453a;
+  --color-moss: #1c754a;
+  --color-warning: #9a3412;
+  --color-focus: var(--color-ink);
+
+  /* The app's dark windows, as product pictures on the paper. */
+  --color-panel: #1f1f1d;
+  --color-panel-side: #262624;
+  --color-panel-deep: #141413;
   --color-panel-ink: #f2f1ed;
   --color-panel-meta: #a4a39c;
-  --color-on-ink: #1f1f1d;
-  --color-live: #ff453a;
-  --color-moss: #6fcf97;
-  --color-warning: #fbbf24;
-  --color-focus: var(--color-ink);
-  /* The one shadow: the hero window, as in the Night mockups. */
-  --shadow-window: 0 0 0 1px var(--color-line), 0 18px 44px rgba(0, 0, 0, 0.45);
+  --color-panel-line: #33322f;
 
-  --font-display: "Onest", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --shadow-window: 0 0 0 1px rgba(0, 0, 0, 0.28), 0 22px 50px rgba(29, 28, 26, 0.2);
+  --shadow-pill: 0 6px 24px rgba(29, 28, 26, 0.07);
+
+  --font-display: "Newsreader", "Iowan Old Style", Georgia, "Times New Roman", serif;
   --font-body: "Onest", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  --text-display: 3rem;
-  --text-title: 2rem;
-  --text-section: 1.5rem;
+  --text-display: clamp(2.5rem, 5.8vw, 4.25rem);
+  --text-title: clamp(2.1rem, 4.4vw, 3rem);
+  --text-section: clamp(1.75rem, 3.2vw, 2.25rem);
   --text-body: 1.0625rem;
   --text-small: 0.875rem;
-  --leading-display: 1.05;
-  --leading-title: 1.15;
+  --leading-display: 1.04;
+  --leading-title: 1.12;
   --leading-body: 1.55;
-  --weight-display: 700;
-  --weight-title: 600;
-  --tracking-display: -0.02em;
+  --weight-display: 500;
+  --weight-title: 500;
+  --tracking-display: -0.015em;
 
   --page: 1120px;
   --column: 720px;
@@ -61,36 +78,15 @@
   --space-3: 1rem;
   --space-4: 1.5rem;
   --space-5: 2.75rem;
-  --space-section: 2.5rem;
-  --under-h1: 12px;
-  --under-h2: 24px;
+  --space-section: 5.5rem;
+  --under-h1: 16px;
+  --under-h2: 20px;
 
   --control: 2.75rem;
-  --radius-control: 6px;
-  --radius-window: 14px;
+  --radius-control: 999px;
+  --radius-card: 14px;
+  --radius-window: 12px;
   --focus-width: 2px;
   --focus-offset: 3px;
   --label-col: 9rem;
-}
-
-@media (prefers-color-scheme: light) {
-  :root {
-    color-scheme: light;
-
-    --color-paper: #fbfbf9;
-    --color-side: #f3f2ee;
-    --color-ink: #17181c;
-    --color-meta: #5f6068;
-    --color-line: #e7e5df;
-    --color-edge: #8a8983;
-    --color-wash: rgba(23, 24, 28, 0.06);
-    --color-panel: #17181c;
-    --color-panel-ink: #fbfbf9;
-    --color-panel-meta: #a4a39c;
-    --color-on-ink: #fbfbf9;
-    --color-live: #ff453a;
-    --color-moss: #1c754a;
-    --color-warning: #9a3412;
-    --shadow-window: 0 0 0 1px var(--color-line), 0 18px 44px rgba(23, 24, 28, 0.12);
-  }
 }

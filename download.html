@@ -19,8 +19,8 @@
   <meta name="twitter:title" content="Download Ownflow for Mac">
   <meta name="twitter:description" content="Download Ownflow for Apple silicon Macs on macOS 14.4 or later. Dictation is free and needs no account.">
   <meta name="twitter:image" content="https://ownflow.ai/og.png">
-  <meta name="theme-color" content="#1f1f1d">
-  <meta name="theme-color" content="#fbfbf9" media="(prefers-color-scheme: light)">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f7f5f0">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="site.css">
@@ -45,7 +45,7 @@
     {
       "@type": "HowToStep",
       "name": "Allow it to open",
-      "text": "This test build is not notarized yet, so macOS says it cannot check the developer the first time. Open System Settings, then Privacy & Security, scroll down, click Open Anyway, then Open."
+      "text": "Open Ownflow from Applications. It is signed and notarized by Apple, so macOS opens it without extra steps."
     },
     {
       "@type": "HowToStep",
@@ -59,57 +59,68 @@
 <body class="page-download">
   <a class="skip" href="#content">Skip to content</a>
   <header class="site-header">
-    <a class="mark" href="index.html">
-      <picture>
-        <source srcset="lockup-light.svg" media="(prefers-color-scheme: light)">
-        <img src="lockup-dark.svg" alt="Ownflow" width="147" height="22">
-      </picture>
-    </a>
-    <nav class="nav-bar" aria-label="Pages">
-      <ul>
-        <li><a href="index.html">Home</a></li>
-        <li><a href="meetings.html">Meetings</a></li>
-        <li><a href="connect-ai.html">Connect your AI</a></li>
-        <li><a href="pricing.html">Pricing</a></li>
-        <li><a href="privacy.html">Privacy</a></li>
-        <li><a href="support.html">Support</a></li>
-      </ul>
-    </nav>
-    <a class="btn" href="download.html" data-cta-id="download-header_download" aria-current="page">Download</a>
-    <details class="nav-menu">
-      <summary aria-label="Menu">
-        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-          <path d="M2 4.5h14M2 9h14M2 13.5h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-        </svg>
-      </summary>
-      <nav aria-label="Menu">
+    <div class="nav-pill">
+      <a class="mark" href="index.html"><img src="lockup-paper.svg" alt="Ownflow" width="120" height="18"></a>
+      <nav class="nav-bar" aria-label="Pages">
         <ul>
-          <li><a href="index.html">Home</a></li>
+          <li><a href="index.html#dictation">Dictation</a></li>
           <li><a href="meetings.html">Meetings</a></li>
-          <li><a href="connect-ai.html">Connect your AI</a></li>
           <li><a href="pricing.html">Pricing</a></li>
           <li><a href="privacy.html">Privacy</a></li>
-          <li><a href="support.html">Support</a></li>
         </ul>
       </nav>
-    </details>
+      <a class="btn" href="download.html" data-cta-id="download-header_download" aria-current="page">Download for free</a>
+      <details class="nav-menu">
+        <summary aria-label="Menu">
+          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+            <path d="M2 4.5h14M2 9h14M2 13.5h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </summary>
+        <nav aria-label="Menu">
+          <ul>
+            <li><a href="index.html#dictation">Dictation</a></li>
+            <li><a href="meetings.html">Meetings</a></li>
+            <li><a href="pricing.html">Pricing</a></li>
+            <li><a href="privacy.html">Privacy</a></li>
+            <li><a href="connect-ai.html">Connect your AI</a></li>
+            <li><a href="support.html">Support</a></li>
+          </ul>
+        </nav>
+      </details>
+    </div>
   </header>
   <main id="content">
     <h1>Download Ownflow</h1>
     <p>Dictation on your Mac is free. It needs no account and no sign-in.</p>
-    <p class="download-act"><a class="btn btn-download" href="https://github.com/gowritegrisha/ownflow-releases/releases/latest/download/Ownflow-arm64.dmg" data-cta-id="download-dmg"><span>Download for Mac</span><small>Apple silicon, macOS 14.4+</small></a></p>
-    <p>Open the disk image and drag Ownflow to Applications. This test build is not notarized yet, so the first time macOS says it cannot check the developer. Open <strong>System Settings → Privacy &amp; Security</strong>, scroll down, click <strong>Open Anyway</strong>, then <strong>Open</strong>. macOS asks once.</p>
+    <!-- DMG URL. voice-app scripts/release/publish.sh uploads every app release
+         to gowritegrisha/ownflow-releases as tag v<version> with the disk image
+         under the stable name Ownflow-arm64.dmg, and marks it latest, so this
+         link serves 0.4.0 once v0.4.0 is published. Pinned alternative:
+         https://github.com/gowritegrisha/ownflow-releases/releases/download/v0.4.0/Ownflow-arm64.dmg
+         The version shown below is the one place to bump on the next release. -->
+    <p class="download-act"><a class="btn btn-download" href="https://github.com/gowritegrisha/ownflow-releases/releases/latest/download/Ownflow-arm64.dmg" data-cta-id="download-dmg"><span>Download for Mac</span><small>Ownflow 0.4.0 · Apple silicon, macOS 14.4+</small></a></p>
+    <p>Open the disk image, drag Ownflow to Applications, and open it from there. Ownflow is signed and notarized by Apple, so macOS opens it without extra steps.</p>
     <p>The first run walks you through the microphone, Accessibility and the speech model download. After you allow Accessibility in System Settings, click Ownflow in the menu bar to go back to it.</p>
-    <p>What changed in each version is in the <a href="https://github.com/gowritegrisha/ownflow-releases/releases/latest">release notes</a>. Test builds do not update themselves: download the newest one from this page.</p>
+    <p>Ownflow checks for new versions in <strong>Settings › About</strong> and installs signed updates. What changed in each version is in the <a href="https://github.com/gowritegrisha/ownflow-releases/releases/latest">release notes</a>.</p>
+    <p>Still on the 0.2.0 test build? It can't update itself, so download this one and drag it over the old copy in Applications.</p>
 
     <h2 id="invite">Meetings and the cloud</h2>
-    <p>Sign in with Google in Ownflow to turn on meeting notes, cleanup and rewrite. No invitation is needed while the test is open, and it is free. The test has room for 100 people.</p>
+    <p>Sign in with Google in Ownflow to turn on meeting notes, cleanup and rewrite. No invitation is needed while the test is open, and the test has room for 100 people. Every new account can try Pro free for 3 meeting hours or 7 days, with no card.</p>
     <p>It's for personal calls. You tell the other people. The app doesn't.</p>
   </main>
   <footer class="site-footer">
+    <div class="foot-brand">
+      <img src="lockup-paper.svg" alt="Ownflow" width="120" height="18">
+      <p>Ownflow for Mac. Apple silicon, macOS 14.4 or later. iPhone is coming soon.</p>
+    </div>
     <nav aria-label="Footer">
       <ul>
+        <li><a href="meetings.html">Meetings</a></li>
+        <li><a href="pricing.html">Pricing</a></li>
+        <li><a href="connect-ai.html">Connect your AI</a></li>
+        <li><a href="download.html" aria-current="page">Download</a></li>
         <li><a href="support.html">Support</a></li>
+        <li><a href="https://github.com/gowritegrisha/ownflow-releases/releases/latest">Release notes</a></li>
         <li><a href="privacy.html">Privacy</a></li>
         <li><a href="terms.html">Terms</a></li>
         <li><a href="legal.html">Legal</a></li>
@@ -117,6 +128,7 @@
     </nav>
   </footer>
   <script src="contact.js"></script>
+  <script src="site.js"></script>
   <script src="analytics.js"></script>
 </body>
 </html>
