@@ -495,6 +495,31 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     assert.deepEqual(page.problems, []);
   });
 
+  test("events: billing.js's named events go out only after Allow, and only the listed names", async () => {
+    const CAPTURE = (name, props) => `window.ownflowAnalytics.capture(${JSON.stringify(name)}, ${JSON.stringify(props)})`;
+    await fresh();
+    await page.open(`${base}/on/pricing.html`);
+    assert.ok(await page.until(BANNER), "banner shown");
+    assert.equal(await page.js(CAPTURE("checkout_started", { plan_id: "pro" })), false, "dropped before a choice");
+    await page.js(`${DENY}.click()`);
+    assert.equal(await page.js(CAPTURE("checkout_started", { plan_id: "pro" })), false, "dropped after Don't allow");
+    assert.equal(await page.js("typeof window.posthog"), "undefined");
+
+    await fresh();
+    await allowOn(`${base}/on/pricing.html`);
+    assert.equal(await page.js(CAPTURE("made_up_event", { a: 1 })), false, "unlisted name dropped");
+    assert.equal(
+      await page.js(CAPTURE("checkout_started", { plan_id: "pro", currency: "eur", trial_days: 7, email: { x: 1 } })),
+      true
+    );
+    assert.deepEqual(
+      (await captured("checkout_started")).map((c) => [c[2], c[3]]),
+      [[{ plan_id: "pro", currency: "eur", trial_days: 7 }, { send_instantly: true }]],
+      "objects are dropped from the properties"
+    );
+    assert.deepEqual(await captured("made_up_event"), []);
+  });
+
   test("events: the CTA ids on the home page and the support mail button", async () => {
     await fresh();
     await allowOn(`${base}/on/index.html`);
