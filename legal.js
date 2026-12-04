@@ -1,16 +1,23 @@
 /*
- * Renders the aviso legal owner rows from the JSON block #aviso-legal in
- * legal.html. That block is the only copy of the owner details. Edit it, not
- * this file. While a required field is empty, or the JSON is invalid, the page
- * adds a "Pendiente" row, and `python3 website/check-site.py --publish` fails.
+ * Renders the owner rows from the JSON block #aviso-legal in legal.html, twice:
+ * with Spanish labels in the aviso legal (#titular) and with English labels in
+ * the Operator section (#operator). That block is the only copy of the owner
+ * details. Edit it, not this file. While a required field is empty, or the JSON
+ * is invalid, each list adds a "Pendiente" / "Pending" row, and
+ * `python3 website/check-site.py --publish` fails.
  * The correo uses the same address rule as the support address (contact.js).
  */
 const AVISO_FIELDS = [
-  { key: "nombre", label: "Nombre y apellidos", required: true },
-  { key: "nif", label: "NIF o NIE", required: true },
-  { key: "domicilio", label: "Domicilio a efectos de notificaciones", required: true },
-  { key: "correo", label: "Correo electrónico", required: true },
-  { key: "registro", label: "Datos registrales", required: false },
+  { key: "nombre", label: "Nombre y apellidos", labelEn: "Name", required: true },
+  { key: "nif", label: "NIF o NIE", labelEn: "Tax id (NIF or NIE)", required: true },
+  { key: "domicilio", label: "Domicilio a efectos de notificaciones", labelEn: "Address for notices", required: true },
+  { key: "correo", label: "Correo electrónico", labelEn: "Email", required: true },
+  { key: "registro", label: "Datos registrales", labelEn: "Registration", required: false },
+];
+
+const AVISO_LISTS = [
+  { id: "titular", labelKey: "label", missingLabel: "Datos del titular", missingValue: "Pendiente" },
+  { id: "operator", labelKey: "labelEn", missingLabel: "Operator details", missingValue: "Pending" },
 ];
 
 function avisoData() {
@@ -51,19 +58,21 @@ function avisoRow(label, value, mail) {
 }
 
 function renderAviso() {
-  const list = document.getElementById("titular");
-  if (!list) return;
   const data = avisoData();
-  let missing = data === null;
-  AVISO_FIELDS.forEach((field) => {
-    const value = avisoValue(data, field.key);
-    if (value === null) {
-      if (field.required) missing = true;
-      return;
-    }
-    list.appendChild(avisoRow(field.label, value, field.key === "correo"));
+  AVISO_LISTS.forEach((target) => {
+    const list = document.getElementById(target.id);
+    if (!list) return;
+    let missing = data === null;
+    AVISO_FIELDS.forEach((field) => {
+      const value = avisoValue(data, field.key);
+      if (value === null) {
+        if (field.required) missing = true;
+        return;
+      }
+      list.appendChild(avisoRow(field[target.labelKey], value, field.key === "correo"));
+    });
+    if (missing) list.appendChild(avisoRow(target.missingLabel, target.missingValue, false));
   });
-  if (missing) list.appendChild(avisoRow("Datos del titular", "Pendiente", false));
 }
 
 renderAviso();
