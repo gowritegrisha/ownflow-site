@@ -3,25 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ownflow: your voice-first work buddy for Mac</title>
-  <meta name="description" content="Ownflow is a voice-first work buddy for Mac. Free, private dictation on your Mac, and a live meeting partner that drafts what you need next.">
+  <title>Ownflow: talk instead of type, and get notes from every call</title>
+  <meta name="description" content="Free, unlimited dictation in every Mac app. Meeting notes without a bot. Ownflow for Mac with Apple silicon, macOS 14.4 or later.">
   <link rel="canonical" href="https://ownflow.ai/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Ownflow">
-  <meta property="og:title" content="Ownflow: your voice-first work buddy for Mac">
-  <meta property="og:description" content="Ownflow is a voice-first work buddy for Mac. Free, private dictation on your Mac, and a live meeting partner that drafts what you need next.">
+  <meta property="og:title" content="Ownflow: talk instead of type, and get notes from every call">
+  <meta property="og:description" content="Free, unlimited dictation in every Mac app. Meeting notes without a bot.">
   <meta property="og:url" content="https://ownflow.ai/">
   <meta property="og:image" content="https://ownflow.ai/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Ownflow: your voice-first work buddy.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Ownflow: your voice-first work buddy for Mac">
-  <meta name="twitter:description" content="Ownflow is a voice-first work buddy for Mac. Free, private dictation on your Mac, and a live meeting partner that drafts what you need next.">
+  <meta name="twitter:title" content="Ownflow: talk instead of type, and get notes from every call">
+  <meta name="twitter:description" content="Free, unlimited dictation in every Mac app. Meeting notes without a bot.">
   <meta name="twitter:image" content="https://ownflow.ai/og.png">
-  <meta name="theme-color" content="#1f1f1d">
-  <meta name="theme-color" content="#fbfbf9" media="(prefers-color-scheme: light)">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f7f5f0">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="site.css">
   <script type="application/ld+json">
@@ -30,7 +31,7 @@
   "@type": "SoftwareApplication",
   "name": "Ownflow",
   "url": "https://ownflow.ai/",
-  "description": "A voice-first work buddy for Mac. Free, private dictation on your Mac and a live meeting partner that drafts what you need next.",
+  "description": "Free, unlimited dictation in every Mac app, and meeting notes without a bot.",
   "applicationCategory": "BusinessApplication",
   "operatingSystem": "macOS 14.4 or later (Apple silicon)",
   "downloadUrl": "https://github.com/gowritegrisha/ownflow-releases/releases/latest/download/Ownflow-arm64.dmg",
@@ -39,29 +40,22 @@
     {
       "@type": "Offer",
       "name": "Free",
-      "description": "Dictation, unlimited, on your Mac.",
+      "description": "Unlimited dictation on your Mac, and a free Pro trial of 3 meeting hours or 7 days with no card.",
       "price": "0",
       "priceCurrency": "EUR"
     },
     {
       "@type": "Offer",
-      "name": "Meetings",
-      "description": "Meetings and summaries, per month.",
+      "name": "Pro",
+      "description": "6 meeting hours a month and full meeting history while subscribed, per month.",
       "price": "15",
       "priceCurrency": "EUR"
     },
     {
       "@type": "Offer",
-      "name": "Live agent",
-      "description": "AI features and the proactive live agent, per month.",
+      "name": "Business",
+      "description": "10 meeting hours a month per user, with AI help in and after your calls, per user per month.",
       "price": "30",
-      "priceCurrency": "EUR"
-    },
-    {
-      "@type": "Offer",
-      "name": "Everything",
-      "description": "Everything, unlimited, per month.",
-      "price": "90",
       "priceCurrency": "EUR"
     }
   ]
@@ -83,26 +77,42 @@
   "mainEntity": [
     {
       "@type": "Question",
-      "name": "Is Ownflow free?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Dictation is free and unlimited, runs on your Mac and needs no account. Meetings and AI features are paid plans that start at €15 a month. Everything is free for everyone during the test."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Is my dictation private?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Yes. Speech is recognized on your Mac and your audio never leaves it. If you turn on cleanup, the recognized text is sent for cleanup and not stored."
-      }
-    },
-    {
-      "@type": "Question",
       "name": "Does a bot join my calls?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. Ownflow listens from your Mac, so nothing joins the call and nobody sees a guest in the meeting. The audio is sent to be transcribed and is not stored as a file. You tell the other people on the call that you are using it."
+        "text": "No. Ownflow listens from your Mac, so nothing joins the call and nobody sees a guest in the meeting. The audio is sent to be transcribed and is not stored as a file."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Do the other people on the call get told?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Not by Ownflow. It sends nothing to the other people on the call, so you tell them that you are recording. The recording pill stays on screen the whole time, so you can show them."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Which languages does it understand?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Ownflow's speech models cover about 100 languages, and you pick yours in Settings. Meeting transcripts follow the languages spoken on the call, and the notes are written in the language spoken most."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What works offline?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Dictation, once the speech model is downloaded: speech becomes text on your Mac. Cleanup, rewrite and meeting notes need a connection."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What happens at the limit?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Dictation has no limit. Meeting notes come in hours: 6 a month on Pro and 10 per user on Business, and every new account can try Pro free for 3 meeting hours or 7 days. Ownflow never stops a meeting part-way: a call that runs past your hours finishes, and you still get the notes. If Pro's hours run out before the month ends, you can move up to Business."
       }
     },
     {
@@ -120,22 +130,6 @@
         "@type": "Answer",
         "text": "Not yet. iPhone is coming soon."
       }
-    },
-    {
-      "@type": "Question",
-      "name": "Can I connect my own AI to Ownflow?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Yes. Claude Desktop, Claude Code and Cursor can read your meetings through a local, read-only server on your Mac. You choose what agents can see, every read is logged, and you can revoke a client at any time."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "How much does Ownflow cost?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Free: dictation, unlimited, on your Mac. €15 a month: meetings and summaries. €30 a month: AI features and the proactive live agent. €90 a month: everything, unlimited. Free for everyone during the test."
-      }
     }
   ]
 }
@@ -144,180 +138,342 @@
 <body>
   <a class="skip" href="#content">Skip to content</a>
   <header class="site-header">
-    <a class="mark" href="index.html">
-      <picture>
-        <source srcset="lockup-light.svg" media="(prefers-color-scheme: light)">
-        <img src="lockup-dark.svg" alt="Ownflow" width="147" height="22">
-      </picture>
-    </a>
-    <nav class="nav-bar" aria-label="Pages">
-      <ul>
-        <li><a href="index.html" aria-current="page">Home</a></li>
-        <li><a href="meetings.html">Meetings</a></li>
-        <li><a href="connect-ai.html">Connect your AI</a></li>
-        <li><a href="pricing.html">Pricing</a></li>
-        <li><a href="privacy.html">Privacy</a></li>
-        <li><a href="support.html">Support</a></li>
-      </ul>
-    </nav>
-    <a class="btn" href="download.html" data-cta-id="home-header_download">Download</a>
-    <details class="nav-menu">
-      <summary aria-label="Menu">
-        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-          <path d="M2 4.5h14M2 9h14M2 13.5h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-        </svg>
-      </summary>
-      <nav aria-label="Menu">
+    <div class="nav-pill">
+      <a class="mark" href="index.html"><img src="lockup-paper.svg" alt="Ownflow" width="120" height="18"></a>
+      <nav class="nav-bar" aria-label="Pages">
         <ul>
-          <li><a href="index.html" aria-current="page">Home</a></li>
+          <li><a href="index.html#dictation">Dictation</a></li>
           <li><a href="meetings.html">Meetings</a></li>
-          <li><a href="connect-ai.html">Connect your AI</a></li>
           <li><a href="pricing.html">Pricing</a></li>
           <li><a href="privacy.html">Privacy</a></li>
-          <li><a href="support.html">Support</a></li>
         </ul>
       </nav>
-    </details>
+      <a class="btn" href="download.html" data-cta-id="home-header_download">Download for free</a>
+      <details class="nav-menu">
+        <summary aria-label="Menu">
+          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+            <path d="M2 4.5h14M2 9h14M2 13.5h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </summary>
+        <nav aria-label="Menu">
+          <ul>
+            <li><a href="index.html#dictation">Dictation</a></li>
+            <li><a href="meetings.html">Meetings</a></li>
+            <li><a href="pricing.html">Pricing</a></li>
+            <li><a href="privacy.html">Privacy</a></li>
+            <li><a href="connect-ai.html">Connect your AI</a></li>
+            <li><a href="support.html">Support</a></li>
+          </ul>
+        </nav>
+      </details>
+    </div>
   </header>
   <main id="content">
     <div class="hero">
       <div>
-        <h1>Your voice-first work buddy.</h1>
-        <p class="lead">Dictate anywhere, free and private on your Mac. Then bring Ownflow into your calls: it follows the conversation and drafts what you need next.</p>
+        <h1>Talk instead of type. Get notes from every call.</h1>
+        <p class="lead">Free, unlimited dictation in every Mac app. Meeting notes without a bot.</p>
         <div class="hero-actions">
-          <a class="btn" href="download.html" data-cta-id="home-hero_download">Download</a>
-          <p class="hero-meta">Apple silicon, macOS 14.4+ · free<br>iPhone coming soon</p>
+          <a class="btn btn-big" href="download.html" data-cta-id="home-hero_download">Download for free</a>
+          <p class="hero-meta">Apple silicon, macOS 14.4+ · no card · dictation needs no account</p>
         </div>
       </div>
-      <div class="voice" aria-hidden="true">
-        <div class="keys">
-          <span class="key"><b>⌥</b>option</span>
-          <span class="plus">+</span>
-          <span class="key key-space">space</span>
+
+      <figure class="demo">
+        <div class="win chat" aria-hidden="true">
+          <div class="win-bar"><span class="lights"><i></i><i></i><i></i></span><span># design-review</span></div>
+          <div class="win-body">
+            <div class="msg"><i></i><div><b>Priya</b><time>10:02</time><div>Thursday at three still works for everyone?</div></div></div>
+            <div class="msg"><i></i><div><b>Jonas</b><time>10:03</time><div>Works for me.</div></div></div>
+            <p class="said"><b>You said</b><span>um, can we move it to Friday at three, no, four</span></p>
+            <div class="composer"><span class="placeholder">Message #design-review</span><span class="typed">Can we move it to Friday at four?</span></div>
+          </div>
         </div>
-        <div class="wave"><i style="--i:0;--h:26%"></i><i style="--i:1;--h:61%"></i><i style="--i:2;--h:82%"></i><i style="--i:3;--h:82%"></i><i style="--i:4;--h:64%"></i><i style="--i:5;--h:40%"></i><i style="--i:6;--h:30%"></i><i style="--i:7;--h:38%"></i><i style="--i:8;--h:38%"></i><i style="--i:9;--h:33%"></i><i style="--i:10;--h:29%"></i><i style="--i:11;--h:26%"></i><i style="--i:12;--h:26%"></i><i style="--i:13;--h:26%"></i><i style="--i:14;--h:26%"></i><i style="--i:15;--h:26%"></i><i style="--i:16;--h:27%"></i><i style="--i:17;--h:26%"></i><i style="--i:18;--h:29%"></i><i style="--i:19;--h:35%"></i><i style="--i:20;--h:43%"></i><i style="--i:21;--h:47%"></i><i style="--i:22;--h:41%"></i><i style="--i:23;--h:29%"></i><i style="--i:24;--h:57%"></i><i style="--i:25;--h:82%"></i><i style="--i:26;--h:92%"></i><i style="--i:27;--h:78%"></i><i style="--i:28;--h:46%"></i><i style="--i:29;--h:41%"></i></div>
-        <p class="voice-cap">Hold, speak, let go.</p>
-      </div>
+        <div class="dictate" aria-hidden="true">
+          <span class="keycap">⌥</span><span class="keycap">Space</span>
+          <span class="pill"><span class="state"><span class="bars"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i></span><span class="done">✓ Pasted</span></span></span>
+        </div>
+        <span class="pill rec" aria-hidden="true"><span class="dot"></span>12:04<span class="bars"><i style="--i:0"></i><i style="--i:2"></i></span><span class="bars"><i style="--i:3"></i><i style="--i:5"></i></span></span>
+        <div class="win meeting" aria-hidden="true">
+          <div class="call-card">
+            <div class="call-head"><span class="dot"></span>Client check-in<span class="time">12:04</span></div>
+            <ul class="call-lines">
+              <li><b>Them</b><span>We can ship Thursday if the copy is locked.</span></li>
+              <li class="l2"><b>Me</b><span>Then Maya needs the timeline tonight.</span></li>
+            </ul>
+            <div class="call-acts"><span>What to say next</span><span>Recap</span><span>Follow-up questions</span></div>
+            <div class="answer"><b>What to say next</b>Ask who signs off on the copy, and by when.</div>
+          </div>
+        </div>
+        <div class="win notes" aria-hidden="true">
+          <div class="win-bar"><span class="lights"><i></i><i></i><i></i></span><span>Client check-in</span></div>
+          <div class="doc">
+            <div class="tabs"><span class="on">Notes</span><span>Transcript</span></div>
+            <h5>Decisions</h5>
+            <ul><li>Ship on Thursday if the copy is locked.</li></ul>
+            <h5>Next steps</h5>
+            <ul><li>Maya sends the revised timeline tonight.</li></ul>
+          </div>
+        </div>
+        <figcaption class="sr-only">A drawing of Ownflow at work. In a team chat, you hold Option and Space and say "um, can we move it to Friday at three, no, four", and "Can we move it to Friday at four?" lands in the message box. Then a call records: the meeting card shows the last lines of the call with What to say next, Recap and Follow-up questions, and the notes list the decision and the next step.</figcaption>
+      </figure>
     </div>
 
+    <ul class="lines wide">
+      <li>Dictation is free and unlimited on your Mac</li>
+      <li>No bot joins your calls</li>
+      <li>You see what leaves your Mac</li>
+    </ul>
+
     <section class="band wide" id="dictation" aria-labelledby="dictation-title">
-      <h2 id="dictation-title">Dictation that is free, unlimited and private</h2>
+      <div class="band-head">
+        <p class="kicker">Dictation</p>
+        <h2 id="dictation-title">Talk, and the text lands where you type</h2>
+        <p>Hold Option+Space in any Mac app, say what you want to write, and let go. Speech is turned into text on your Mac, and your audio never leaves it. It's free, with no limit and no account.</p>
+      </div>
       <div class="split">
         <div>
-          <p>Hold Option+Space, say what you want to write, and let go. The text lands where your cursor is, in any app.</p>
-          <p>Speech is recognized on your Mac, and your audio never leaves it. Most people speak faster than they type, so replies, drafts and notes come out sooner.</p>
-          <p class="fine">Cleanup is optional. With it on, the recognized text is sent for cleanup and not stored.</p>
+          <h3>It writes what you meant</h3>
+          <p>Turn on cleanup, and Ownflow drops the ums, keeps only your correction and fixes the punctuation. The recognized text is sent for cleanup and isn't stored.</p>
+          <p class="fine">Cleanup needs a Google sign-in, and it is part of Pro once billing starts. Without an account, Ownflow is dictation only, and your dictation stays on the Mac.</p>
         </div>
-        <ul class="points">
-          <li><strong>Free</strong>No cost and no limit on how much you dictate.</li>
-          <li><strong>Local</strong>Speech recognition runs on your Mac.</li>
-          <li><strong>No account</strong>Download it and start talking.</li>
+        <figure class="shot">
+          <div class="win before-after wide-win" aria-hidden="true">
+            <div class="win-bar"><span class="lights"><i></i><i></i><i></i></span><span>Cleanup on</span></div>
+            <div class="win-body">
+              <p class="said"><b>You said</b><span>so um the launch is on the fourteenth, no, the fifteenth, and Maya owns the copy</span></p>
+              <p class="clean">The launch is on the fifteenth, and Maya owns the copy.</p>
+            </div>
+          </div>
+          <figcaption class="sr-only">With cleanup on, "so um the launch is on the fourteenth, no, the fifteenth, and Maya owns the copy" becomes "The launch is on the fifteenth, and Maya owns the copy."</figcaption>
+        </figure>
+      </div>
+
+      <div class="where">
+        <p class="kicker">Wherever your cursor is</p>
+        <ul>
+          <li>Mail</li>
+          <li>Messages</li>
+          <li>Notes</li>
+          <li>your team chat</li>
+          <li>your docs</li>
+          <li>your AI assistant</li>
+          <li>your code editor</li>
+          <li>the browser</li>
         </ul>
+      </div>
+
+      <div class="facts-row">
+        <div>
+          <h3>About 100 languages</h3>
+          <p>Ownflow's speech models cover about 100 languages. Pick yours in Settings, and cleanup keeps the language you spoke.</p>
+        </div>
+        <div>
+          <h3>Your dictionary</h3>
+          <p>Add names, products and jargon, and how speech recognition mishears them. Ownflow spells them your way. Editing it needs a free account.</p>
+        </div>
+        <div>
+          <h3>No word limit</h3>
+          <p>Dictation is unlimited on every plan, including Free, and it needs no account.</p>
+        </div>
       </div>
     </section>
 
     <section class="band wide" id="meetings" aria-labelledby="meetings-title">
-      <h2 id="meetings-title">A live partner in your online calls</h2>
-      <p>During a call, Ownflow follows what is being discussed and works one step ahead. When an answer, a follow-up or a task is coming, it prepares the draft.</p>
-      <ol class="cards">
-        <li><h3>It follows the call</h3><p>Ownflow listens from your Mac and keeps up with the topic and the decisions as they happen.</p></li>
-        <li><h3>It drafts what is next</h3><p>An answer to the question just asked, a follow-up email, the tickets that came out of the call. Ready before you need it.</p></li>
-        <li><h3>You steer, it finishes</h3><p>Read the draft. Comment on it or add your own input. Ownflow finishes it.</p></li>
-      </ol>
-      <p>No bot joins the call, so nobody sees a guest in the meeting, and we don't store the audio. You tell the other people on the call that you are using Ownflow. The app doesn't. See <a href="meetings.html" data-cta-id="home-meetings_link">how meeting notes work</a>.</p>
-    </section>
+      <div class="band-head">
+        <p class="kicker">Meetings</p>
+        <h2 id="meetings-title">Notes from every call, before, during and after</h2>
+        <p>Ownflow records the call from your Mac. Nothing joins the call, so nobody sees a guest, and you tell the people on it that you're recording.</p>
+      </div>
 
-    <section class="band wide" id="context" aria-labelledby="context-title">
-      <h2 id="context-title">It knows your context</h2>
-      <p>Good help depends on what Ownflow knows about the call. It draws on six sources.</p>
-      <ul class="cards">
-        <li><h3>Your calendar</h3><p>Who is on the call, and what it is for.</p></li>
-        <li><h3>Past meetings</h3><p>What you agreed last time with the same people.</p></li>
-        <li><h3>Your screen</h3><p>What you are looking at while you talk.</p></li>
-        <li><h3>Linear</h3><p>The tickets your team is working on.</p></li>
-        <li><h3>Notion</h3><p>The docs and notes you already keep.</p></li>
-        <li><h3>Slack</h3><p>The threads your team is in.</p></li>
-      </ul>
-    </section>
-
-    <section class="band wide" id="connect" aria-labelledby="connect-title">
-      <h2 id="connect-title">Connect your AI</h2>
       <div class="split">
         <div>
-          <p>Claude Desktop, Claude Code and Cursor can read your Ownflow meetings through a local server on your Mac. Ask them about yesterday's call, or have them turn it into tickets, with no copy and paste.</p>
-          <p><a href="connect-ai.html" data-cta-id="home-connect_ai_link">Set up Claude Desktop, Claude Code or Cursor</a></p>
+          <h3>A minute before, it offers to record</h3>
+          <p>Turn on Calendar and pick which of your macOS calendars Ownflow may read. A minute before a call starts, a card offers to record it. Nothing starts until you click, and Ownflow never changes your calendar.</p>
+        </div>
+        <figure class="shot">
+          <div class="win reminder-win" aria-hidden="true">
+            <div class="reminder">
+              <p><b>Client check-in</b></p>
+              <p class="meta">Starts in 1 minute · Tell them you're recording.</p>
+              <div class="acts"><span class="primary">Record</span><span>Snooze</span><span>Dismiss</span></div>
+            </div>
+          </div>
+          <figcaption class="sr-only">The reminder card: Client check-in starts in 1 minute. Tell them you're recording. Buttons: Record, Snooze, Dismiss.</figcaption>
+        </figure>
+      </div>
+
+      <div class="split flip">
+        <div>
+          <h3>During the call, a small card keeps up</h3>
+          <p>The card shows the last lines of the call and who said them. Ask it what to say next, for a recap or for follow-up questions. The answer stays on the card. It's never pasted or sent.</p>
+          <p>Type a quick note on the card and press Enter. It goes into the meeting's notes with the time in the call.</p>
+        </div>
+        <figure class="shot">
+          <div class="win" aria-hidden="true">
+            <div class="call-card">
+              <div class="call-head"><span class="dot"></span>Weekly planning<span class="time">18:22</span></div>
+              <ul class="call-lines">
+                <li><b>Them</b><span>The vendor wants an answer by Friday.</span></li>
+                <li><b>Me</b><span>Let's check the budget first.</span></li>
+                <li><b>Them</b><span>I can send the numbers after this.</span></li>
+              </ul>
+              <div class="call-acts"><span>What to say next</span><span>Recap</span><span>Follow-up questions</span></div>
+              <div class="answer"><b>Follow-up questions</b>Which budget line does the vendor come from? Who gives the final yes?</div>
+              <div class="call-note">Add a note…</div>
+            </div>
+          </div>
+          <figcaption class="sr-only">The meeting card during a call: the last three lines with Me and Them, the buttons What to say next, Recap and Follow-up questions, an answer with two follow-up questions, and a field to add a note.</figcaption>
+        </figure>
+      </div>
+
+      <div class="split">
+        <div>
+          <h3>After, notes and a transcript</h3>
+          <p>Your typed notes and the transcript become meeting notes, written in the language of the call. The transcript keeps you as Me and the other side as Them, and you can name the people.</p>
+          <p><a href="meetings.html" data-cta-id="home-meetings_link">How meeting notes work</a></p>
+        </div>
+        <figure class="shot">
+          <div class="win wide-win" aria-hidden="true">
+            <div class="win-bar"><span class="lights"><i></i><i></i><i></i></span><span>Client check-in</span></div>
+            <div class="doc">
+              <div class="tabs"><span>Notes</span><span class="on">Transcript</span></div>
+              <div class="transcript">
+                <div><b>Me</b><time>12:04</time><span>The launch slips if onboarding isn't ready.</span></div>
+                <div><b>Them</b><time>18:22</time><span>We can ship Thursday if the copy is locked.</span></div>
+                <div><b>Me</b><time>21:10</time><span>I'll send Maya the timeline tonight.</span></div>
+              </div>
+            </div>
+          </div>
+          <figcaption class="sr-only">A meeting's transcript tab, with lines from Me and Them and the time of each.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="band wide" id="leaves" aria-labelledby="leaves-title">
+      <div class="band-head">
+        <p class="kicker">Privacy</p>
+        <h2 id="leaves-title">What leaves your Mac</h2>
+        <p>Follow one dictation from your voice to the text box.</p>
+      </div>
+      <ol class="steps">
+        <li><strong>You hold ⌥ Space</strong><span>and talk.</span></li>
+        <li><strong>Speech becomes text on your Mac</strong><span>The audio never leaves it.</span></li>
+        <li><strong>With cleanup on, the text is tidied</strong><span>It's sent for cleanup and not stored.</span></li>
+        <li><strong>It's pasted where you type</strong><span>In the app that has your cursor.</span></li>
+      </ol>
+      <table class="ledger">
+        <thead>
+          <tr>
+            <th scope="col">Feature</th>
+            <th scope="col">What leaves</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row"><span class="cell-label">Feature</span><span class="cell-value">Dictation</span></th>
+            <td><span class="cell-label">What leaves</span><span class="cell-value">Audio never leaves your Mac. With cleanup on, the recognized text is sent for cleanup and not stored.</span></td>
+          </tr>
+          <tr>
+            <th scope="row"><span class="cell-label">Feature</span><span class="cell-value">Rewrite</span></th>
+            <td><span class="cell-label">What leaves</span><span class="cell-value">The text leaves to produce the rewrite. The selection stays on your Mac.</span></td>
+          </tr>
+          <tr>
+            <th scope="row"><span class="cell-label">Feature</span><span class="cell-value">Meetings</span></th>
+            <td><span class="cell-label">What leaves</span><span class="cell-value">The audio leaves to be transcribed, and it isn't stored as a file. The transcript and the notes are stored with your account.</span></td>
+          </tr>
+          <tr>
+            <th scope="row"><span class="cell-label">Feature</span><span class="cell-value">Screen picture in a meeting</span></th>
+            <td><span class="cell-label">What leaves</span><span class="cell-value">Only when you ask, with Include screen on: one picture of the window in front leaves with your question. Ownflow doesn't keep either.</span></td>
+          </tr>
+        </tbody>
+      </table>
+      <p>Without an account, Ownflow is dictation only, and your dictation stays on the Mac. What's stored, and for how long, is in the <a href="privacy.html">privacy notice</a>.</p>
+    </section>
+
+    <!-- Ownflow for agents ships in 0.4.0 (CHANGELOG.md, built with OWNFLOW_MCP=1).
+         This PR merges only once 0.4.0 is on the download page. -->
+    <section class="band wide" id="your-ai" aria-labelledby="your-ai-title">
+      <div class="split">
+        <div>
+          <p class="kicker">Your notes in your AI</p>
+          <h2 id="your-ai-title">Ask your AI about yesterday's call</h2>
+          <p>Turn on Ownflow for agents in Settings › Agents, and AI apps you connect on this Mac, such as Claude Desktop, Claude Code or Cursor, can read your ended meetings and your dictionary. Ask them what you promised in a call, or have them turn it into tickets, with no copy and paste.</p>
+          <p><a href="connect-ai.html" data-cta-id="home-connect_ai_link">Connect your AI</a></p>
         </div>
         <ul class="points">
-          <li><strong>Read-only</strong>Agents can read your meetings. They can't change anything.</li>
-          <li><strong>You choose what they see</strong>Including whether they can read the other people's words.</li>
-          <li><strong>Every read is logged</strong>The log is in the app, and it holds no content.</li>
-          <li><strong>Revoke any client</strong>Its next request is refused.</li>
+          <li><strong>Off until you turn it on</strong>Until then, no agent can read anything.</li>
+          <li><strong>Read-only</strong>Agents can read your meetings. They can't change anything or hear audio.</li>
+          <li><strong>You choose about the other people's words</strong>Including whether agents may read what the others said.</li>
+          <li><strong>Remove any app</strong>Its next request is refused.</li>
         </ul>
       </div>
     </section>
 
-    <h2 class="wide band" id="leaves">What leaves your Mac</h2>
-    <table class="ledger">
-      <thead>
-        <tr>
-          <th scope="col">Feature</th>
-          <th scope="col">What leaves</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <th scope="row"><span class="cell-label">Feature</span><span class="cell-value">Dictation</span></th>
-          <td><span class="cell-label">What leaves</span><span class="cell-value">Audio never leaves your Mac. With cleanup on, the recognized text is sent for cleanup and not stored.</span></td>
-        </tr>
-        <tr>
-          <th scope="row"><span class="cell-label">Feature</span><span class="cell-value">Rewrite</span></th>
-          <td><span class="cell-label">What leaves</span><span class="cell-value">The text leaves to produce the rewrite. The selection stays on your Mac.</span></td>
-        </tr>
-        <tr>
-          <th scope="row"><span class="cell-label">Feature</span><span class="cell-value">Meetings</span></th>
-          <td><span class="cell-label">What leaves</span><span class="cell-value">The audio leaves to be transcribed, and it isn't stored as a file. The transcript and the notes are stored with your account.</span></td>
-        </tr>
-        <tr>
-          <th scope="row"><span class="cell-label">Feature</span><span class="cell-value">Screen question</span></th>
-          <td><span class="cell-label">What leaves</span><span class="cell-value">The window and the question leave for that ask. Ownflow doesn't keep them.</span></td>
-        </tr>
-      </tbody>
-    </table>
-    <p class="wide">Without an account, Ownflow is dictation only, and your dictation stays on the Mac. What's stored, and for how long, is in the <a href="privacy.html">privacy notice</a>.</p>
+    <!-- A note from Grisha goes here: four or five sentences in Grisha's own words.
+         Not written yet. Never invent it. -->
 
-    <section class="band wide" id="faq" aria-labelledby="faq-title">
-      <h2 id="faq-title">Questions</h2>
-      <h3>Is Ownflow free?</h3>
-      <p>Dictation is free and unlimited, runs on your Mac and needs no account. Meetings and AI features are paid plans that start at €15 a month. Everything is free for everyone during the test.</p>
-      <h3>Is my dictation private?</h3>
-      <p>Yes. Speech is recognized on your Mac and your audio never leaves it. If you turn on cleanup, the recognized text is sent for cleanup and not stored.</p>
-      <h3>Does a bot join my calls?</h3>
-      <p>No. Ownflow listens from your Mac, so nothing joins the call and nobody sees a guest in the meeting. The audio is sent to be transcribed and is not stored as a file. You tell the other people on the call that you are using it.</p>
-      <h3>Which Macs does it run on?</h3>
-      <p>Macs with Apple silicon, on macOS 14.4 or later.</p>
-      <h3>Is there an iPhone app?</h3>
-      <p>Not yet. iPhone is coming soon.</p>
-      <h3>Can I connect my own AI to Ownflow?</h3>
-      <p>Yes. Claude Desktop, Claude Code and Cursor can read your meetings through a local, read-only server on your Mac. You choose what agents can see, every read is logged, and you can revoke a client at any time.</p>
-      <h3>How much does Ownflow cost?</h3>
-      <p>Free: dictation, unlimited, on your Mac. €15 a month: meetings and summaries. €30 a month: AI features and the proactive live agent. €90 a month: everything, unlimited. Free for everyone during the test.</p>
+    <section class="teaser wide" aria-labelledby="teaser-title">
+      <h2 id="teaser-title">Dictation is free. Meeting notes start free.</h2>
+      <p>Free is the trial: every new account can try Pro for 3 meeting hours or 7 days, whichever comes first. No card, so nothing is charged when it ends.</p>
+      <div class="acts">
+        <a class="btn btn-big" href="download.html" data-cta-id="home-close_download">Download for free</a>
+        <a class="text-link" href="pricing.html" data-cta-id="home-pricing_link">See pricing</a>
+      </div>
     </section>
 
-    <div class="close">
-      <p>Dictation is free. Meetings and cloud features need a Google sign-in, with no invitation. Free for everyone during the test. iPhone is coming soon.</p>
-      <a class="btn" href="download.html" data-cta-id="home-close_download">Download</a>
-    </div>
+    <section class="band wide faq" id="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">Questions</h2>
+      <details>
+        <summary>Does a bot join my calls?</summary>
+        <p>No. Ownflow listens from your Mac, so nothing joins the call and nobody sees a guest in the meeting. The audio is sent to be transcribed and is not stored as a file.</p>
+      </details>
+      <details>
+        <summary>Do the other people on the call get told?</summary>
+        <p>Not by Ownflow. It sends nothing to the other people on the call, so you tell them that you are recording. The recording pill stays on screen the whole time, so you can show them.</p>
+      </details>
+      <details>
+        <summary>Which languages does it understand?</summary>
+        <p>Ownflow's speech models cover about 100 languages, and you pick yours in Settings. Meeting transcripts follow the languages spoken on the call, and the notes are written in the language spoken most.</p>
+      </details>
+      <details>
+        <summary>What works offline?</summary>
+        <p>Dictation, once the speech model is downloaded: speech becomes text on your Mac. Cleanup, rewrite and meeting notes need a connection.</p>
+      </details>
+      <details>
+        <summary>What happens at the limit?</summary>
+        <p>Dictation has no limit. Meeting notes come in hours: 6 a month on Pro and 10 per user on Business, and every new account can try Pro free for 3 meeting hours or 7 days. Ownflow never stops a meeting part-way: a call that runs past your hours finishes, and you still get the notes. If Pro's hours run out before the month ends, you can move up to Business.</p>
+      </details>
+      <details>
+        <summary>Which Macs does it run on?</summary>
+        <p>Macs with Apple silicon, on macOS 14.4 or later.</p>
+      </details>
+      <details>
+        <summary>Is there an iPhone app?</summary>
+        <p>Not yet. iPhone is coming soon.</p>
+      </details>
+    </section>
   </main>
   <footer class="site-footer">
+    <div class="foot-brand">
+      <img src="lockup-paper.svg" alt="Ownflow" width="120" height="18">
+      <p>Ownflow for Mac. Apple silicon, macOS 14.4 or later. iPhone is coming soon.</p>
+    </div>
     <nav aria-label="Footer">
       <ul>
+        <li><a href="meetings.html">Meetings</a></li>
+        <li><a href="pricing.html">Pricing</a></li>
+        <li><a href="connect-ai.html">Connect your AI</a></li>
+        <li><a href="download.html">Download</a></li>
         <li><a href="support.html">Support</a></li>
+        <li><a href="https://github.com/gowritegrisha/ownflow-releases/releases/latest">Release notes</a></li>
         <li><a href="privacy.html">Privacy</a></li>
         <li><a href="terms.html">Terms</a></li>
         <li><a href="legal.html">Legal</a></li>
       </ul>
     </nav>
   </footer>
+  <script src="site.js"></script>
   <script src="analytics.js"></script>
 </body>
 </html>
