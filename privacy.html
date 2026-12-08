@@ -60,7 +60,7 @@
   </header>
   <main id="content">
     <h1>Privacy</h1>
-    <p>Version 2026-11-29.2. This notice covers two things. First, the free Ownflow app for Mac, which you use without an account. Second, invited accounts, which add sign-in, cleanup, rewrite, meeting notes and screen questions. The part on invited accounts is tester notice 2026-11-29.1.</p>
+    <p>Version 2026-12-09.2. This notice covers two things. First, the free Ownflow app for Mac, which you use without an account. Second, invited accounts, which add sign-in, cleanup, rewrite, meeting notes and screen questions. The part on invited accounts is tester notice 2026-11-29.1, except what it says about database backups, which this page corrects.</p>
 
     <nav class="toc" aria-label="On this page">
       <ol>
@@ -256,7 +256,7 @@
           <h3>Supabase Pte. Ltd.</h3>
           <p><span class="k">Role</span> Database, sign-in storage, and the API. Also Ownflow's model storage, the second source of the speech models, used without an account too.</p>
           <p><span class="k">Region</span> This project is in Frankfurt (<code>eu-central-1</code>). The Supabase DPA (version dated 1 June 2026) says data is stored and primarily processed in a region the customer directs, and that Supabase may still process it where a subprocessor or the law requires. The subprocessor list of 12 Oct 2026 names US hosting companies, including Amazon Web Services, Google and Cloudflare.</p>
-          <p><span class="k">Training and retention</span> The terms fetched 1 Nov 2026 say Supabase won't use customer data to train a model without prior written consent. The free plan has no daily hosted backup. Nightly dumps run on the operator's Mac. See the retention table.</p>
+          <p><span class="k">Training and retention</span> The terms fetched 1 Nov 2026 say Supabase won't use customer data to train a model without prior written consent. The free plan has no daily hosted backup, so Ownflow makes its own copies of the database. See "Database backups" in the retention table.</p>
         </article>
         <article class="proc">
           <h3>Deepgram</h3>
@@ -290,9 +290,9 @@
         </article>
         <article class="proc">
           <h3>GitHub</h3>
-          <p><span class="k">Role</span> Hosts the app downloads, the update feed and the first copy of the speech models, in Ownflow's public <code>ownflow-releases</code> repository. Also used without an account.</p>
+          <p><span class="k">Role</span> Hosts the app downloads, the update feed and the first copy of the speech models, in Ownflow's public <code>ownflow-releases</code> repository. Also used without an account. Separately, it stores some encrypted backup copies of the database.</p>
           <p><span class="k">Region</span> Not pinned to Frankfurt by Ownflow.</p>
-          <p><span class="k">Training and retention</span> GitHub receives the download requests, with your IP address. It gets no dictation, account or meeting data from Ownflow.</p>
+          <p><span class="k">Training and retention</span> GitHub receives the download requests, with your IP address. Those requests carry no dictation, account or meeting data. The backup copies do hold account and meeting data. They are encrypted, GitHub is not given the key that opens them, and it deletes each copy after 14 days. See "Database backups" in the retention table.</p>
         </article>
         <article class="proc">
           <h3>PostHog</h3>
@@ -300,7 +300,7 @@
           <p><span class="k">Region</span> PostHog's EU cloud, which PostHog's docs say is hosted in Frankfurt. PostHog Inc. is a US company.</p>
           <p><span class="k">Training and retention</span> PostHog keeps the events for one year on the plan this project uses. The project discards IP addresses after the country and city lookup.</p>
         </article>
-        <p>The evidence, with the page addresses, is in the processor register that ships next to this file in the Ownflow source. Provider lists change. The provider pages were read on 1 Nov 2026, and Anthropic's on 16 Nov 2026. PostHog's on 28 Nov 2026. The 2 Nov changes are the vision model, zero data retention, the Mac backups, and account export and deletion.</p>
+        <p>The evidence, with the page addresses, is in the processor register that ships next to this file in the Ownflow source. Provider lists change. The provider pages were read on 1 Nov 2026, and Anthropic's on 16 Nov 2026. PostHog's on 28 Nov 2026. The 2 Nov changes are the vision model, zero data retention, the Mac backups, and account export and deletion. The database backups were checked again on 9 Dec 2026.</p>
       </div>
     </details>
 
@@ -388,8 +388,8 @@
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Database backups</span></th>
-              <td><span class="cell-label">Intended period</span><span class="cell-value">Seven days on the operator's Mac.</span></td>
-              <td><span class="cell-label">Today</span><span class="cell-value">Supabase does not take a daily backup of a free project. A launchd job on the operator's Mac runs at 03:15 local. It dumps the <code>public</code>, <code>private</code>, and <code>auth</code> schemas with <code>pg_dump</code>. The files sit in the operator's home folder (<code>ownflow-backups</code>). Files older than seven days are deleted. A dump is restored only into a local database, never into the live project. Before that restore is treated as usable, it runs <code>private.replay_account_deletions()</code>, so a deleted account is not brought back. If a deletion record still has an export file path, the restore is not treated as usable. Storage files are not inside a database dump.</span></td>
+              <td><span class="cell-label">Intended period</span><span class="cell-value">14 days. On the operator's laptop, the newest good copy is always kept. Exceptions are listed under Today.</span></td>
+              <td><span class="cell-label">Today</span><span class="cell-value">Supabase takes no daily backup of a free project, so Ownflow makes its own copies of the database. A copy holds the database as it was when the copy was made, including your email address, your transcripts and your notes. It can still hold something you have deleted since. Files in Supabase file storage are not in it.<br><br>From 8 Dec 2026 until GitHub takes the copies again, expected in January 2027, new copies stay on the operator's laptop, encrypted, with no second copy elsewhere. A daily job there is set to make one at 03:15 Madrid time. After a new copy has passed its check, the job deletes encrypted copies more than 14 days old. It always keeps the newest good copy, however old. If no new copy is made, nothing is deleted.<br><br>Two copies made on 29 and 30 Nov 2026 are on the laptop without encryption. The 14 days do not apply to them. They stay until a restore from a backup has worked, which had not happened on 9 Dec 2026.<br><br>GitHub holds encrypted copies made on 6 and 7 Dec 2026 and deletes each after 14 days, the last on 21 Dec 2026. From January 2027 GitHub is expected to store copies again, made each night and before a server update, for 14 days each. The laptop job and its clean-up then stop, so copies still on the laptop stay until the operator deletes them.<br><br>A copy is restored into a local database as a test, or into a new project after a disaster. It is not restored over the live database unless the operator decides to. A restore brings back the data as it was when the copy was made, including an account deleted after that. The restore does not delete that account again by itself.</span></td>
             </tr>
           </tbody>
         </table>
@@ -402,7 +402,7 @@
         <p>You can ask for access, correction, deletion, restriction, a copy, and to object. You can also complain to a supervisory authority. The practical path today:</p>
         <ul>
           <li>You can delete a meeting in the app. Stop-and-discard drops that recording.</li>
-          <li>Full account export and full account deletion are in the app, in Settings, on the connection screen. Export downloads your account. Deletion asks you to type <code>delete</code> and to sign in with Google again. A backup can still hold the database copy for up to seven days. A restore replays deletions, as the row above says. Other Macs are not wiped from the Mac where you delete.</li>
+          <li>Full account export and full account deletion are in the app, in Settings, on the connection screen. Export downloads your account. Deletion asks you to type <code>delete</code> and to sign in with Google again. Backup copies made before you delete can still hold your data. They are usually deleted after 14 days, but some are kept longer, and restoring a copy does not repeat your deletion by itself. The "Database backups" row under <a href="#retention">How long Ownflow keeps it</a> has the details. Other Macs are not wiped from the Mac where you delete.</li>
           <li>Your account export includes your calendar choices: which calendars, whether each is on, and the Google accounts you connected. It does not include cached events or other people's emails. Events linked to a recorded meeting will be added when that feature ships. Account deletion removes the calendar file and the Google connection from that Mac.</li>
           <li>You can still ask for help through the <a href="support.html">support page</a>. The operator can help.</li>
           <li>Other people on a call are not users of Ownflow. They ask you, the person who recorded. You can pause, stop and discard, or delete their channel.</li>
@@ -421,7 +421,7 @@
           <li>It doesn't claim the service is EU-only.</li>
           <li>It doesn't add an analytics product. Product events stay in Ownflow's own database. Diagnostic detail is versions, error codes and timings, not contents.</li>
         </ul>
-        <p>Page version 2026-11-29.2 adds the website's analytics, only with your consent, as approved by the controller on 29 Nov 2026. Source version 2026-11-29.1. It builds on 2026-11-19.1. It adds product events in the app, the first open counted before sign-in with a random install id, and their 12-month retention. The controller accepted the tester notice text, version 2026-11-29.1, on 29 Nov 2026. Provider pages were read on 1 Nov 2026.</p>
+        <p>Page version 2026-12-09.2 corrects what this page said about database backups and restores, on 9 Dec 2026. Page version 2026-11-29.2 adds the website's analytics, only with your consent, as approved by the controller on 29 Nov 2026. Source version 2026-11-29.1. It builds on 2026-11-19.1. It adds product events in the app, the first open counted before sign-in with a random install id, and their 12-month retention. The controller accepted the tester notice text, version 2026-11-29.1, on 29 Nov 2026. Provider pages were read on 1 Nov 2026.</p>
         <p>This isn't a company privacy policy, and it isn't legal advice.</p>
       </div>
     </details>
