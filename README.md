@@ -24,3 +24,38 @@ node --test _tests/billing.test.mjs     # OWNFLOW_OFFLINE=1 skips the calls to p
 ```
 
 `billing.test.mjs` serves a copy of the site with a fake supabase-js and stubbed billing routes. Its "production" tests forward checkout, portal, change_plan and status to the real `api` function with a fake token and check that the 401 is handled.
+
+## Sign-in hand-off page (`auth/callback`)
+
+The Mac app's Google sign-in ends on `https://ownflow.ai/auth/callback?code=…&state=…`. The page hands the sign-in to the app at `ownflow://auth/callback` and tells the person they can close the tab. It is self-contained: `auth/callback.html`, `auth/callback.css` and `auth/callback.js` use no site stylesheet or script, only the site's `fonts/onest.woff2` and `favicon.svg`, so a site redesign can't break it. The plan, the design and the security review are in voice-app, `docs/design/sessions/2026-12-website/sign-in-page/sign-in-hand-off.md`.
+
+The states are `handed-off` (a code and a state, on a Mac), `handed-off-link` (a code with no state, from an email link), `expired`, `not-finished`, `no-app` (anything but a Mac) and `nothing-here` (no code and no error, a code the app would refuse because it is empty or longer than 512 characters, a reload, or a frame). The copy of each state was decided on 7 Dec. Change it in the plan first.
+
+The code is a one-time credential, so the page keeps these rules:
+
+1. It sends the code only to the constant `ownflow://auth/callback`, never to a URL taken from the query.
+2. It forwards only `code`, `state` and `error`. `error_code` and `error_description` choose the page's state and stay on the page. An error name that isn't lower-case snake_case goes as `server_error`. A token in the fragment is never forwarded.
+3. It makes no request of its own: no `fetch`, beacon, socket, storage or cookie, and never `analytics.js`, `billing.js` or supabase-js. The CSP meta comes right after the charset.
+4. `<meta name="referrer" content="no-referrer">` comes before any request. The script clears the address bar and the history entry first, before the stylesheet and the font are requested.
+5. The code is never in the DOM. "Open Ownflow" is a button, so hovering it shows no URL and there is no link address to copy.
+6. After 5 minutes it forgets the code. It keeps its message if the browser lost focus after the hand-off, and shows `expired` only if focus never left.
+7. Inside a frame it does nothing and shows `nothing-here`.
+8. Off a Mac it forwards nothing.
+9. It is `noindex, nofollow`, and it stays out of `sitemap.xml`.
+
+GitHub Pages can't set response headers. The meta tags stand in for `Referrer-Policy` and a CSP header, and the script's frame check stands in for `frame-ancestors`.
+
+The page mirrors these voice-app constants. Keep them equal:
+
+- `APP_CALLBACK` in `callback.js` is `BETA_REDIRECT` in `apps/desktop/src-tauri/src/session/pkce.rs`: `ownflow://auth/callback`.
+- The page's own address is `WEB_REDIRECT` in the same file: `https://ownflow.ai/auth/callback`. The app sends the browser here once `USE_WEB_REDIRECT` is `true`.
+- `LIMITS` in `callback.js` holds the sizes that `parse_callback` in `apps/desktop/src-tauri/src/session/callback.rs` accepts: code 512, state 256 and error 64. The app counts UTF-8 bytes and the page counts characters. The two agree for the ASCII codes and states that Supabase and the app use.
+- `FORGET_AFTER_MS` is Supabase's 5-minute PKCE code lifetime. The app drops its pending sign-in after `PENDING_TTL` (10 minutes) in `apps/desktop/src-tauri/src/session/engine.rs`.
+
+The test, from the repo root:
+
+```
+node --test _tests/auth-callback.test.mjs
+```
+
+It checks the three files, then runs the page in headless Chrome: every state at 1440 and 390 px in both color schemes, and one or more cases named for each rule. A copy of the page that also loads `analytics.js` has to fail it. Without Chrome the browser cases are skipped, and a run that skips them is not a pass.
