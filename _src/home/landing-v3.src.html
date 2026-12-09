@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ownflow: type by voice, and get notes from every call</title>
+<meta name="description" content="Talk instead of typing in any Mac app: free, unlimited dictation, turned into text on your Mac. Meeting notes from your Mac with no bot in the call, and your AI apps can read them.">
+<link rel="canonical" href="https://ownflow.ai/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ownflow">
+<meta property="og:title" content="Ownflow: type by voice, and get notes from every call">
+<meta property="og:description" content="Talk instead of typing in any Mac app: free, unlimited dictation, turned into text on your Mac. Meeting notes from your Mac with no bot in the call, and your AI apps can read them.">
+<meta property="og:url" content="https://ownflow.ai/">
+<meta property="og:image" content="https://ownflow.ai/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Ownflow: your voice-first work buddy.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Ownflow: type by voice, and get notes from every call">
+<meta name="twitter:description" content="Talk instead of typing in any Mac app: free, unlimited dictation, turned into text on your Mac. Meeting notes from your Mac with no bot in the call, and your AI apps can read them.">
+<meta name="twitter:image" content="https://ownflow.ai/og.png">
+<meta name="theme-color" content="#1f1f1d">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/onest.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="home.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Ownflow",
+  "url": "https://ownflow.ai/",
+  "description": "Free, unlimited dictation in every Mac app, and meeting notes without a bot.",
+  "applicationCategory": "BusinessApplication",
+  "operatingSystem": "macOS 14.4 or later (Apple silicon)",
+  "downloadUrl": "https://github.com/gowritegrisha/ownflow-releases/releases/latest/download/Ownflow-arm64.dmg",
+  "image": "https://ownflow.ai/og.png",
+  "offers": [
+    {
+      "@type": "Offer",
+      "name": "Free",
+      "description": "Unlimited dictation on your Mac.",
+      "price": "0",
+      "priceCurrency": "EUR"
+    },
+    {
+      "@type": "Offer",
+      "name": "Pro",
+      "description": "6 h of meetings a month in cloud quality.",
+      "price": "15",
+      "priceCurrency": "EUR"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "name": "Ownflow",
+  "url": "https://ownflow.ai/",
+  "logo": "https://ownflow.ai/lockup-light.svg"
+}
+</script>
+</head>
+<body>
+<!--@symbols-->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-pause" viewBox="0 0 16 16"><rect x="3.5" y="2.5" width="3" height="11" rx="1" fill="currentColor"/><rect x="9.5" y="2.5" width="3" height="11" rx="1" fill="currentColor"/></symbol>
+<symbol id="i-play" viewBox="0 0 16 16"><path d="M4.5 2.8v10.4a.6.6 0 0 0 .9.5l8.2-5.2a.6.6 0 0 0 0-1L5.4 2.3a.6.6 0 0 0-.9.5z" fill="currentColor"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></g></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5L12 4l8 6.5V20h-5.5v-5.5h-5V20H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+<symbol id="i-doc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4.5" y="3.5" width="15" height="17" rx="3"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4.5"/></g></symbol>
+<symbol id="i-steps" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5l1.6 1.6L8.5 5M4 12.5l1.6 1.6 2.9-3.1M4 18.5l1.6 1.6 2.9-3.1M11.5 7h8.5M11.5 13h8.5M11.5 19h8.5"/></g></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M10.23 4.92L10.57 2.41L13.43 2.41L13.77 4.92L15.76 5.74L17.77 4.20L19.80 6.23L18.26 8.24L19.08 10.23L21.59 10.57L21.59 13.43L19.08 13.77L18.26 15.76L19.80 17.77L17.77 19.80L15.76 18.26L13.77 19.08L13.43 21.59L10.57 21.59L10.23 19.08L8.24 18.26L6.23 19.80L4.20 17.77L5.74 15.76L4.92 13.77L2.41 13.43L2.41 10.57L4.92 10.23L5.74 8.24L4.20 6.23L6.23 4.20L8.24 5.74Z"/><circle cx="12" cy="12" r="3.1"/></g></symbol>
+<symbol id="i-team" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8.5" r="3.5"/><path d="M3 19.5c.7-3.3 3-5 6-5s5.3 1.7 6 5"/><circle cx="17" cy="9.5" r="2.6"/><path d="M17 14.5c2.2 0 3.7 1.3 4.2 3.8"/></g></symbol>
+<symbol id="i-card" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h3"/></g></symbol>
+<symbol id="i-wifi" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 9.5a13 13 0 0 1 18 0M6.2 13a8.5 8.5 0 0 1 11.6 0M9.4 16.4a4 4 0 0 1 5.2 0"/></g><circle cx="12" cy="19.4" r="1.4" fill="currentColor"/></symbol>
+<symbol id="i-battery" viewBox="0 0 28 14"><rect x="1" y="1.5" width="23" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="3" y="3.5" width="16" height="7" rx="1.5" fill="currentColor"/><path d="M26 5.5v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+<symbol id="i-laptop" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4.5" y="5" width="15" height="10.5" rx="1.8"/><path d="M2.5 18.5h19" stroke-linecap="round"/></g></symbol>
+<symbol id="i-bot" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="M16 10.5l5-3v9l-5-3"/></g></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></g></symbol>
+<symbol id="i-plug" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v5M15 3v5M6.5 8h11v3a5.5 5.5 0 0 1-11 0zM12 16.5V21"/></g></symbol>
+<symbol id="i-down" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<!-- Brand marks from each brand's own kit, unmodified -->
+<symbol id="lg-claude" viewBox="0 0 94 94"><g fill="none"><path d="M18.7657 62.4437L37.1822 52.1167L37.4857 51.2122L37.1822 50.7085H36.2715L33.1852 50.5208L22.6615 50.2391L13.5545 49.8636L4.70044 49.3942L2.47428 48.9248L0.399902 46.1553L0.602281 44.794L2.47428 43.5266L5.15579 43.7613L11.0754 44.1837L19.98 44.794L26.4055 45.1695L35.9679 46.1553H37.4857L37.6881 45.545L37.1822 45.1695L36.7774 44.794L27.5692 38.5508L17.6021 31.9791L12.3908 28.1769L9.60812 26.2524L8.19147 24.4686L7.58433 20.5256L10.1141 17.7091L13.5545 17.9438L14.4146 18.1785L17.9056 20.8542L25.343 26.6279L35.0572 33.7629L36.4739 34.9364L37.0443 34.5514L37.1316 34.2792L36.4739 33.1996L31.212 23.6706L25.596 13.9539L23.0663 9.91695L22.4086 7.52296C22.1538 6.51831 22.0038 5.68714 22.0038 4.65957L24.8877 0.716544L26.5067 0.200195L30.4025 0.716544L32.0215 2.12477L34.4501 7.66379L38.3458 16.3478L44.4172 28.1769L46.188 31.6975L47.1493 34.9364L47.5035 35.9222H48.1106V35.3589L48.6166 28.6933L49.5273 20.5256L50.438 10.0108L50.7415 7.05356L52.2088 3.48605L55.1433 1.56148L57.42 2.64112L59.292 5.31674L59.039 7.05356L57.926 14.2824L55.7504 25.5952L54.3337 33.1996H55.1433L56.1046 32.2138L59.9497 27.1442L66.3752 19.0704L69.2085 15.8784L72.5478 12.3579L74.6728 10.668H78.7203L81.6548 15.0804L80.3394 19.6337L76.1906 24.8911L72.7502 29.3504L67.8172 35.9595L64.7562 41.2734L65.0307 41.7118L65.7681 41.6489L76.8989 39.255L82.9197 38.1753L90.1041 36.9549L93.3422 38.457L93.6963 40.006L92.4315 43.151L84.7411 45.0287L75.7353 46.8594L62.3244 50.0164L62.1759 50.1358L62.3512 50.3958L68.399 50.9432L70.9794 51.084H77.3037L89.0922 51.9759L92.1785 53.9944L93.9999 56.4822L93.6963 58.4068L88.9404 60.8008L82.5655 59.2987L67.6401 55.7312L62.5301 54.4638H61.8217V54.8862L66.0717 59.064L73.9139 66.1051L83.6786 75.2116L84.1845 77.4648L82.9197 79.2485L81.6042 79.0608L73.0032 72.5829L69.6639 69.6726L62.1759 63.3356H61.67V63.9928L63.3902 66.5276L72.5478 80.2812L73.0032 84.5059L72.3454 85.8672L69.9675 86.7121L67.3871 86.2427L61.9735 78.6852L56.4587 70.2359L52.0064 62.6315L51.4687 62.971L48.8189 91.2654L47.6047 92.7206L44.7714 93.8002L42.3934 92.0164L41.1286 89.1061L42.3934 83.3324L43.9113 75.8219L45.1255 69.8604L46.2386 62.4437L46.9184 59.9661L46.8583 59.8003L46.3153 59.8916L40.7238 67.5603L32.2239 79.0608L25.4948 86.2427L23.8758 86.8999L21.0931 85.4447L21.3461 82.863L22.9145 80.5629L32.2239 68.7338L37.8399 61.3641L41.4594 57.1337L41.4242 56.5218L41.2244 56.5048L16.489 72.6299L12.0873 73.1932L10.1647 71.4094L10.4176 68.4991L11.3283 67.5603L18.7657 62.4437Z" fill="#D97757"/></g></symbol>
+<symbol id="lg-openai-k" viewBox="0 0 716 716"><g fill="none"><path d="M508.749 317.399C516.777 287.314 508.991 253.884 485.389 230.282C461.788 206.681 428.36 198.895 398.273 206.923C376.231 184.928 343.39 174.956 311.148 183.596C278.906 192.234 255.45 217.292 247.36 247.361C217.291 255.451 192.233 278.91 183.595 311.149C174.957 343.391 184.927 376.232 206.924 398.274C198.896 428.359 206.683 461.789 230.284 485.391C253.885 508.992 287.313 516.779 317.401 508.75C339.442 530.745 372.286 540.717 404.525 532.079C436.767 523.441 460.223 498.384 468.313 468.315C498.383 460.224 523.44 436.766 532.078 404.526C540.716 372.285 530.747 339.443 508.749 317.402V317.399ZM470.899 244.776C486.892 260.77 493.488 282.601 490.687 303.412L415.577 260.046C412.411 258.218 408.509 258.218 405.345 260.046L317.401 310.82V277.526C317.401 275.191 318.652 273.005 320.676 271.837L387.644 233.174C414.178 218.353 448.346 222.223 470.901 244.776H470.899ZM357.837 311.144L398.275 334.491V381.185L357.837 404.532L317.398 381.185V334.491L357.837 311.144ZM264.776 269.693C265.207 239.305 285.644 211.649 316.453 203.393C338.3 197.54 360.505 202.744 377.127 215.573L302.014 258.937C298.848 260.764 296.898 264.144 296.898 267.798V369.346L268.065 352.699C266.043 351.531 264.776 349.353 264.776 347.017V269.691V269.693ZM203.391 316.454C209.244 294.608 224.854 277.978 244.276 269.999V356.73C244.276 360.384 246.226 363.763 249.392 365.591L337.337 416.365L308.503 433.013C306.481 434.181 303.961 434.188 301.939 433.02L234.971 394.357C208.868 378.789 195.138 347.261 203.391 316.454ZM244.775 470.9C228.781 454.906 222.186 433.075 224.986 412.264L300.096 455.63C303.263 457.457 307.164 457.457 310.328 455.63L398.273 404.856V438.149C398.273 440.485 397.022 442.671 394.997 443.839L328.029 482.502C301.495 497.322 267.327 493.452 244.772 470.9H244.775ZM450.897 445.982C450.466 476.371 430.029 504.027 399.22 512.283C377.373 518.136 355.168 512.932 338.547 500.102L413.659 456.738C416.826 454.911 418.775 451.532 418.775 447.877V346.329L447.609 362.977C449.631 364.145 450.897 366.323 450.897 368.659V445.985V445.982ZM512.282 399.221C506.429 421.068 490.819 437.697 471.397 445.676V358.946C471.397 355.292 469.448 351.912 466.281 350.085L378.336 299.311L407.17 282.663C409.192 281.495 411.712 281.487 413.734 282.655L480.702 321.318C506.805 336.887 520.536 368.415 512.282 399.221Z" fill="black"/></g></symbol>
+<symbol id="lg-cursor-l" viewBox="0 0 466.73 532.09"><g><path fill="#26251e" d="M457.43,125.94L244.42,2.96c-6.84-3.95-15.28-3.95-22.12,0L9.3,125.94c-5.75,3.32-9.3,9.46-9.3,16.11v247.99c0,6.65,3.55,12.79,9.3,16.11l213.01,122.98c6.84,3.95,15.28,3.95,22.12,0l213.01-122.98c5.75-3.32,9.3-9.46,9.3-16.11v-247.99c0-6.65-3.55-12.79-9.3-16.11h-.01ZM444.05,151.99l-205.63,356.16c-1.39,2.4-5.06,1.42-5.06-1.36v-233.21c0-4.66-2.49-8.97-6.53-11.31L24.87,145.67c-2.4-1.39-1.42-5.06,1.36-5.06h411.26c5.84,0,9.49,6.33,6.57,11.39h-.01Z"/></g></symbol>
+<symbol id="lg-linear-k" viewBox="0 0 100 100"><g fill="#222326"><path d="M1.22541 61.5228c-.2225-.9485.90748-1.5459 1.59638-.857L39.3342 97.1782c.6889.6889.0915 1.8189-.857 1.5964C20.0515 94.4522 5.54779 79.9485 1.22541 61.5228ZM.00189135 46.8891c-.01764375.2833.08887215.5599.28957165.7606L52.3503 99.7085c.2007.2007.4773.3075.7606.2896 2.3692-.1476 4.6938-.46 6.9624-.9259.7645-.157 1.0301-1.0963.4782-1.6481L2.57595 39.4485c-.55186-.5519-1.49117-.2863-1.648174.4782-.465915 2.2686-.77832 4.5932-.92588465 6.9624ZM4.21093 29.7054c-.16649.3738-.08169.8106.20765 1.1l64.77602 64.776c.2894.2894.7262.3742 1.1.2077 1.7861-.7956 3.5171-1.6927 5.1855-2.684.5521-.328.6373-1.0867.1832-1.5407L8.43566 24.3367c-.45409-.4541-1.21271-.3689-1.54074.1832-.99132 1.6684-1.88843 3.3994-2.68399 5.1855ZM12.6587 18.074c-.3701-.3701-.393-.9637-.0443-1.3541C21.7795 6.45931 35.1114 0 49.9519 0 77.5927 0 100 22.4073 100 50.0481c0 14.8405-6.4593 28.1724-16.7199 37.3375-.3903.3487-.984.3258-1.3542-.0443L12.6587 18.074Z" /></g></symbol>
+</defs></svg>
+<a class="sr skip" href="#main">Skip to the page</a>
+
+<div class="wrap nav"><div class="nav-in">
+  <a class="logo" href="#top" aria-label="Ownflow, home"><!--@gly-->ownflow</a>
+  <nav class="nav-links" aria-label="Main"><a href="#dictation">Dictation</a><a href="#meetings">Meetings</a><a href="#agents">Your AI</a><a href="#iphone">iPhone</a><a href="#privacy">Privacy</a></nav>
+  <div class="nav-end"><a class="nav-login" href="account.html">Log in</a><a class="nav-dl" href="download.html" data-cta-id="home-header_download">Download</a></div>
+</div></div>
+
+<main id="main">
+<section class="hero dark" id="top" aria-labelledby="hero-h">
+  <div class="wrap hero-in">
+    <div class="hero-t">
+      <h1 id="hero-h">Type by voice. Get notes from every call.</h1>
+      <p class="sub">Hold one key and talk: clean text lands in any app. Every call becomes notes your AI can read.</p>
+      <div class="hero-cta"><a class="btn" href="download.html" data-cta-id="home-hero_download">Download for Mac</a><a class="btn ghost" href="#meetings" data-cta-id="home-meetings_link">See both meeting modes</a></div>
+      <p class="cap">Mac with Apple silicon and macOS 14.4 or later.</p>
+    </div>
+    <div class="demo" data-scene="hero">
+      <div class="stage" role="img" aria-label="The Ownflow mark in the middle shows what Ownflow is doing, in each of its three modes. Dictation: the words you say land as clean text in Mail. Notes, no bot: a call on your Mac becomes notes your AI can read. Notes with a bot: when you can't make a call, Ownflow's bot says whose it is in the meeting chat, waits for someone to reply ok, and takes notes for you only. It never answers for you.">
+        <div class="stage-c" data-glyph-host><!--@gly--><div class="rings"><i></i><i></i><i></i></div></div>
+        <div class="fc fc-say"><p class="fc-k" id="h-in">You say</p><p class="fc-t" id="h-say">&nbsp;</p></div>
+        <div class="fc fc-key" id="h-key"><span class="mk"><svg aria-hidden="true"><use href="#i-mic"/></svg></span><span id="h-key-t">Ready</span></div>
+        <div class="fc fc-land"><p class="fc-k" id="h-where">Lands in Mail</p><p class="fc-t" id="h-land">&nbsp;</p><p class="fc-to" id="h-to"></p></div>
+      </div>
+      <div class="h-modes" role="group" aria-label="What Ownflow does. Pick one to keep it on screen.">
+        <button type="button" class="h-m" data-m="0" aria-pressed="true"><svg aria-hidden="true"><use href="#i-mic"/></svg>Dictation</button>
+        <button type="button" class="h-m" data-m="1" aria-pressed="false"><svg aria-hidden="true"><use href="#i-laptop"/></svg>Notes, no bot</button>
+        <button type="button" class="h-m" data-m="2" aria-pressed="false"><svg aria-hidden="true"><use href="#i-bot"/></svg>Notes with a bot</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band light" id="dictation" aria-labelledby="dict-h">
+  <div class="wrap two dict-two">
+    <div class="hd">
+      <h2 id="dict-h">Hold one key to talk.</h2>
+      <p class="sub">Let go and the sentence is there, punctuated, with the ums gone.</p>
+    </div>
+    <div class="demo" data-scene="dict">
+      <div class="screen" role="group" aria-label="A Mac desktop with the app you dictate into">
+        <div class="mbar"><b id="d-app">Mail</b><span class="mb-m">File</span><span class="mb-m">Edit</span><span class="mb-m">View</span><span class="mb-m">Window</span>
+          <span class="mb-r"><span class="mb-ow" title="Ownflow in the menu bar"><!--@gly--></span><svg class="mb-i" aria-hidden="true"><use href="#i-wifi"/></svg><span>Tue 15:30</span></span></div>
+        <div class="desk">
+          <div class="dict-apps">
+            <div class="win app on" data-app="mail">
+              <div class="wbar"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><span class="t">Review</span></div>
+              <div class="mail-h"><p>To: <b>Jordan Lee</b></p><p>Subject: <b>Review</b></p></div>
+              <div class="mail-b">Hi Jordan,<br><br><span class="v-text">Thanks for the notes.</span><i class="caret" aria-hidden="true"></i></div>
+            </div>
+            <div class="win app" data-app="chat">
+              <div class="wbar"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><span class="t">#launch</span></div>
+              <div class="chat">
+                <div class="chat-side"><p class="h">Channels</p><p># general</p><p class="on"># launch</p><p># design</p><p class="h" style="margin-top:14px">Direct messages</p><p>Priya</p><p>Marco</p></div>
+                <div class="chat-main">
+                  <div class="msg"><span class="av p" aria-hidden="true">P</span><div><b>Priya<span>15:12</span></b><p>Marketing wants a launch date by tonight.</p></div></div>
+                  <div class="msg"><span class="av m" aria-hidden="true">M</span><div><b>Marco<span>15:14</span></b><p>Onboarding is ready on our side.</p></div></div>
+                  <div class="composer"><span class="v-text"></span><i class="caret" aria-hidden="true"></i><span class="ph">Message #launch</span></div>
+                </div>
+              </div>
+            </div>
+            <div class="win app" data-app="ai">
+              <div class="wbar"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><span class="t">Workshop plan</span></div>
+              <div class="ai">
+                <div class="ai-side"><p class="ai-new"><svg aria-hidden="true"><use href="#i-plus"/></svg>New chat</p><p class="h">Recents</p><p class="on">Workshop plan</p><p>Launch email</p><p>Q1 hiring</p></div>
+                <div class="ai-main">
+                  <div class="ai-log">
+                    <div class="ai-u">We have 20 new admins starting Monday.</div>
+                    <div class="ai-a"><p class="ai-by"><i class="ai-av" aria-hidden="true"></i>Assistant</p><p>Welcome them in one short session, then let them set up a real team. Want a plan?</p></div>
+                  </div>
+                  <div class="ai-cmp">
+                    <div class="ai-in"><span class="v-text"></span><i class="caret" aria-hidden="true"></i><span class="ph">Reply to Assistant</span></div>
+                    <div class="ai-bar"><span class="ai-plus" aria-hidden="true"><svg><use href="#i-plus"/></svg></span><span class="ai-model">Model<svg aria-hidden="true"><use href="#i-down"/></svg></span><span class="sp"></span><svg class="ai-mic" aria-hidden="true"><use href="#i-mic"/></svg><button type="button" class="ai-send" aria-label="Send to the assistant" disabled><svg aria-hidden="true"><use href="#i-arrow-up"/></svg></button></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="vpill" aria-hidden="true"><!--@gly--><span class="bars"><i></i><i></i><i></i><i></i><i></i></span><span class="tm">0:00</span><span class="vs">Listening</span><button type="button" class="fin" tabindex="-1" hidden>Finish</button></div>
+        </div>
+      </div>
+      <div class="dict-key"><button type="button" class="kc sh" aria-label="Right Shift key" aria-describedby="kc-help"><svg aria-hidden="true"><use href="#i-shift"/></svg><span class="fn">shift</span></button><span class="sr" id="kc-help">Hold right Shift on your keyboard, or press and hold this key, and talk.</span></div>
+      <div class="ctl"><button type="button" class="pp"><svg class="i-pause" aria-hidden="true"><use href="#i-pause"/></svg><svg class="i-play" aria-hidden="true"><use href="#i-play"/></svg><span>Pause</span></button><span class="ctl-t"></span></div>
+      <p class="sr live" aria-live="polite"></p>
+    </div>
+  </div>
+</section>
+
+<section class="band dark" id="rewrite" aria-labelledby="rw-h">
+  <div class="wrap two flip">
+    <div class="hd">
+      <h2 id="rw-h">An agent that rewrites your text.</h2>
+      <p class="sub">Mistakes get underlined as you type, and one press fixes them. Select a sentence to make it shorter, formal or friendly.</p>
+    </div>
+    <div class="demo" data-scene="rw">
+      <div class="rw-win" style="container-type:inline-size">
+        <div class="win" role="group" aria-label="A Mail draft with a long sentence and a few typos">
+          <div class="wbar"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><span class="t">Review</span></div>
+          <div class="rw-body">
+            <p>Hi Jordan,</p>
+            <p><span class="rw-sel" role="button" tabindex="0" aria-pressed="false"></span> See you then.</p>
+            <p class="rw-ty"></p>
+            <button type="button" class="rw-chip" hidden><!--@gly-->Rewrite</button>
+            <button type="button" class="rw-chip ty-chip" hidden><!--@gly--><span class="ty-l">Fix 3 mistakes</span></button>
+            <div class="rwp" role="dialog" aria-label="Rewrite" hidden>
+              <div class="rwp-top"><!--@gly--><span class="rwp-t">Rewrite</span><span class="n"></span></div>
+              <div class="modes" role="group" aria-label="How to rewrite it"><span class="seg-pill" aria-hidden="true"></span><button type="button" aria-pressed="false" data-mode="fix">Fix</button><button type="button" aria-pressed="false" data-mode="shorter">Shorter</button><button type="button" aria-pressed="false" data-mode="formal">Formal</button><button type="button" aria-pressed="false" data-mode="friendly">Friendly</button></div>
+              <div class="rwp-out">
+                <p class="rwp-prev wait">Pick how to rewrite it.</p>
+                <div class="rwp-load" hidden aria-hidden="true"><p class="rwp-stage"><span class="shim">Reading your sentence</span></p><i class="sk"></i><i class="sk"></i><i class="sk s"></i></div>
+              </div>
+              <div class="rwp-acts"><button type="button" class="no">Cancel</button><button type="button" class="ok" disabled>Replace</button></div>
+            </div>
+          </div>
+        </div>
+        <span class="cur" aria-hidden="true"><svg viewBox="0 0 22 22" width="22" height="22"><path d="M4 2.5v15.2l4-3.8 2.6 5.8 2.8-1.2-2.6-5.7h5.6z" fill="#fff" stroke="#17181c" stroke-width="1.3" stroke-linejoin="round"/></svg></span>
+      </div>
+      <div class="ctl"><button type="button" class="pp"><svg class="i-pause" aria-hidden="true"><use href="#i-pause"/></svg><svg class="i-play" aria-hidden="true"><use href="#i-play"/></svg><span>Pause</span></button><span class="ctl-t"></span><button type="button" class="link rw-back">Put the sentence back</button></div>
+      <p class="sr live" aria-live="polite"></p>
+    </div>
+  </div>
+</section>
+
+<section class="band light" id="meetings" aria-labelledby="mt-h">
+  <div class="wrap">
+    <div class="hd hd-row">
+      <h2 id="mt-h">Meeting notes, two ways.</h2>
+      <p class="sub">Take notes quietly from your Mac, or send a bot everyone in the call can see.</p>
+    </div>
+    <div class="demo" data-scene="meet">
+      <div class="mt-tabs tabs" role="group" aria-label="Meeting mode"><button type="button" aria-pressed="true" data-k="0">No bot</button><button type="button" aria-pressed="false" data-k="1">With a bot</button></div>
+      <div class="mt-grid">
+        <article class="mt-card on" data-k="0" aria-labelledby="mt0-h">
+          <header class="mt-hd"><span class="mt-n" aria-hidden="true">1</span><div><h3 id="mt0-h">No bot in the call</h3><p>Ownflow listens on your Mac. Nobody else in the call sees it.</p></div></header>
+          <div class="mt-pipw">
+          <div class="win mt-chrome" role="img" aria-label="The Hiring plan call on Google Meet in Chrome, with three people and no bot">
+            <div class="wbar"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><span class="url gm-url">meet.google.com/kpr-wqzt-hne</span><span style="width:52px"></span></div>
+            <div class="gm" aria-hidden="true">
+              <div class="gm-stage solo">
+                <div class="gm-grid">
+                  <div class="ct talk"><span class="gm-av" style="background:#7b5ea7">P</span><b>Priya</b></div>
+                  <div class="ct"><span class="gm-av" style="background:#0b8043">M</span><b>Marco</b><i class="gm-mute"></i></div>
+                  <div class="ct"><span class="gm-av" style="background:#e8710a">S</span><b>Sam (you)</b><i class="gm-mute"></i></div>
+                  <div class="ct gm-empty"></div>
+                </div>
+              </div>
+              <div class="gm-bar"><span class="gm-time">4:02 PM <i>|</i> Hiring plan</span><span class="gm-ctl"><i class="gm-b"><svg><use href="#i-mic"/></svg></i><i class="gm-b"><svg><use href="#i-bot"/></svg></i><i class="gm-end"><svg viewBox="0 0 24 24"><path d="M12 9c-3.6 0-7 1.2-9 3.3-.5.5-.5 1.3 0 1.8l1.8 1.8c.5.5 1.2.5 1.7.1l2.2-1.7c.3-.2.5-.6.5-1v-2.2c1.8-.6 3.8-.6 5.6 0v2.2c0 .4.2.8.5 1l2.2 1.7c.5.4 1.2.4 1.7-.1l1.8-1.8c.5-.5.5-1.3 0-1.8C19 10.2 15.6 9 12 9z" fill="currentColor"/></svg></i></span><span></span></div>
+            </div>
+          </div>
+          <div class="win mt-win pip" role="group" aria-label="Ownflow in a small window that floats over the call, taking notes on your Mac">
+            <div class="livebar"><!--@gly--><span class="w">Ready</span><span class="tm">0:00</span><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="sp"></span><button type="button" class="m-rec">Record</button><button type="button" class="m-stop" hidden>Stop</button></div>
+            <div class="mt-doc">
+              <ul class="lines" aria-label="What was just said"></ul>
+              <p class="busy" hidden><!--@gly--><span class="shim">Writing the notes</span></p>
+              <div class="notes" hidden></div>
+              <div class="handoff" hidden>
+                <p class="ho-k">Your AI can read these notes</p>
+                <p class="ho-ag"><span><svg class="lg" aria-hidden="true"><use href="#lg-claude"/></svg>Claude Desktop</span><span><svg class="lg lg-oai" aria-hidden="true"><use href="#lg-openai-k"/></svg>ChatGPT</span><span><svg class="lg" aria-hidden="true"><use href="#lg-cursor-l"/></svg>Cursor</span></p>
+                <p class="ho-log" hidden><svg aria-hidden="true"><use href="#i-check"/></svg><span>Claude Desktop read “Hiring plan” at 16:02. It's in your access log.</span></p>
+              </div>
+            </div>
+          </div>
+          </div>
+        </article>
+        <article class="mt-card" data-k="1" aria-labelledby="mt1-h">
+          <header class="mt-hd"><span class="mt-n" aria-hidden="true">2</span><div><h3 id="mt1-h">With Ownflow's bot</h3><p>Send it when you can't make it. It says whose bot it is, takes your notes, and leaves when anyone asks.</p><p class="mt-fine">On Zoom it joins only with you.</p></div></header>
+          <div class="win mt-call" role="group" aria-label="A Google Meet call Sam can't join. Sam's Ownflow bot waits for someone to reply ok in the chat, takes notes for Sam only, and doesn't answer for Sam.">
+            <div class="wbar"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><span class="url gm-url">meet.google.com/kpr-wqzt-hne</span><span style="width:52px"></span></div>
+            <div class="gm">
+              <div class="gm-stage">
+                <div class="gm-grid">
+                  <div class="ct"><span class="gm-av" style="background:#7b5ea7" aria-hidden="true">P</span><b>Priya</b><i class="gm-mute" aria-hidden="true"></i></div>
+                  <div class="ct"><span class="gm-av" style="background:#0b8043" aria-hidden="true">M</span><b>Marco</b><i class="gm-mute" aria-hidden="true"></i></div>
+                  <div class="ct"><span class="gm-av" style="background:#1a73e8" aria-hidden="true">J</span><b>Jordan</b><i class="gm-mute" aria-hidden="true"></i></div>
+                  <div class="ct bot"><span class="gm-bot"><!--@gly--></span><b>Ownflow, Sam's bot</b></div>
+                </div>
+                <div class="gm-side">
+                  <p class="gm-sh">In-call messages<svg aria-hidden="true"><use href="#i-x"/></svg></p>
+                  <div class="cc" role="group" aria-label="Meeting chat"><ul class="cc-pin" aria-label="Pinned message"></ul><ul class="cc-log"></ul></div>
+                  <p class="gm-in" aria-hidden="true"><span>Send a message</span><svg viewBox="0 0 24 24"><path d="M3 20.5V3.5L22 12z" fill="currentColor"/></svg></p>
+                </div>
+              </div>
+              <div class="gm-bar" aria-hidden="true">
+                <span class="gm-time">4:02 PM <i>|</i> Hiring plan</span>
+                <span class="gm-ctl">
+                  <i class="gm-b"><svg><use href="#i-mic"/></svg></i><i class="gm-b"><svg><use href="#i-bot"/></svg></i><i class="gm-b gm-hand"><svg viewBox="0 0 24 24"><path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V14c0 4-2.5 7-6 7-2.6 0-4.2-1.4-5.6-3.6L3.6 14.5a1.4 1.4 0 0 1 2.3-1.6L8 15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></i><i class="gm-b gm-more"><svg viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="18.5" r="1.8" fill="currentColor"/></svg></i><i class="gm-end"><svg viewBox="0 0 24 24"><path d="M12 9c-3.6 0-7 1.2-9 3.3-.5.5-.5 1.3 0 1.8l1.8 1.8c.5.5 1.2.5 1.7.1l2.2-1.7c.3-.2.5-.6.5-1v-2.2c1.8-.6 3.8-.6 5.6 0v2.2c0 .4.2.8.5 1l2.2 1.7c.5.4 1.2.4 1.7-.1l1.8-1.8c.5-.5.5-1.3 0-1.8C19 10.2 15.6 9 12 9z" fill="currentColor"/></svg></i>
+                </span>
+                <span class="gm-r"><i class="gm-ib"><svg><use href="#i-team"/></svg></i><i class="gm-ib on"><svg viewBox="0 0 24 24"><path d="M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H7l-4 4V5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></i></span>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+      <div class="ctl"><button type="button" class="pp"><svg class="i-pause" aria-hidden="true"><use href="#i-pause"/></svg><svg class="i-play" aria-hidden="true"><use href="#i-play"/></svg><span>Pause</span></button><span class="ctl-t"></span></div>
+      <p class="sr live" aria-live="polite"></p>
+    </div>
+  </div>
+</section>
+
+<section class="band dark ag-band" id="agents" aria-labelledby="ag-h">
+  <div class="wrap">
+    <div class="hd hd-row">
+      <h2 id="ag-h">Bring your own AI.</h2>
+      <div><p class="sub">Ask Claude, ChatGPT or Cursor about any call.</p><p class="cap">Over MCP, read-only, and off until you turn it on.</p><a class="ag-set" href="connect-ai.html" data-cta-id="home-connect_ai_link">Set up your AI</a></div>
+    </div>
+  </div>
+</section>
+
+<section class="band light" id="agent" aria-labelledby="ns-h">
+  <div class="wrap two">
+    <div class="hd">
+      <h2 id="ns-h">After the call, the work starts itself.</h2>
+      <p class="sub">Ownflow splits what you decided into tasks and hands them to your tools and agents.</p>
+    </div>
+    <div class="demo" data-scene="agent">
+      <div style="position:relative;container-type:inline-size">
+        <div class="win" role="group" aria-label="Ownflow turns the Hiring plan call into four tasks and runs them: a deck, Linear tickets, a job post by your agent, and a recap">
+          <div class="wbar"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><span class="t">Ownflow</span></div>
+          <div class="home tk-home">
+            <p class="home-h"><!--@gly--><b>Hiring plan</b></p>
+            <p class="home-s tk-sub">The call just ended</p>
+            <ul class="tk"></ul>
+            <div class="tk-foot"><button type="button" class="tk-run" hidden>Run all 4</button><p class="tk-sum" hidden></p></div>
+          </div>
+        </div>
+        <span class="cur" aria-hidden="true"><svg viewBox="0 0 22 22" width="22" height="22"><path d="M4 2.5v15.2l4-3.8 2.6 5.8 2.8-1.2-2.6-5.7h5.6z" fill="#fff" stroke="#17181c" stroke-width="1.3" stroke-linejoin="round"/></svg></span>
+      </div>
+      <div class="ctl"><button type="button" class="pp"><svg class="i-pause" aria-hidden="true"><use href="#i-pause"/></svg><svg class="i-play" aria-hidden="true"><use href="#i-play"/></svg><span>Pause</span></button><span class="ctl-t"></span></div>
+      <p class="sr live" aria-live="polite"></p>
+    </div>
+  </div>
+</section>
+
+<section class="band dark" id="iphone" aria-labelledby="ip-h">
+  <div class="wrap two flip">
+    <div class="hd">
+      <h2 id="ip-h">Your words land in the field as you speak.</h2>
+      <p class="sub">Tap the Ownflow key and talk. Your words appear in the message.</p>
+      <p class="cap">iOS&nbsp;26 or later.</p>
+    </div>
+    <div class="demo" data-scene="phone">
+      <div class="ph-wrap">
+        <div class="phone" role="group" aria-label="Anna's thread in Messages, with the Ownflow keyboard">
+          <div class="ph-s">
+            <div class="island" aria-hidden="true"><!--@gly--><span class="tm">0:00</span></div>
+            <div class="ph-st" aria-hidden="true"><span>9:41</span><span class="r"><svg class="sig" viewBox="0 0 19 12"><rect x="0" y="7.5" width="3.2" height="4.5" rx="1"/><rect x="5.2" y="5.2" width="3.2" height="6.8" rx="1"/><rect x="10.4" y="2.7" width="3.2" height="9.3" rx="1"/><rect x="15.6" y="0" width="3.2" height="12" rx="1"/></svg><svg class="wf" viewBox="0 0 17 12"><path d="M8.5 2.3c2.4 0 4.6.9 6.3 2.5l1.3-1.3A10.6 10.6 0 0 0 8.5.5 10.6 10.6 0 0 0 .9 3.5l1.3 1.3a8.8 8.8 0 0 1 6.3-2.5zM8.5 5.9c1.4 0 2.7.5 3.7 1.5l1.3-1.3a7 7 0 0 0-10 0l1.3 1.3c1-1 2.3-1.5 3.7-1.5zM8.5 9.3c-.5 0-1 .2-1.3.5l1.3 1.6 1.3-1.6c-.3-.3-.8-.5-1.3-.5z"/></svg><svg class="bat" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.6" fill="none" stroke="#fff" stroke-opacity=".4"/><rect x="2" y="2" width="16" height="9" rx="2.2"/><path d="M25 4.4v4.2c.8-.3 1.4-1.1 1.4-2.1s-.6-1.8-1.4-2.1z" fill-opacity=".45"/></svg></span></div>
+            <div class="ph-nav"><svg class="bk" aria-hidden="true"><use href="#i-chevron-left"/></svg><span class="ph-av" aria-hidden="true">A</span><span class="ph-nm">Anna<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4.8l7.2 7.2L9 19.2" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><svg class="ft" aria-hidden="true"><use href="#i-bot"/></svg></div>
+            <div class="thread">
+              <p class="st"><b>iMessage</b><br>Yesterday 18:42</p>
+              <p class="bb out old">Sent you the slides</p>
+              <p class="bb in">Thanks! Looking now</p>
+              <p class="st">Today 9:08</p>
+              <p class="bb in">Are we still on for three?</p>
+              <p class="bb in">I might be a bit late</p>
+            </div>
+            <div class="ph-cmp"><span class="ph-plus" aria-hidden="true"><svg><use href="#i-plus"/></svg></span>
+              <div class="ph-field"><span class="sr">Message:</span><span class="ph-val"></span><button class="ph-send" type="button" aria-label="Send" disabled><svg aria-hidden="true"><use href="#i-arrow-up"/></svg></button><span class="ph-mic" aria-hidden="true"><svg><use href="#i-mic"/></svg></span></div></div>
+            <div class="kb">
+              <div class="kb-in">
+                <div class="kt">
+                  <span class="sug" aria-hidden="true"><span>four</span><i></i><span>Friday</span><i></i><span>tomorrow</span></span>
+                  <button type="button" class="kt-key" aria-label="Dictate with Ownflow"><!--@gly--></button>
+                </div>
+                <div class="keys" aria-hidden="true">
+                  <div class="kr"><span class="k">q</span><span class="k">w</span><span class="k">e</span><span class="k">r</span><span class="k">t</span><span class="k">y</span><span class="k">u</span><span class="k">i</span><span class="k">o</span><span class="k">p</span></div>
+                  <div class="kr"><span class="k">a</span><span class="k">s</span><span class="k">d</span><span class="k">f</span><span class="k">g</span><span class="k">h</span><span class="k">j</span><span class="k">k</span><span class="k">l</span></div>
+                  <div class="kr kr3"><span class="k fn w46"><svg><use href="#i-shift"/></svg></span><span class="mid"><span class="k">z</span><span class="k">x</span><span class="k">c</span><span class="k">v</span><span class="k">b</span><span class="k">n</span><span class="k">m</span></span><span class="k fn w46"><svg><use href="#i-delete"/></svg></span></div>
+                  <div class="kr kr4"><span class="k fn w46 lbl">123</span><span class="k sp lbl">space</span><span class="k ret lbl">return</span></div>
+                </div>
+                <div class="kp" hidden>
+                  <div class="kp-top"><button type="button" class="kp-can" aria-label="Cancel"><svg aria-hidden="true"><use href="#i-x"/></svg></button><span class="kp-tm">0:00</span><button type="button" class="kp-fin" aria-label="Finish"><svg aria-hidden="true"><use href="#i-check"/></svg></button></div>
+                  <div class="kp-mid">
+                    <div class="kp-live"><span class="kp-g"><!--@gly--></span><span class="kp-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+                    <p class="kp-hint">Speak naturally. Your words appear above.</p>
+                    <div class="kp-stage" hidden><p class="s1"><svg class="ck" aria-hidden="true"><use href="#i-check"/></svg><span class="shim">Transcribing on your phone</span></p><p class="s2"><svg class="ck" aria-hidden="true"><use href="#i-check"/></svg><span class="shim">Cleaning up the text</span></p></div>
+                  </div>
+                </div>
+              </div>
+              <div class="sysrow" aria-hidden="true"><svg><use href="#i-globe"/></svg><svg><use href="#i-mic"/></svg></div>
+            </div>
+            <span class="ph-home" aria-hidden="true"></span>
+          </div>
+        </div>
+        <span class="touch" aria-hidden="true"></span>
+      </div>
+      <div class="ctl" style="justify-content:center"><button type="button" class="pp"><svg class="i-pause" aria-hidden="true"><use href="#i-pause"/></svg><svg class="i-play" aria-hidden="true"><use href="#i-play"/></svg><span>Pause</span></button><span class="ctl-t"></span></div>
+      <p class="sr live" aria-live="polite"></p>
+    </div>
+  </div>
+</section>
+
+<section class="band light" id="team" aria-labelledby="tm-h">
+  <div class="wrap">
+    <div class="hd hd-row tm-hd">
+      <h2 id="tm-h">Know where your team's time goes. <span class="plan-chip">Team plan only</span></h2>
+      <ul class="bn"><li>Cut status meetings</li><li>No promise gets dropped</li><li>Notes shared automatically</li></ul>
+    </div>
+    <div class="demo" data-scene="dash">
+      <div style="position:relative;container-type:inline-size">
+        <div class="win browser" role="group" aria-label="The Ownflow account page for a team">
+          <div class="wbar"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><span class="t">Ownflow · Your team</span></div>
+          <div class="dash">
+            <div class="dash-side">
+              <p class="org"><!--@gly-->Your team</p>
+              <p class="nv on"><svg aria-hidden="true"><use href="#i-home"/></svg>Overview</p>
+              <p class="nv"><svg aria-hidden="true"><use href="#i-doc"/></svg>Meetings</p>
+              <p class="nv"><svg aria-hidden="true"><use href="#i-steps"/></svg>Next steps</p>
+              <p class="nv"><svg aria-hidden="true"><use href="#i-team"/></svg>People</p>
+              <p class="nv"><svg aria-hidden="true"><use href="#i-card"/></svg>Plan and billing</p>
+              <p class="nv"><svg aria-hidden="true"><use href="#i-gear"/></svg>Settings</p>
+            </div>
+            <div class="dash-main">
+              <div class="dash-top"><h3>Overview</h3><span>December, so far</span><span class="plan">Team, 4 people</span></div>
+              <div class="tiles">
+                <div class="tile"><p>Meeting hours used</p><b><span class="d-hrs">18<small class="u">h</small>40</span><small>of 40<small class="u">h</small></small></b><div class="meter"><i class="d-hm" style="width:46.7%"></i></div></div>
+                <div class="tile"><p>Meetings with notes</p><b><span class="d-mt">37</span></b></div>
+                <div class="tile"><p>Next steps done</p><b><span class="d-nd">24</span><small>of <span class="d-nt">31</span></small></b></div>
+                <div class="tile"><p>Dictation</p><b><span>Free</span><small>on every Mac</small></b></div>
+              </div>
+              <div class="dash-cols">
+                <div style="display:grid;gap:20px;align-content:start">
+                  <div class="dbox"><h4>People</h4>
+                    <div class="trow"><span class="av y" aria-hidden="true">S</span><span><b>Sam (you)</b><small>Admin</small></span><span class="meter"><i style="width:62%"></i></span><span class="h">6 h 10</span></div>
+                    <div class="trow"><span class="av p" aria-hidden="true">P</span><span><b>Priya</b><small>Member</small></span><span class="meter"><i class="d-pm" style="width:52%"></i></span><span class="h d-ph">5 h 10</span></div>
+                    <div class="trow"><span class="av m" aria-hidden="true">M</span><span><b>Marco</b><small>Member</small></span><span class="meter"><i style="width:43%"></i></span><span class="h">4 h 20</span></div>
+                    <div class="trow"><span class="av a" aria-hidden="true">A</span><span><b>Anna</b><small>Member</small></span><span class="meter"><i style="width:30%"></i></span><span class="h">3 h 00</span></div>
+                  </div>
+                  <div class="dbox"><h4>Notes that came in</h4><div class="d-notes">
+                    <div class="nrow"><!--@gly--><span><b>Design review</b>, Sam and Priya</span><span>10:30</span></div>
+                    <div class="nrow"><!--@gly--><span><b>1:1 with Anna</b>, Sam</span><span>9:00</span></div>
+                    <div class="nrow"><!--@gly--><span><b>Launch check-in</b>, everyone</span><span>Yesterday</span></div>
+                  </div></div>
+                </div>
+                <div class="dbox"><h4><!--@gly-->Suggested by Ownflow</h4><div class="d-sg"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <span class="cur" aria-hidden="true"><svg viewBox="0 0 22 22" width="22" height="22"><path d="M4 2.5v15.2l4-3.8 2.6 5.8 2.8-1.2-2.6-5.7h5.6z" fill="#fff" stroke="#17181c" stroke-width="1.3" stroke-linejoin="round"/></svg></span>
+      </div>
+      <div class="ctl"><button type="button" class="pp"><svg class="i-pause" aria-hidden="true"><use href="#i-pause"/></svg><svg class="i-play" aria-hidden="true"><use href="#i-play"/></svg><span>Pause</span></button><span class="ctl-t"></span></div>
+            <p class="sr live" aria-live="polite"></p>
+    </div>
+  </div>
+</section>
+
+<section class="band dark" id="privacy" aria-labelledby="pv-h">
+  <div class="wrap">
+    <div class="hd hd-row">
+      <h2 id="pv-h">Private by design.</h2>
+      <p class="sub">Built so your words, your calls and your notes stay yours.</p>
+    </div>
+    <ul class="pv">
+      <li><span class="pv-ic" aria-hidden="true"><svg><use href="#i-mic"/></svg></span><b>Your voice stays on your Mac.</b><p>Dictation is recognised on your Mac. If cleanup is on, only the text is sent, and the text isn't stored.</p></li>
+      <li><span class="pv-ic" aria-hidden="true"><svg><use href="#i-doc"/></svg></span><b>No tape of the calls on your Mac.</b><p>When Ownflow takes notes on your Mac, the call's audio is deleted once it's transcribed: you keep the notes, not the tape. Dictation keeps your last five takes on your Mac, and you choose how long.</p></li>
+      <li><span class="pv-ic" aria-hidden="true"><svg><use href="#i-bot"/></svg></span><b>A bot that says who it is.</b><p>It hears the call to write your notes and leaves when asked.</p></li>
+      <li><span class="pv-ic" aria-hidden="true"><svg><use href="#i-steps"/></svg></span><b>Your AI only reads, and only if you allow.</b><p>Off until you turn it on. Read-only, and every read lands in your access log.</p></li>
+    </ul>
+    <p class="cap">What's stored, and for how long, is in the <a href="privacy.html">privacy notice</a>.</p>
+  </div>
+</section>
+
+<section class="band light" id="join" aria-labelledby="join-h">
+  <div class="wrap join-in">
+    <div class="hd">
+      <h2 id="join-h">Start free.</h2>
+      <p class="sub">Dictation works right away, no account needed.</p>
+      <ul class="facts">
+        <li><b>Dictation is free</b>, with no word limit.</li>
+        <li><b>Create your account in the app</b> when you want meetings.</li>
+      </ul>
+    </div>
+    <div class="join-card">
+      <a class="join-dl" href="download.html">Download for Mac</a>
+      <p class="join-req">Mac with Apple silicon, macOS 14.4 or later.</p>
+      <div class="send-link" hidden>
+        <button type="button">Send yourself the link</button>
+        <p aria-live="polite"></p>
+      </div>
+      <p class="join-login">Already have an account? <a href="account.html">Log in</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="end dark" aria-labelledby="end-h">
+  <div class="wrap">
+    <h2 id="end-h">Stop typing. Start talking.</h2>
+    <a class="btn" href="download.html" data-cta-id="home-close_download">Download for Mac</a>
+    <p class="cap">Mac with Apple silicon, macOS 14.4 or later.</p>
+  </div>
+</section>
+</main>
+
+<footer class="site-footer dark"><div class="wrap">
+  <!-- Only the Legal list is a ul: analytics.js adds its "Analytics" button to the first ul in this nav. -->
+  <nav class="ft" aria-label="Footer">
+    <div><h4>Product</h4><ol><li><a href="#dictation">Dictation</a></li><li><a href="#rewrite">Rewrite</a></li><li><a href="#meetings">Meeting notes</a></li><li><a href="#agents">Your AI and MCP</a></li><li><a href="#agent">Next steps</a></li><li><a href="#iphone">iPhone keyboard</a></li><li><a href="#team">Teams</a></li><li><a href="pricing.html" data-cta-id="home-pricing_link">Pricing</a></li></ol></div>
+    <div><h4>Ownflow</h4><ol><li><a href="https://github.com/gowritegrisha/ownflow-releases/releases/latest">Changelog</a></li><li><a href="support.html">Support</a></li></ol></div>
+    <div><h4>Legal</h4><ul><li><a href="privacy.html">Privacy</a></li><li><a href="terms.html">Terms</a></li><li><a href="legal.html">Legal notice</a></li></ul></div>
+  </nav>
+  <div class="big" id="big" aria-hidden="true"><!--@gly--><b>ownflow</b></div>
+</div></footer>
+
+<script src="home.js"></script>
+<script src="analytics.js"></script>
+</body>
+</html>
