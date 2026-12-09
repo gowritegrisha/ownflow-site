@@ -184,8 +184,46 @@ function startServer(getRoot) {
   );
 }
 
-// These two read files only, so they run without Chrome.
+// Every page and text file GitHub Pages publishes, as paths from the repo
+// root. Folders starting with "_" or "." aren't published, and fonts/ holds
+// only the fonts' licenses.
+function publishedTextFiles(rel = "") {
+  return fs.readdirSync(path.join(SITE, rel), { withFileTypes: true }).flatMap((entry) => {
+    if (/^[._]/.test(entry.name) || (!rel && entry.name === "fonts")) return [];
+    const name = rel ? `${rel}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) return publishedTextFiles(name);
+    return /\.(html|txt)$/.test(entry.name) ? [name] : [];
+  });
+}
+
+/** Each line of the published pages and text files that matches `re`, as "file:line: text". */
+function publishedLinesMatching(re) {
+  return publishedTextFiles().flatMap((file) =>
+    fs
+      .readFileSync(path.join(SITE, file), "utf8")
+      .split("\n")
+      .flatMap((line, i) => (re.test(line) ? [`${file}:${i + 1}: ${line.trim().slice(0, 140)}`] : []))
+  );
+}
+
+// These read files only, so they run without Chrome.
 describe("one paid plan, in the files", () => {
+  test("no published page or text file sells a trial", () => {
+    const files = publishedTextFiles();
+    for (const file of ["pricing.html", "download.html", "meetings.html", "llms.txt", "llms-full.txt", "billing/done.html"]) {
+      assert.ok(files.includes(file), `${file} is checked`);
+    }
+    // The no-card Pro trial comes back once the published Mac app can start it.
+    assert.deepEqual(publishedLinesMatching(/\btrials?\b|try pro free|meeting hours or 7 days/i), []);
+  });
+
+  test("no published page or text file offers Business, €30 or $30", () => {
+    // The ticket's second grep, on every published page, so a page that
+    // merges later with Business in it fails here. \b leaves the
+    // BusinessApplication category in index.html's structured data alone.
+    assert.deepEqual(publishedLinesMatching(/\bbusiness\b|€30|\$30/i), []);
+  });
+
   test("billing.js sells Pro only and never calls change_plan", () => {
     const code = fs
       .readFileSync(path.join(SITE, "billing.js"), "utf8")
@@ -245,6 +283,20 @@ describe("one paid plan, in the files", () => {
     ];
     const missing = wanted.filter((line) => !section.includes(line));
     assert.deepEqual(missing, [], "the intro, the note and every question of the page are in llms-full.txt");
+
+    // And nothing extra: each line of the section, each table cell but Yes and
+    // No, is text the page shows (its main part or the footer's line), so
+    // llms-full.txt can't say more than the page.
+    const pageText = text(html.slice(html.indexOf("<main"), html.indexOf("</footer>")));
+    const extra = section
+      .split("\n")
+      .slice(1)
+      .map((line) => line.trim())
+      .filter((line) => line && !/^\|(-{3}\|)+$/.test(line))
+      .flatMap((line) => (line.startsWith("|") ? line.split("|").map((cell) => cell.trim()).filter((cell) => cell && cell !== "Yes" && cell !== "No") : [line]))
+      .map((line) => line.replace(/^#+ /, "").replace(/^- /, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1"))
+      .filter((line) => !pageText.includes(line));
+    assert.deepEqual(extra, [], "every line of llms-full.txt's pricing section is on the page");
   });
 });
 

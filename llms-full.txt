@@ -139,7 +139,7 @@ No bot joins. Dictation audio never leaves your Mac. For meetings, the audio is 
 
 Not yet. iPhone is coming soon.
 
-Apple silicon, macOS 14.4+. iPhone is coming soon.
+Apple silicon, macOS 14.4 or later. iPhone is coming soon.
 
 
 ---
@@ -259,7 +259,7 @@ Still on the 0.2.0 test build? It can't update itself, so download this one and 
 
 ## Meetings and the cloud
 
-Sign in with Google in Ownflow to turn on meeting notes, cleanup and rewrite. No invitation is needed while the test is open, and the test has room for 100 people. Every new account can try Pro free for 3 meeting hours or 7 days, with no card.
+Sign in with Google in Ownflow to turn on meeting notes, cleanup and rewrite. No invitation is needed while the test is open, and the test has room for 100 people.
 
 It's for personal calls. You tell the other people. The app doesn't.
 
