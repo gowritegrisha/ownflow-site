@@ -355,6 +355,8 @@
     // right Shift on the visitor's keyboard stands in for fn while this demo is in view
     document.addEventListener('keydown', function (e) {
       if (!S.inView || OF.typing(e.target)) return;
+      // Space and Enter on the drawn key are its own: without this the take they start would count as "another key"
+      if (e.target === kc && (e.key === ' ' || e.key === 'Enter')) return;
       if (e.code === 'ShiftRight' && !e.repeat) { S.take(); press(); return; }
       if (isDown && e.code !== 'ShiftRight') { isDown = false; kc.classList.remove('down'); cancel(); }
       if (e.key === 'Escape' && st !== 'idle') { cancel(); S.announce('Cancelled. Nothing landed.'); }
