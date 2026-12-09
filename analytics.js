@@ -1,8 +1,11 @@
 /*
  * Site analytics: PostHog (EU), only after the visitor says yes.
  *
+ * First, for every visitor and whatever the switch below says: sign-in values
+ * (a code, a token, an Auth error) leave the address bar. See cleanAddress.
+ *
  * Off while posthog_key below is empty. The script then stops on its first
- * lines: no banner, nothing stored, no listener, nothing else loaded.
+ * lines after that: no banner, nothing stored, no listener, nothing else loaded.
  *
  * With a key:
  * - Do Not Track or Global Privacy Control on: never asked, never counted.
@@ -26,6 +29,55 @@
  */
 (function () {
   "use strict";
+
+  // ---- sign-in values leave the address first ------------------------------
+  // A sign-in code, token or Auth error can reach any page: Supabase falls
+  // back to the Site URL, and its implicit flow puts tokens in the fragment.
+  // They leave the address before anything else in this script runs, so
+  // before the key check, the privacy signals and the choice: every visitor's
+  // address bar, copied link and bookmark is clean, and PostHog, if it loads
+  // later, can't see them in the page view, its storage or the next referrer.
+  // billing.js reads its own sign-in code first on the pages where it runs.
+  const SIGN_IN_QUERY_NAMES = ["code", "state", "error", "error_code", "error_description", "token_hash", "type"];
+  // The token names the app's own callback treats as tokens (callback.rs).
+  const TOKEN_FRAGMENT_NAMES = ["access_token", "refresh_token", "provider_token", "provider_refresh_token", "id_token"];
+
+  function pairName(pair) {
+    const raw = pair.split("=")[0].replace(/\+/g, " ");
+    try {
+      return decodeURIComponent(raw);
+    } catch (e) {
+      return raw;
+    }
+  }
+
+  (function cleanAddress() {
+    try {
+      const url = new URL(window.location.href);
+      let changed = false;
+      if (url.search) {
+        // Filter the raw pairs, so every other name keeps its exact spelling.
+        const all = url.search.slice(1).split("&");
+        const kept = all.filter((pair) => SIGN_IN_QUERY_NAMES.indexOf(pairName(pair)) < 0);
+        if (kept.length !== all.length) {
+          url.search = kept.join("&");
+          changed = true;
+        }
+      }
+      if (url.hash.length > 1) {
+        const names = url.hash.slice(1).split("&").map(pairName);
+        // A plain anchor (#site-analytics) names none of these and stays.
+        if (names.some((name) => SIGN_IN_QUERY_NAMES.indexOf(name) >= 0 || TOKEN_FRAGMENT_NAMES.indexOf(name) >= 0)) {
+          url.hash = "";
+          changed = true;
+        }
+      }
+      // Replaces the current history entry; the Back button gains nothing.
+      if (changed) window.history.replaceState(window.history.state, "", url.href);
+    } catch (e) {
+      // Old browsers: the page still works.
+    }
+  })();
 
   // The one switch. Set posthog_key to the project API key (phc_...) of the
   // PostHog EU project, and only after privacy.html describes analytics.
