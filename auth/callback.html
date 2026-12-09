@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#1f1f1d">
+  <meta name="theme-color" content="#f3f2ee" media="(prefers-color-scheme: light)">
+  <title>Sign-in — Ownflow</title>
+  <meta name="description" content="Finish signing in to Ownflow on your Mac.">
+  <!-- Runs before the stylesheet: it reads the query and clears the address bar first. -->
+  <script src="callback.js"></script>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="callback.css">
+</head>
+<body>
+  <header class="top">
+    <nav class="pill" aria-label="Ownflow">
+      <a class="logo" href="../">
+        <svg class="gly" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path class="g-disc" fill-rule="evenodd" d="M32 5a27 27 0 1 0 0 54a27 27 0 1 0 0 -54zM37.5 14.5a15 15 0 1 0 0 30a15 15 0 1 0 0 -30z"/></svg>
+        <span>Ownflow</span>
+      </a>
+      <a class="pill-link" href="../support.html">Support</a>
+    </nav>
+  </header>
+
+  <main id="content">
+    <div class="status" aria-live="polite">
+      <svg class="gly mark" data-glyph data-state="idle" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+        <circle class="g-pulse" cx="32" cy="32" r="27"/>
+        <path class="g-disc" fill-rule="evenodd" d="M32 5a27 27 0 1 0 0 54a27 27 0 1 0 0 -54zM37.5 14.5a15 15 0 1 0 0 30a15 15 0 1 0 0 -30z"/>
+        <circle class="g-work" cx="37.5" cy="29.5" r="11"/>
+        <path class="g-check" pathLength="24" d="M30.6 30l4.7 4.6l9.2 -9.6"/>
+        <g class="g-bang"><path d="M37.5 21.5v9.5"/><circle cx="37.5" cy="37" r="1.9"/></g>
+      </svg>
+
+      <section data-state="handed-off" hidden>
+        <h1>Almost done.</h1>
+        <p class="sub">Ownflow is finishing up on your Mac.<br>You can close this tab.</p>
+        <p class="act"><button class="btn ghost" type="button" data-open-app>Open Ownflow</button></p>
+        <p class="hint" data-hint hidden>Ownflow didn’t open? Use the button. If it isn’t on this Mac yet, <a href="../download.html">download Ownflow</a>.</p>
+      </section>
+
+      <section data-state="handed-off-link" hidden>
+        <h1>Back to Ownflow.</h1>
+        <p class="sub">Your link opened in Ownflow on your Mac.<br>You can close this tab.</p>
+        <p class="act"><button class="btn ghost" type="button" data-open-app>Open Ownflow</button></p>
+        <p class="hint" data-hint hidden>Ownflow didn’t open? Use the button. If it isn’t on this Mac yet, <a href="../download.html">download Ownflow</a>.</p>
+      </section>
+
+      <section data-state="expired" hidden>
+        <h1>This sign-in link has expired.</h1>
+        <p class="sub">A sign-in link works once, for a few minutes. Go back to Ownflow and sign in again.</p>
+        <p class="act"><button class="btn" type="button" data-open-app>Open Ownflow</button></p>
+      </section>
+
+      <section data-state="not-finished" hidden>
+        <h1>Sign-in didn’t finish.</h1>
+        <p class="sub">Go back to Ownflow and try again.</p>
+        <p class="act"><button class="btn" type="button" data-open-app>Open Ownflow</button></p>
+      </section>
+
+      <section data-state="no-app" hidden>
+        <h1>Finish on your Mac.</h1>
+        <p class="sub">This sign-in started in Ownflow on a Mac, and only that Mac can finish it. Don’t have Ownflow yet? Download it, then sign in from the app.</p>
+        <p class="act"><a class="btn" href="../download.html">Download Ownflow for Mac</a></p>
+      </section>
+
+      <section data-state="nothing-here" hidden>
+        <h1>Nothing to finish here.</h1>
+        <p class="sub">To sign in, open Ownflow on your Mac.</p>
+        <p class="act"><a class="btn ghost" href="../download.html">Download Ownflow</a></p>
+      </section>
+
+      <noscript>
+        <h1>Turn on JavaScript to finish.</h1>
+        <p class="sub">This page hands your sign-in back to Ownflow, and it needs JavaScript to do that. Turn it on and reload, or go back to Ownflow and try again.</p>
+      </noscript>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <nav aria-label="Footer">
+      <ul>
+        <li><a href="../support.html">Support</a></li>
+        <li><a href="../privacy.html">Privacy</a></li>
+        <li><a href="../terms.html">Terms</a></li>
+        <li><a href="../legal.html">Legal</a></li>
+      </ul>
+    </nav>
+  </footer>
+</body>
+</html>
