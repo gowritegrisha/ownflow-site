@@ -1,5 +1,5 @@
 /*
- * The Mac app's Google sign-in ends here: WEB_REDIRECT in
+ * The Mac app's sign-in in the browser ends here: WEB_REDIRECT in
  * apps/desktop/src-tauri/src/session/pkce.rs (voice-app) is https://ownflow.ai/auth/callback.
  * Supabase appends ?code=...&state=... The page hands code, state and an error name, and
  * nothing else, to the app's own scheme, and tells the person they can close the tab.
@@ -13,8 +13,9 @@
  *  - forgets the code after FORGET_AFTER_MS, without turning a hand-off that worked
  *    into an error;
  *  - does nothing inside a frame, and hands nothing to the app off a Mac.
- * It says "Signed in with Google", never that Ownflow is signed in: the app has not
- * exchanged the code yet and can still refuse it (full beta, paused, closed account).
+ * It says "Almost done", never that Ownflow is signed in: the app has not exchanged
+ * the code yet and can still refuse it (full beta, paused, closed account). It names
+ * no sign-in provider, because it can't tell which one sent the browser here.
  * Keep APP_CALLBACK equal to BETA_REDIRECT and LIMITS equal to parse_callback in
  * apps/desktop/src-tauri/src/session/callback.rs (voice-app).
  */
@@ -110,7 +111,8 @@
     delete fields.code;
     name = EXPIRED.indexOf(fields.error_code) >= 0 ? "expired" : "not-finished";
   } else {
-    /* A Google code comes with the app's state. A code without one is an email link. */
+    /* A sign-in the app started in the browser comes with its state. A code without one
+       is an email link. */
     name = fields.state !== undefined ? "handed-off" : "handed-off-link";
   }
   /* Only these states hand anything to the app. */
@@ -143,8 +145,8 @@
     if (target !== null) window.location.href = target;
   }
 
-  /* After FORGET_AFTER_MS the code is useless to the app, so the page drops it. A Google
-     sign-in keeps its state, which only brings Ownflow forward: the app has spent its
+  /* After FORGET_AFTER_MS the code is useless to the app, so the page drops it. A sign-in
+     with a state keeps it, which only brings Ownflow forward: the app has spent its
      pending sign-in, or still shows its own browser step. An email link has nothing left
      to send, so its button goes.
      If Ownflow came forward, the hand-off worked, and a tab left open must not turn into

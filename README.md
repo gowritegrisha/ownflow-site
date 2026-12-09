@@ -27,9 +27,9 @@ node --test _tests/billing.test.mjs     # OWNFLOW_OFFLINE=1 skips the calls to p
 
 ## Sign-in hand-off page (`auth/callback`)
 
-The Mac app's Google sign-in ends on `https://ownflow.ai/auth/callback?code=…&state=…`. The page hands the sign-in to the app at `ownflow://auth/callback` and tells the person they can close the tab. It is self-contained: `auth/callback.html`, `auth/callback.css` and `auth/callback.js` use no site stylesheet or script, only the site's `fonts/onest.woff2` and `favicon.svg`, so a site redesign can't break it. The plan, the design and the security review are in voice-app, `docs/design/sessions/2026-12-website/sign-in-page/sign-in-hand-off.md`.
+The Mac app's sign-in in the browser ends on `https://ownflow.ai/auth/callback?code=…&state=…`. The page hands the sign-in to the app at `ownflow://auth/callback` and tells the person they can close the tab. It is self-contained: `auth/callback.html`, `auth/callback.css` and `auth/callback.js` use no site stylesheet or script, only the site's `fonts/onest.woff2` and `favicon.svg`, so a site redesign can't break it. The plan, the design and the security review are in voice-app, `docs/design/sessions/2026-12-website/sign-in-page/sign-in-hand-off.md`.
 
-The states are `handed-off` (a code and a state, on a Mac), `handed-off-link` (a code with no state, from an email link), `expired`, `not-finished`, `no-app` (anything but a Mac) and `nothing-here` (no code and no error, a code the app would refuse because it is empty or longer than 512 characters, a reload, or a frame). The copy of each state was decided on 7 Dec. Change it in the plan first.
+The states are `handed-off` (a code and a state, on a Mac), `handed-off-link` (a code with no state, from an email link), `expired`, `not-finished`, `no-app` (anything but a Mac) and `nothing-here` (no code and no error, a code the app would refuse because it is empty or longer than 512 characters, a reload, or a frame). The copy of each state is the plan's, and it names no sign-in provider, because the page can't tell which one sent the browser here. Change it in the plan first.
 
 The code is a one-time credential, so the page keeps these rules:
 
