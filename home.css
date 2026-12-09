@@ -23,8 +23,8 @@ button{font:inherit;color:inherit}
 img,svg{display:block}
 /* The focus ring sits 3 px outside the control, on the surface around it, so its colour follows that surface (--ring),
    not the control's own text colour, which matches the surface on every filled button. */
-:root,.dark,.rwp,.vpill{--ring:#f2f1ed}
-.light,.nav-in,.win,.join-card,.fc,.ph-s,.kb,.kp{--ring:#17181c}
+:root,.dark,.rwp,.vpill,.kb,.kp{--ring:#f2f1ed}
+.light,.nav-in,.win,.join-card,.fc,.ph-s{--ring:#17181c}
 :focus-visible{outline:2px solid var(--ring);outline-offset:3px;border-radius:6px}
 .sr{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .skip:focus{position:fixed!important;left:16px;top:16px;width:auto;height:auto;clip:auto;margin:0;z-index:100;padding:12px 18px;border-radius:999px;background:var(--card);color:var(--ink);font-weight:600;text-decoration:none}
