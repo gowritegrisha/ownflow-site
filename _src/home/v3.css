@@ -2,6 +2,7 @@
    Tokens: paper #fbfbf9, side #f3f2ee, ink #17181c, paper-dark #1f1f1d, ink-dark #f2f1ed, live #ff453a.
    No teal: the iPhone keyboard is Night with a light key. Every band fits one screen at 1440 x 900 and 390 x 844. */
 [hidden]{display:none!important}
+@font-face{font-family:'Onest';src:url(fonts/onest.woff2) format('woff2');font-weight:400 700;font-style:normal;font-display:swap}
 :root{
   --night:#1f1f1d;--night2:#262624;--night3:#2c2c29;--nline:#3a3936;--on-night:#f2f1ed;--n-sub:#c9c8c1;--n-meta:#a4a39c;
   --day:#f3f2ee;--ink:#17181c;--d-sub:#4a4b52;--d-meta:#5f6068;--dline:#e7e5df;--dline2:#d6d4cd;--edge:#8a8983;
@@ -521,14 +522,16 @@ kbd.k{display:inline-flex;align-items:center;justify-content:center;min-width:30
 footer{padding:80px 0 56px}
 .ft{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px;max-width:640px}
 .ft h4{margin:0 0 12px;font-size:var(--fs-meta);font-weight:600;color:var(--n-meta)}
-.ft ul{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-size:var(--fs-body)}
+.ft ul,.ft ol{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-size:var(--fs-body)}
 .ft a{text-decoration:none;color:var(--n-sub)}
 .ft a:hover{color:var(--on-night)}
+/* analytics.js adds this button to the Legal list; it reads like the links */
+.ft .analytics-footer-button{color:var(--n-sub)}
+.ft .analytics-footer-button:hover{color:var(--on-night)}
 /* The lockup is about 5 em wide (mark, gap, wordmark), so the size follows the width and the line never runs past the gutter, down to 320 px. */
 .big{display:flex;align-items:center;gap:.15em;margin-top:64px;font-size:clamp(40px,calc((100vw - 64px) / 5.4),224px)}
 .big .gly{flex:none;width:.98em;height:.98em;color:var(--on-night)}
 .big b{font-size:1em;line-height:.85;font-weight:700;letter-spacing:-.05em}
-.ft-note{margin:44px 0 0;font-size:13px;color:var(--n-meta);max-width:52em}
 
 /* ---------- v3: dictation beside its text ---------- */
 .dict-two{grid-template-columns:minmax(0,.8fr) minmax(0,1fr);gap:56px}
@@ -859,7 +862,6 @@ footer{padding:80px 0 56px}
   footer{padding:56px 0 40px}
   .ft{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
   .big{margin-top:40px}
-  .ft-note{margin-top:28px}
 }
 @media (max-width:380px){.phone{zoom:.373}}
 @media (prefers-reduced-motion:reduce){

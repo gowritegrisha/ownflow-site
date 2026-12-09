@@ -3,14 +3,64 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ownflow landing v3</title>
-<meta name="claude:search" content="A dark marketing landing page for Ownflow, a Mac voice dictation and meeting notes app. Animated demos show dictation into Mail and chat, a rewrite panel, meeting transcription, AI agent integrations and an iPhone keyboard in Messages. Ends with a signup card and footer, like a SaaS product site.">
+<title>Ownflow: type by voice, and get notes from every call</title>
 <meta name="description" content="Hold one key and talk, and clean text lands in any app on your Mac. In meetings, Ownflow transcribes from your Mac or sends its own bot to join, and your AI agents can read the notes.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%2317181c' fill-rule='evenodd' d='M32 5a27 27 0 1 0 0 54a27 27 0 1 0 0 -54zM37.5 14.5a15 15 0 1 0 0 30a15 15 0 1 0 0 -30z'/%3E%3C/svg%3E">
+<link rel="canonical" href="https://ownflow.ai/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ownflow">
+<meta property="og:title" content="Ownflow: type by voice, and get notes from every call">
+<meta property="og:description" content="Hold one key and talk, and clean text lands in any app on your Mac. In meetings, Ownflow transcribes from your Mac or sends its own bot to join, and your AI agents can read the notes.">
+<meta property="og:url" content="https://ownflow.ai/">
+<meta property="og:image" content="https://ownflow.ai/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Ownflow: your voice-first work buddy.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Ownflow: type by voice, and get notes from every call">
+<meta name="twitter:description" content="Hold one key and talk, and clean text lands in any app on your Mac. In meetings, Ownflow transcribes from your Mac or sends its own bot to join, and your AI agents can read the notes.">
+<meta name="twitter:image" content="https://ownflow.ai/og.png">
+<meta name="theme-color" content="#1f1f1d">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/onest.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="home.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Ownflow",
+  "url": "https://ownflow.ai/",
+  "description": "Free, unlimited dictation in every Mac app, and meeting notes without a bot.",
+  "applicationCategory": "BusinessApplication",
+  "operatingSystem": "macOS 14.4 or later (Apple silicon)",
+  "downloadUrl": "https://github.com/gowritegrisha/ownflow-releases/releases/latest/download/Ownflow-arm64.dmg",
+  "image": "https://ownflow.ai/og.png",
+  "offers": [
+    {
+      "@type": "Offer",
+      "name": "Free",
+      "description": "Unlimited dictation on your Mac.",
+      "price": "0",
+      "priceCurrency": "EUR"
+    },
+    {
+      "@type": "Offer",
+      "name": "Pro",
+      "description": "6 h of meetings a month in cloud quality, per month.",
+      "price": "15",
+      "priceCurrency": "EUR"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "name": "Ownflow",
+  "url": "https://ownflow.ai/",
+  "logo": "https://ownflow.ai/lockup-light.svg"
+}
+</script>
 </head>
 <body>
 <!--@symbols-->
@@ -42,7 +92,7 @@
 <div class="wrap nav"><div class="nav-in">
   <a class="logo" href="#top" aria-label="Ownflow, home"><!--@gly-->ownflow</a>
   <nav class="nav-links" aria-label="Main"><a href="#dictation">Dictation</a><a href="#meetings">Meetings</a><a href="#agents">Your AI</a><a href="#iphone">iPhone</a><a href="#privacy">Privacy</a></nav>
-  <div class="nav-end"><a class="nav-login" href="#join">Log in</a><a class="nav-dl" href="#join">Download</a></div>
+  <div class="nav-end"><a class="nav-login" href="account.html">Log in</a><a class="nav-dl" href="download.html" data-cta-id="home-header_download">Download</a></div>
 </div></div>
 
 <main id="main">
@@ -421,16 +471,17 @@
 </section>
 </main>
 
-<footer class="dark"><div class="wrap">
-  <div class="ft">
-    <div><h4>Product</h4><ul><li><a href="#dictation">Dictation</a></li><li><a href="#rewrite">Rewrite</a></li><li><a href="#meetings">Meeting notes</a></li><li><a href="#agents">Your AI and MCP</a></li><li><a href="#agent">Next steps</a></li><li><a href="#iphone">iPhone keyboard</a></li><li><a href="#team">Teams</a></li></ul></div>
-    <div><h4>Ownflow</h4><ul><li><a href="#top">Blog</a></li><li><a href="#top">Changelog</a></li><li><a href="#top">Support</a></li></ul></div>
-    <div><h4>Legal</h4><ul><li><a href="#privacy">Privacy</a></li><li><a href="#top">Terms</a></li><li><a href="#top">Legal notice</a></li></ul></div>
-  </div>
+<footer class="site-footer dark"><div class="wrap">
+  <!-- Only the Legal list is a ul: analytics.js adds its "Analytics" button to the first ul in this nav. -->
+  <nav class="ft" aria-label="Footer">
+    <div><h4>Product</h4><ol><li><a href="#dictation">Dictation</a></li><li><a href="#rewrite">Rewrite</a></li><li><a href="#meetings">Meeting notes</a></li><li><a href="#agents">Your AI and MCP</a></li><li><a href="#agent">Next steps</a></li><li><a href="#iphone">iPhone keyboard</a></li><li><a href="#team">Teams</a></li><li><a href="pricing.html" data-cta-id="home-pricing_link">Pricing</a></li></ol></div>
+    <div><h4>Ownflow</h4><ol><li><a href="https://github.com/gowritegrisha/ownflow-releases/releases/latest">Changelog</a></li><li><a href="support.html">Support</a></li></ol></div>
+    <div><h4>Legal</h4><ul><li><a href="privacy.html">Privacy</a></li><li><a href="terms.html">Terms</a></li><li><a href="legal.html">Legal notice</a></li></ul></div>
+  </nav>
   <div class="big" id="big" aria-hidden="true"><!--@gly--><b>ownflow</b></div>
-  <p class="ft-note">Draft, 8 Dec 2026. The demos are drawings with scripted words.</p>
 </div></footer>
 
 <script src="home.js"></script>
+<script src="analytics.js"></script>
 </body>
 </html>
