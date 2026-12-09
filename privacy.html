@@ -60,247 +60,111 @@
   </header>
   <main id="content">
     <h1>Privacy</h1>
-    <p>Version 2026-12-09.2. This notice covers two things. First, the free Ownflow app for Mac, which you use without an account. Second, invited accounts, which add sign-in, cleanup, rewrite, meeting notes and screen questions. The part on invited accounts is tester notice 2026-11-29.1, except what it says about database backups, which this page corrects.</p>
+    <p>Version 2026-12-09.3. This notice covers the free Ownflow app for Mac, which works without an account, and the features that need one: cleanup, rewrite, meeting notes and screen questions. What changed in this version: the notice was shortened.</p>
 
     <nav class="toc" aria-label="On this page">
       <ol>
-        <li><a href="#free-app">The free app, without an account</a></li>
-        <li><a href="#accounts">Invited accounts</a></li>
+        <li><a href="#free-app">Without an account, and this website</a></li>
         <li><a href="#responsible">Who is responsible</a></li>
-        <li><a href="#accept">What you are being asked to accept</a></li>
-        <li><a href="#purpose">What the app is for</a></li>
-        <li><a href="#where">Where the data sits</a></li>
-        <li><a href="#processors">Who else processes it</a></li>
+        <li><a href="#purpose">What an account is used for</a></li>
+        <li><a href="#where">What stays on your Mac</a></li>
+        <li><a href="#processors">Who receives data</a></li>
         <li><a href="#retention">How long Ownflow keeps it</a></li>
         <li><a href="#rights">Your rights</a></li>
-        <li><a href="#limits">What this notice doesn't do</a></li>
       </ol>
     </nav>
 
     <section id="free-app">
-      <h2>The free app, without an account</h2>
-      <p>Dictation is recognised on your Mac. Without an account, the app makes only two kinds of request on its own, and a third only if you accept it. It also opens a mail draft, but only if you ask.</p>
+      <h2>Without an account, and this website</h2>
+      <p>Dictation is recognised on your Mac, and your dictation, history and dictionary stay there. Without an account, the app makes only these requests on its own:</p>
       <ul>
-        <li><strong>The speech model download.</strong> The first run downloads the speech model, and choosing another model downloads that one. The file comes from Ownflow's releases on GitHub. If GitHub fails, it comes from Ownflow's model storage at Supabase in Frankfurt. Like any download, the server sees your IP address and the file asked for.</li>
-        <li><strong>The update check.</strong> When it checks for updates, the app asks GitHub whether a newer version exists, and downloads it from GitHub if there is one. GitHub sees your IP address and the request.</li>
-        <li><strong>The first open, only if you accept.</strong> The app asks whether it may count its first open on your Mac. If you accept, it sends Ownflow, once, a random install id made on your Mac, the day of the first open and the app version, to Ownflow's database at Supabase in Frankfurt. The id holds no name or email, and nothing else goes with it. If you sign in later, the day of that first open joins your account once; Ownflow doesn't store which install id is yours. You can turn this off in the app, in Settings, About, Privacy, "Product events".</li>
-        <li><strong>A mail draft, only if you open one.</strong> Report a problem opens a draft in your own mail app. The draft holds the app version, the source SHA and the macOS version, and what you write. The app doesn't send it. You do, if you choose to.</li>
+        <li>The speech model download, on the first run and when you choose another model. It comes from Ownflow's releases on GitHub or, if GitHub fails, from Ownflow's model storage at Supabase in Frankfurt. The server sees your IP address and the file.</li>
+        <li>The update check, which asks GitHub whether a newer version exists and downloads it from there. GitHub sees your IP address and the request.</li>
+        <li>The first open, only if you accept. The app sends Ownflow once a random install id made on your Mac, the day and the app version, to Ownflow's database at Supabase in Frankfurt, with no name or email. If you sign in later, only the day joins your account, not the id. Turn it off in Settings, About, Privacy, "Product events".</li>
       </ul>
-      <p>The dictation audio, the dictation text, your history and your dictionary stay on the Mac. Without an account there is no sign-in, no cleanup, and no usage or diagnostic events, apart from that one first open. GitHub and Supabase are listed under <a href="#processors">who else processes it</a>.</p>
-      <p>This website is hosted on GitHub Pages. When you visit it, GitHub receives your IP address and the page asked for. The site sets no cookies. It counts visits only if you allow it, as the next paragraph says. If you ask for an invite with the form on the download page, your email address goes to Ownflow's database at Supabase, with a salted hash of your IP address so repeated requests can be limited. <a href="#purpose">What the app is for</a> and <a href="#retention">how long Ownflow keeps it</a> say how they are used and when they go.</p>
-      <p id="site-analytics"><strong>Site analytics, only if you allow it.</strong> On your first visit a banner asks whether the site may count your visit. Until you answer, and if you say no, nothing is sent and nothing is stored, except your answer, which stays in your browser so the banner doesn't ask again. If you say yes, the site loads PostHog from PostHog's EU cloud and sends it the pages you open and leave, the download button and other main buttons you click, the links to other sites you click, and the campaign tags (<code>utm_</code> parameters) in the link that brought you. PostHog adds what a browser sends with every page: the page address, the page you came from, the browser, operating system, screen size, language and time zone. A random ID in your browser's storage tells your visits apart. It holds no name or email address, and the site doesn't link it to an Ownflow account. PostHog uses your IP address to estimate your country and city, then discards the address. PostHog keeps the events for one year. If your browser sends Do Not Track or Global Privacy Control, the banner doesn't appear and nothing is counted. To change your answer, use Analytics at the foot of any page. Saying no there deletes what PostHog stored in your browser. Your answer is kept for 12 months. Then the banner asks again and the old ID is deleted. The lawful basis is your consent.</p>
-      <p>The controller is Grisha, as in <a href="#responsible">who is responsible</a>. The contact address is <a href="mailto:support@ownflow.ai">support@ownflow.ai</a>. To ask about your data, or for help, use the <a href="support.html">support page</a>. The same <a href="#rights">rights</a> apply to you without an account.</p>
+      <p>This website is hosted on GitHub Pages, which receives your IP address and the page you ask for. The site sets no cookies. If you send your email address through a request form on the site, Ownflow stores it at Supabase in Frankfurt with the date and a hashed form of your IP address, which limits repeated requests. An address suggested by an account holder is stored the same way.</p>
+      <p id="site-analytics">Site analytics, only if you allow it. A banner asks on your first visit. Until you answer, and if you say no, nothing is sent and nothing is stored except your answer. If you say yes, the site loads PostHog from its EU cloud and sends it the pages you open and leave, the main buttons and links to other sites you click, and the <code>utm_</code> campaign tags in the link that brought you. PostHog adds the usual browser details (page address, referrer, browser, system, screen size, language, time zone) and a random ID in your browser's storage, with no name or email and no link to an Ownflow account. It uses your IP address to estimate your country and city, then discards it. If your browser sends Do Not Track or Global Privacy Control, the banner doesn't appear and nothing is counted. Use Analytics at the foot of any page to change your answer, and saying no deletes what PostHog stored in your browser. Your answer is kept for 12 months. The lawful basis is your consent.</p>
     </section>
-
-    <h2 id="accounts">Invited accounts</h2>
-    <p>Meetings and cloud features are invite-only for now. The rest of this notice is the tester notice for invited accounts.</p>
-
-    <table class="summary">
-      <caption class="sr-only">Where each kind of data sits, and how long Ownflow keeps it.</caption>
-      <thead>
-        <tr>
-          <th scope="col">What</th>
-          <th scope="col">Where</th>
-          <th scope="col">How long</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <th scope="row"><span class="cell-label">What</span><span class="cell-value">Dictation</span></th>
-          <td><span class="cell-label">Where</span><span class="cell-value">Recognition runs on your Mac.</span></td>
-          <td><span class="cell-label">How long</span><span class="cell-value">The database row has no dictation text.</span></td>
-        </tr>
-        <tr>
-          <th scope="row"><span class="cell-label">What</span><span class="cell-value">Meeting audio</span></th>
-          <td><span class="cell-label">Where</span><span class="cell-value">It stays on your Mac and is streamed to transcribe.</span></td>
-          <td><span class="cell-label">How long</span><span class="cell-value">A segment is deleted on the Mac after its transcript is saved. It is not stored as an audio file.</span></td>
-        </tr>
-        <tr>
-          <th scope="row"><span class="cell-label">What</span><span class="cell-value">Transcript</span></th>
-          <td><span class="cell-label">Where</span><span class="cell-value">It is stored with your account.</span></td>
-          <td><span class="cell-label">How long</span><span class="cell-value">The daily job deletes transcript text at 90 days, or sooner if you delete the meeting.</span></td>
-        </tr>
-        <tr>
-          <th scope="row"><span class="cell-label">What</span><span class="cell-value">Generated notes</span></th>
-          <td><span class="cell-label">Where</span><span class="cell-value">They are stored with your account.</span></td>
-          <td><span class="cell-label">How long</span><span class="cell-value">The daily job deletes them at 12 months.</span></td>
-        </tr>
-        <tr>
-          <th scope="row"><span class="cell-label">What</span><span class="cell-value">Typed notes and the title</span></th>
-          <td><span class="cell-label">Where</span><span class="cell-value">They are stored with your account.</span></td>
-          <td><span class="cell-label">How long</span><span class="cell-value">They stay until the meeting is deleted.</span></td>
-        </tr>
-        <tr>
-          <th scope="row"><span class="cell-label">What</span><span class="cell-value">Screen question</span></th>
-          <td><span class="cell-label">Where</span><span class="cell-value">The window and the question are sent for that ask.</span></td>
-          <td><span class="cell-label">How long</span><span class="cell-value">Ownflow does not keep the image or the question.</span></td>
-        </tr>
-      </tbody>
-    </table>
 
     <details class="fold" id="responsible" open>
       <summary>Who is responsible</summary>
       <div class="fold-body">
-        <p>The controller is Grisha, personally, until a company takes over before any paid use. Ownflow is not a company yet. Notices go to <a href="mailto:support@ownflow.ai">support@ownflow.ai</a>. Grisha accepted the tester notice text, version 2026-11-29.1, on 29 Nov 2026.</p>
-        <p>To ask for access, correction, a copy, deletion, or help, use the <a href="support.html">support page</a>. The support address will be a mailbox on ownflow.ai. This notice doesn't name it. The app doesn't send email or chat messages on its own. Don't put a recording, a transcript, a screenshot, or a password in the message. Say what broke, and the app version if you have it.</p>
-      </div>
-    </details>
-
-    <details class="fold" id="accept" open>
-      <summary>What you are being asked to accept</summary>
-      <div class="fold-body">
-        <p>The controller accepted the tester notice text, version 2026-11-29.1, on 29 Nov 2026. You tell the other people on the call yourself. The app won't tell them.</p>
+        <p>The controller is Grisha, personally, until a company takes over before any paid use. Ownflow is not a company yet. Contact <a href="mailto:support@ownflow.ai">support@ownflow.ai</a>, or use the <a href="support.html">support page</a> to ask about your data. Don't put a recording, a transcript, a screenshot or a password in the message.</p>
       </div>
     </details>
 
     <details class="fold" id="purpose" open>
-      <summary>What the app is for</summary>
+      <summary>What an account is used for</summary>
       <div class="fold-body">
+        <p>With an account, the app does these things, each only when you use it or turn it on.</p>
         <ul>
-          <li>Sign you in with Google and keep your tester account.</li>
-          <li>Dictate on your Mac, including when the cloud is unavailable.</li>
-          <li>Send dictation text for cleanup, and selected text for rewrite, when you are online.</li>
-          <li>Record a call you start, transcribe it, and draft notes.</li>
-          <li>Answer a question about a window on your screen. That uses a vision model.</li>
-          <li>Count usage so the beta can stay on the current free plans.</li>
-          <li>The Mac app tells Ownflow when you reach a few points in using it, so the operator can see how far each group of testers gets and whether people come back. These are: each onboarding screen you reach, your first dictation, your first rewrite, your first paste into another app, the practice meeting, a meeting starting, a meeting ending (with its length as one of six ranges, such as 15 to 30 minutes), an update to a new app version (the old and new version numbers), and opening the app, at most once a day. Each record is the event, a number or two, your account, and the time. It never holds what you said or wrote, a meeting title, the app you were in, your email or any other text. The operator sees only counts of testers per group and week, next to how many accounts signed in. This starts once you accept this notice. You can turn it off in the app, in Settings, About, Privacy, "Product events". These records are part of your export and are deleted with your account.</li>
-          <li>Before you sign in, the app counts its first open on your Mac once, with a random install id made on your Mac that holds no name or email. It sends that id, the day and the app version only after you accept this notice in the app, and when you sign in, the day of that first open joins your account once; Ownflow doesn't store which install id is yours.</li>
-          <li>Let you ask for help without attaching the contents of a dictation or a meeting.</li>
-          <li>Read the calendars you turn on in macOS Calendar, and a Google account you connect (read-only), so the app knows your upcoming meetings. It never changes your calendar.</li>
-          <li>Notice a Zoom, Meet, Teams or Slack call and ask whether to record it. It never starts on its own.</li>
-          <li>You can ask for an invite by giving an email address on the Ownflow website. A tester can also suggest someone by email, up to three people. Ownflow stores the address, whether it came from the website or a tester, and when it was asked. Ownflow does not email that person. Grisha decides who is invited. A request is deleted when Grisha invites or declines it, or after 90 days, whichever comes first. The address is not used for anything else. A tester's suggestions are included in that tester's data export and are removed when that tester's account is deleted. The website form and the suggestion control stay off until Ownflow publishes this text and turns the feature on.</li>
+          <li>Sign you in with Google and keep your account.</li>
+          <li>Clean up dictation text and rewrite selected text when you are online. The text is sent for that request and not stored. The saved dictation record holds timing, length, language and the receiving app, not the words.</li>
+          <li>Record a call you start, transcribe it and draft notes. The audio is sent for transcription and not stored as a file. The transcript, notes, title, speaker names and typed notes are stored with your account.</li>
+          <li>Help with a call from the meeting card: it sends the last 20 minutes of the transcript at most and, with "Include screen", a picture of the window in front.</li>
+          <li>Answer a question about a window on your screen. The app sends a screenshot of the front window you chose, never the whole display, with your question. Ownflow doesn't store or log them.</li>
+          <li>Count usage and a few product events (an onboarding screen reached, a first dictation, a meeting starting or ending, opening the app), so the operator can see how far testers get. They never hold what you said or wrote, a meeting title or the app you were in. Turn them off in Settings, About, Privacy, "Product events".</li>
+          <li>Read the calendars you turn on in macOS Calendar, and a Google account you connect (read-only), to know your upcoming meetings. Calendars start off, and the app never changes one.</li>
+          <li>Notice a Zoom, Meet, Teams or Slack call and ask whether to record it. This is off until you turn it on, and recording never starts by itself.</li>
+          <li>Let an AI agent on your Mac, such as Claude Desktop, the ChatGPT desktop app or Cursor, read your meetings. It is off until you connect one. Agents can only read, can't hear audio, and see the other people's words only if you allow it. The app lists every read, and you can remove an agent at any time.</li>
         </ul>
-        <p>Ownflow can read the calendars you turn on in macOS, and a Google account you connect (read-only). Every calendar starts off. Event times and attendee emails stay on your Mac. The meeting title and the names you use for speakers are saved with that meeting. It can notice a Zoom, Meet, Teams or Slack call and ask whether to record. It never starts on its own. You still tell people on the call. The app doesn't. Call detection is off until you turn it on in Settings.</p>
-        <p>The first tester group is expected to have every current feature, including meetings. Screen questions use Anthropic <code>claude-haiku-5-5</code>. When you ask, the app sends a screenshot of the front window you chose, with your question. It does not send the whole display. Work calls are out. Use it for your own calls and calls with friends. You tell anyone else on the call that you are recording. The app shows you a recording indicator and lets you pause, stop and discard, or drop the other person's channel. It does not notify them. You can let AI agents on your Mac read your meetings, for example Claude Desktop, the ChatGPT desktop app or Cursor. It is off until you turn it on and connect an agent. Agents can only read: they can't change anything or hear audio. You choose whether they see what the other people said; if you don't, they get only your words and the notes. Ownflow lists every read in the app, and you can remove an agent at any time. Ownflow's server counts each agent request, with the time and the tool name but no meeting or content, the way it counts other paid features.</p>
-        <p>From the meeting card you can ask for help with the call. A plain ask sends Groq the most recent part of your current meeting's saved transcript: at most its last 20 minutes and about 24,000 characters, never the whole call if it is longer. If you tick "Include screen", that ask goes to Anthropic instead of Groq. It sends the same transcript part and one picture of the window that was in front when you opened help (never an Ownflow window), taken when you press ask, never while you hover or browse. The picture and your question are held only for that request: Ownflow does not store or log them. Anthropic says it deletes inputs and outputs within 30 days of receipt, and keeps them up to 2 years if they are flagged under its usage policy. It processes them in the United States. Only your own meeting is read. The usage row stores token counts and the model, not the picture or the words.</p>
+        <p>You tell the other people on a call that you are recording, because the app doesn't. It shows a recording indicator and lets you pause, stop and discard, or drop the other person's channel.</p>
       </div>
     </details>
 
     <details class="fold" id="where" open>
-      <summary>Where the data sits</summary>
+      <summary>What stays on your Mac</summary>
       <div class="fold-body">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Data</th>
-              <th scope="col">On your Mac</th>
-              <th scope="col">In the cloud</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Dictation audio and the dictation text</span></th>
-              <td><span class="cell-label">On your Mac</span><span class="cell-value">Yes. Recognition runs on the Mac.</span></td>
-              <td><span class="cell-label">In the cloud</span><span class="cell-value">The text is sent for cleanup when you are online. The saved dictation row stores timing, length, language and the app that received the paste. It does not store the words.</span></td>
-            </tr>
-            <tr>
-              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Rewrite text</span></th>
-              <td><span class="cell-label">On your Mac</span><span class="cell-value">The selection is on the Mac.</span></td>
-              <td><span class="cell-label">In the cloud</span><span class="cell-value">The text is sent to produce the rewrite. It is not a stored transcript.</span></td>
-            </tr>
-            <tr>
-              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Meeting audio</span></th>
-              <td><span class="cell-label">On your Mac</span><span class="cell-value">Yes. An encrypted spool. A segment is deleted on the Mac after its transcript is saved.</span></td>
-              <td><span class="cell-label">In the cloud</span><span class="cell-value">Passed through for transcription. Not stored as an audio file.</span></td>
-            </tr>
-            <tr>
-              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Transcripts, notes, titles, dictionary</span></th>
-              <td><span class="cell-label">On your Mac</span><span class="cell-value">You can keep local history.</span></td>
-              <td><span class="cell-label">In the cloud</span><span class="cell-value">Yes, in the project database, tied to your account.</span></td>
-            </tr>
-            <tr>
-              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Screen question</span></th>
-              <td><span class="cell-label">On your Mac</span><span class="cell-value">The screenshot is the front window, kept in memory for the request. The Mac code does not write it to disk.</span></td>
-              <td><span class="cell-label">In the cloud</span><span class="cell-value">The image and the question are sent to Anthropic for that ask. With "Include screen" on the meeting card, the recent part of that meeting's transcript goes with them. The server holds them in memory for the request. It does not write them to disk, to Storage, or to the database, and it does not log them. A usage row stores token counts and the model id, not the image or the question.</span></td>
-            </tr>
-            <tr>
-              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Google sign-in</span></th>
-              <td><span class="cell-label">On your Mac</span><span class="cell-value">The session is kept in the Mac keychain.</span></td>
-              <td><span class="cell-label">In the cloud</span><span class="cell-value">Google receives the sign-in (openid, email, profile). The beta project stores the account.</span></td>
-            </tr>
-            <tr>
-              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Calendar events, from the calendars you turn on</span></th>
-              <td><span class="cell-label">On your Mac</span><span class="cell-value">Yes. For the next 12 hours: title, start and end, call link, location, and attendee names and emails, in a file in your account's folder. Event notes are read to find a call link and are not stored.</span></td>
-              <td><span class="cell-label">In the cloud</span><span class="cell-value">No. When you record a meeting, its title and the names you use for speakers are saved with that meeting, as for any meeting.</span></td>
-            </tr>
-            <tr>
-              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Google Calendar connection</span></th>
-              <td><span class="cell-label">On your Mac</span><span class="cell-value">The Google refresh token is in the Mac keychain. The access token is only in memory.</span></td>
-              <td><span class="cell-label">In the cloud</span><span class="cell-value">The Mac talks to Google directly, read-only. Nothing about it reaches the Ownflow server.</span></td>
-            </tr>
-            <tr>
-              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Call detection</span></th>
-              <td><span class="cell-label">On your Mac</span><span class="cell-value">Which app holds the microphone, and a browser window title, in memory only.</span></td>
-              <td><span class="cell-label">In the cloud</span><span class="cell-value">Counts only. No app names and no window titles.</span></td>
-            </tr>
-            <tr>
-              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Usage and diagnostic events</span></th>
-              <td><span class="cell-label">On your Mac</span><span class="cell-value">Usage events are not stored on the Mac.</span></td>
-              <td><span class="cell-label">In the cloud</span><span class="cell-value">Counts, timings and error events. Event details are numbers, not the contents of a meeting.</span></td>
-            </tr>
-            <tr>
-              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Product events</span></th>
-              <td><span class="cell-label">On your Mac</span><span class="cell-value">A random install id, the day of the first open, the notice version you accepted, and which events were already sent, in a small file in the app's folder.</span></td>
-              <td><span class="cell-label">In the cloud</span><span class="cell-value">The events listed under <a href="#purpose">what the app is for</a>, with your account and the time. Before sign-in, only the first open: the install id, the day and the app version, with no account.</span></td>
-            </tr>
-          </tbody>
-        </table>
+        <p>Dictation audio is recognised on the Mac and stays there. So do event details from the calendars you turn on, call detection (which app is using the microphone), and your sign-in session and Google Calendar connection, which sit in the Mac keychain. Meeting audio is kept in an encrypted store on the Mac, and each segment is deleted once its transcript is saved. What leaves the Mac is listed above and goes to the recipients below.</p>
       </div>
     </details>
 
     <details class="fold" id="processors" open>
-      <summary>Who else processes it</summary>
+      <summary>Who receives data</summary>
       <div class="fold-body">
-        <p>Regions below are what the provider pages said on 1 Nov 2026, plus the region this project is configured to use. They aren't a claim that every vendor is inside the EU, and they aren't a claim that no vendor trains on data.</p>
-        <article class="proc">
-          <h3>Supabase Pte. Ltd.</h3>
-          <p><span class="k">Role</span> Database, sign-in storage, and the API. Also Ownflow's model storage, the second source of the speech models, used without an account too.</p>
-          <p><span class="k">Region</span> This project is in Frankfurt (<code>eu-central-1</code>). The Supabase DPA (version dated 1 June 2026) says data is stored and primarily processed in a region the customer directs, and that Supabase may still process it where a subprocessor or the law requires. The subprocessor list of 12 Oct 2026 names US hosting companies, including Amazon Web Services, Google and Cloudflare.</p>
-          <p><span class="k">Training and retention</span> The terms fetched 1 Nov 2026 say Supabase won't use customer data to train a model without prior written consent. The free plan has no daily hosted backup, so Ownflow makes its own copies of the database. See "Database backups" in the retention table.</p>
-        </article>
-        <article class="proc">
-          <h3>Deepgram</h3>
-          <p><span class="k">Role</span> Turns meeting audio into text. Ownflow calls <code>api.eu.deepgram.com</code> with <code>mip_opt_out=true</code>.</p>
-          <p><span class="k">Region</span> Deepgram's current data page says that EU host stays in the EU and doesn't fall back to another region. The specific EU country can change. Deepgram's privacy policy, last updated 26 Oct 2021, still says it stores data on servers in the US. Both sentences are on Deepgram's site. A short-lived token doesn't itself force the EU host or the opt-out; the app sets both.</p>
-          <p><span class="k">Training and retention</span> Deepgram's default is to keep audio and transcripts for model improvement. The opt-out flag is how Ownflow turns that off per request. Opted-out audio is described as kept only while the request is processed. Usage logs are still kept, and Deepgram says those logs are retrievable for 90 days. Deepgram's subprocessor page lists audio processors including Amazon Web Services, Oracle, Cloudflare, OpenAI and Anthropic.</p>
-        </article>
-        <article class="proc">
-          <h3>Groq</h3>
-          <p><span class="k">Role</span> Cleanup, rewrite, meeting notes, and help with a call from the meeting card when you leave "Include screen" off. Cleanup, rewrite and notes tests use <code>openai/gpt-oss-20b</code>. That name isn't evidence that OpenAI sees the text.</p>
-          <p><span class="k">Region</span> Groq's data page says retained customer data is in Google Cloud buckets in the United States. The DPA allows processing in the US and other countries, with standard contractual clauses as the stated transfer tool.</p>
-          <p><span class="k">Training and retention</span> The services agreement, last modified 22 June 2026, says Groq may not train or fine-tune on inputs or outputs unless the customer allows it. Zero data retention is on. It stops Groq from logging inputs and outputs for reliability and abuse checks.</p>
-        </article>
-        <article class="proc">
-          <h3>Anthropic</h3>
-          <p><span class="k">Role</span> Screen questions, and meeting-card help with "Include screen". It gets a picture of the front window, your question, and with a meeting, up to the last 20 minutes of that meeting's transcript, only when you ask with "Include screen" or ask about your screen. The model is <code>claude-haiku-5-5</code>.</p>
-          <p><span class="k">Region</span> United States.</p>
-          <p><span class="k">Training and retention</span> Held by Ownflow only for the request. Anthropic's retention is above.</p>
-        </article>
-        <article class="proc">
-          <h3>The AI agent you connect</h3>
-          <p><span class="k">Role</span> Meeting titles, notes, typed notes, your transcript lines, the other people's lines if you allowed it, and dictionary terms, when that agent asks.</p>
-          <p><span class="k">Region</span> Wherever that company processes your account's data.</p>
-          <p><span class="k">Training and retention</span> Their terms with you apply, not Ownflow's. Ownflow sends nothing until you connect an agent, and stops when you remove it.</p>
-        </article>
-        <article class="proc">
-          <h3>Google</h3>
-          <p><span class="k">Role</span> Sign-in, with scopes openid, email and profile. The sign-in app, on GCP project <code>ownflow-513418</code>, has been In production since 15 Nov 2026. It no longer has a cap of 100 test users. If you connect Google Calendar, your Mac also reads it through a separate Google app with only two read-only scopes: your calendar list and your events. That reading goes from your Mac to Google, not through Ownflow's server.</p>
-          <p><span class="k">Region</span> Not pinned to Frankfurt by Ownflow.</p>
-          <p><span class="k">Training and retention</span> Not restated here. Google isn't the model provider.</p>
-        </article>
-        <article class="proc">
-          <h3>GitHub</h3>
-          <p><span class="k">Role</span> Hosts the app downloads, the update feed and the first copy of the speech models, in Ownflow's public <code>ownflow-releases</code> repository. Also used without an account. Separately, it stores some encrypted backup copies of the database.</p>
-          <p><span class="k">Region</span> Not pinned to Frankfurt by Ownflow.</p>
-          <p><span class="k">Training and retention</span> GitHub receives the download requests, with your IP address. Those requests carry no dictation, account or meeting data. The backup copies do hold account and meeting data. GitHub's machines make each copy and encrypt it before storing it. GitHub is not given the key that opens the stored copies, and it deletes each after 14 days. See "Database backups" in the retention table.</p>
-        </article>
-        <article class="proc">
-          <h3>PostHog</h3>
-          <p><span class="k">Role</span> Website analytics on ownflow.ai, only for visitors who allow it in the banner. The app doesn't use it.</p>
-          <p><span class="k">Region</span> PostHog's EU cloud, which PostHog's docs say is hosted in Frankfurt. PostHog Inc. is a US company.</p>
-          <p><span class="k">Training and retention</span> PostHog keeps the events for one year on the plan this project uses. The project discards IP addresses after the country and city lookup.</p>
-        </article>
-        <p>The evidence, with the page addresses, is in the processor register that ships next to this file in the Ownflow source. Provider lists change. The provider pages were read on 1 Nov 2026, and Anthropic's on 16 Nov 2026. PostHog's on 28 Nov 2026. The 2 Nov changes are the vision model, zero data retention, the Mac backups, and account export and deletion. The database backups were checked again on 9 Dec 2026.</p>
+        <p>Each provider's privacy policy is linked. Some of them are in the United States, so some data leaves the EU.</p>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Recipient</th>
+              <th scope="col">What it receives, and where</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://supabase.com/privacy">Supabase</a></span></th>
+              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Accounts, the database, the API and Ownflow's model storage. The project is in Frankfurt. Supabase's subprocessors may also process data in the US.</span></td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://deepgram.com/privacy">Deepgram</a></span></th>
+              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Meeting audio, to turn it into text. Ownflow uses Deepgram's EU host and asks it not to use the audio to improve its models. Deepgram's policy also mentions US servers.</span></td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://groq.com/privacy-policy">Groq</a></span></th>
+              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Text for cleanup, rewrite, notes and call help without "Include screen". United States, with standard contractual clauses as the transfer tool.</span></td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://www.anthropic.com/legal/privacy">Anthropic</a></span></th>
+              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">The picture and question of a screen question, and call help with "Include screen", which adds the recent transcript. United States. Anthropic keeps inputs and outputs for the period its own policy sets.</span></td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://policies.google.com/privacy">Google</a></span></th>
+              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Your sign-in (openid, email, profile). If you connect Google Calendar, your Mac reads it from Google directly, not through Ownflow's server. Not pinned to a region.</span></td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub</a></span></th>
+              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Your IP address and the request when you download the app, an update or a speech model, or visit this website. It can also hold encrypted backup copies of the database. Not pinned to a region.</span></td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://posthog.com/privacy">PostHog</a></span></th>
+              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Website analytics, only from visitors who allow it. EU cloud, in Frankfurt. PostHog Inc. is a US company. The app doesn't use it.</span></td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value">The AI agent you connect</span></th>
+              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Meeting titles, notes, transcript lines (the other people's only if you allowed it) and dictionary terms, when the agent asks. Its own terms apply, wherever it processes data.</span></td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </details>
 
@@ -311,118 +175,69 @@
           <thead>
             <tr>
               <th scope="col">Data</th>
-              <th scope="col">Intended period</th>
-              <th scope="col">Today</th>
+              <th scope="col">Kept for</th>
             </tr>
           </thead>
           <tbody>
             <tr>
               <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Transcript text</span></th>
-              <td><span class="cell-label">Intended period</span><span class="cell-value">90 days, or sooner if you delete the meeting.</span></td>
-              <td><span class="cell-label">Today</span><span class="cell-value">The daily job deletes transcript text at 90 days.</span></td>
+              <td><span class="cell-label">Kept for</span><span class="cell-value">90 days, or sooner if you delete the meeting.</span></td>
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Generated notes</span></th>
-              <td><span class="cell-label">Intended period</span><span class="cell-value">12 months.</span></td>
-              <td><span class="cell-label">Today</span><span class="cell-value">The daily job deletes them at 12 months.</span></td>
+              <td><span class="cell-label">Kept for</span><span class="cell-value">12 months.</span></td>
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Typed notes and the meeting title</span></th>
-              <td><span class="cell-label">Intended period</span><span class="cell-value">Until the meeting is deleted.</span></td>
-              <td><span class="cell-label">Today</span><span class="cell-value">The daily job leaves them.</span></td>
+              <td><span class="cell-label">Kept for</span><span class="cell-value">Until the meeting is deleted.</span></td>
             </tr>
             <tr>
-              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Dictation text</span></th>
-              <td><span class="cell-label">Intended period</span><span class="cell-value">On the Mac only.</span></td>
-              <td><span class="cell-label">Today</span><span class="cell-value">The database row has no dictation text.</span></td>
-            </tr>
-            <tr>
-              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Usage rows</span></th>
-              <td><span class="cell-label">Intended period</span><span class="cell-value">12 months.</span></td>
-              <td><span class="cell-label">Today</span><span class="cell-value">The daily job does not delete them yet.</span></td>
-            </tr>
-            <tr>
-              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Content-free logs and app events</span></th>
-              <td><span class="cell-label">Intended period</span><span class="cell-value">30 days.</span></td>
-              <td><span class="cell-label">Today</span><span class="cell-value">The daily job does not delete them yet. Event payloads are numbers.</span></td>
+              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Dictionary terms</span></th>
+              <td><span class="cell-label">Kept for</span><span class="cell-value">Until you delete the term or the account.</span></td>
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Product events and first opens</span></th>
-              <td><span class="cell-label">Intended period</span><span class="cell-value">12 months.</span></td>
-              <td><span class="cell-label">Today</span><span class="cell-value">The daily job deletes product events, and first opens counted before sign-in, older than 12 months.</span></td>
+              <td><span class="cell-label">Kept for</span><span class="cell-value">12 months.</span></td>
             </tr>
             <tr>
-              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Dictionary</span></th>
-              <td><span class="cell-label">Intended period</span><span class="cell-value">Until you delete the term or the account.</span></td>
-              <td><span class="cell-label">Today</span><span class="cell-value">The daily job does not delete terms.</span></td>
+              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Usage records, and content-free logs and app events</span></th>
+              <td><span class="cell-label">Kept for</span><span class="cell-value">12 months for usage records and 30 days for logs are intended. Automatic deletion isn't on yet.</span></td>
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Calendar events on your Mac</span></th>
-              <td><span class="cell-label">Intended period</span><span class="cell-value">The next 12 hours.</span></td>
-              <td><span class="cell-label">Today</span><span class="cell-value">Refreshed every 30 seconds from macOS Calendar and every 5 minutes from Google. Past events are removed within 24 hours. Turning a calendar off deletes its events at once.</span></td>
+              <td><span class="cell-label">Kept for</span><span class="cell-value">The next 12 hours, or until you turn the calendar off.</span></td>
             </tr>
             <tr>
-              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Google Calendar token</span></th>
-              <td><span class="cell-label">Intended period</span><span class="cell-value">Until you disconnect.</span></td>
-              <td><span class="cell-label">Today</span><span class="cell-value">Disconnect revokes it at Google and deletes it from the keychain, with that account's events. Account deletion does the same.</span></td>
-            </tr>
-            <tr>
-              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Agent access log (on your Mac)</span></th>
-              <td><span class="cell-label">Intended period</span><span class="cell-value">30 days.</span></td>
-              <td><span class="cell-label">Today</span><span class="cell-value">Time, agent, tool and meeting ids only; no content. Kept per account and deleted with that account's local data.</span></td>
+              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Google Calendar connection</span></th>
+              <td><span class="cell-label">Kept for</span><span class="cell-value">Until you disconnect or delete the account, which revokes it at Google and deletes it from the keychain.</span></td>
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Screen image and question</span></th>
-              <td><span class="cell-label">Intended period</span><span class="cell-value">Not kept.</span></td>
-              <td><span class="cell-label">Today</span><span class="cell-value">Sent to Anthropic for that ask. Not stored by Ownflow.</span></td>
+              <td><span class="cell-label">Kept for</span><span class="cell-value">Not kept by Ownflow.</span></td>
             </tr>
             <tr>
-              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Invite requests and suggestions</span></th>
-              <td><span class="cell-label">Intended period</span><span class="cell-value">90 days.</span></td>
-              <td><span class="cell-label">Today</span><span class="cell-value">A daily job deletes requests older than 90 days. A salted hash of the website visitor's IP address is kept so repeated requests can be limited. The hash is not the IP address itself. The active database drops it within about two hours. Decided addresses are deleted when Grisha decides.</span></td>
+              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Requests sent through the website form</span></th>
+              <td><span class="cell-label">Kept for</span><span class="cell-value">Until the request is decided, and 90 days at most.</span></td>
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Site analytics events, if you allowed them</span></th>
-              <td><span class="cell-label">Intended period</span><span class="cell-value">One year.</span></td>
-              <td><span class="cell-label">Today</span><span class="cell-value">PostHog's free plan deletes events after one year.</span></td>
-            </tr>
-            <tr>
-              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Database backups</span></th>
-              <td><span class="cell-label">Intended period</span><span class="cell-value">14 days. On the operator's laptop, the newest good copy is always kept. Exceptions are listed under Today.</span></td>
-              <td><span class="cell-label">Today</span><span class="cell-value">Supabase takes no daily backup of a free project, so Ownflow makes its own copies of the database. A copy holds the database as it was when the copy was made, including your email address, your transcripts and your notes. It can still hold something you have deleted since. Files in Supabase file storage are not in it.<br><br>From 8 Dec 2026 until GitHub makes the copies again, expected in January 2027, new copies stay on the operator's laptop, encrypted, with no second copy elsewhere. A daily job there is set to make one. After a new copy has passed its check, the job deletes encrypted copies more than 14 days old. It always keeps the newest good copy, however old. If no new copy is made, nothing is deleted.<br><br>Two older copies, made on 29 and 30 Nov 2026, are also on the laptop. The 14 days do not apply to them. They stay until a restore from a backup has worked, which had not happened on 9 Dec 2026.<br><br>GitHub holds encrypted copies made on 6 and 7 Dec 2026 and deletes each after 14 days, the last on 21 Dec 2026. From January 2027 GitHub is expected to store copies again, made each night and before a server update, for 14 days each. The laptop job and its clean-up then stop, so copies still on the laptop stay until the operator deletes them.<br><br>If a copy is restored, it goes into a local database as a test, or into a new project after a disaster. It does not go over the live database unless the operator decides to. A restore brings back the data as it was when the copy was made, including an account deleted after that. The restore does not delete that account again by itself.</span></td>
+              <td><span class="cell-label">Kept for</span><span class="cell-value">One year.</span></td>
             </tr>
           </tbody>
         </table>
+        <p>Ownflow also keeps backup copies of its database. They are usually deleted after 14 days, but some are kept longer. A copy holds the data as it was when the copy was made, including data you deleted later. Restoring a copy doesn't repeat a deletion by itself, so it can bring a deleted account back.</p>
       </div>
     </details>
 
     <details class="fold" id="rights" open>
       <summary>Your rights</summary>
       <div class="fold-body">
-        <p>You can ask for access, correction, deletion, restriction, a copy, and to object. You can also complain to a supervisory authority. The practical path today:</p>
+        <p>You can ask for access, correction, deletion, restriction, a copy, and to object. You can also complain to a supervisory authority.</p>
         <ul>
-          <li>You can delete a meeting in the app. Stop-and-discard drops that recording.</li>
-          <li>Full account export and full account deletion are in the app, in Settings, on the connection screen. Export downloads your account. Deletion asks you to type <code>delete</code> and to sign in with Google again. Backup copies made before you delete can still hold your data. They are usually deleted after 14 days, but some are kept longer, and restoring a copy does not repeat your deletion by itself. The "Database backups" row under <a href="#retention">How long Ownflow keeps it</a> has the details. Other Macs are not wiped from the Mac where you delete.</li>
-          <li>Your account export includes your calendar choices: which calendars, whether each is on, and the Google accounts you connected. It does not include cached events or other people's emails. Events linked to a recorded meeting will be added when that feature ships. Account deletion removes the calendar file and the Google connection from that Mac.</li>
-          <li>You can still ask for help through the <a href="support.html">support page</a>. The operator can help.</li>
-          <li>Other people on a call are not users of Ownflow. They ask you, the person who recorded. You can pause, stop and discard, or delete their channel.</li>
+          <li>Delete a meeting in the app. Stop and discard drops that recording.</li>
+          <li>Export or delete your whole account in the app, in Settings, on the connection screen. Deletion asks you to type <code>delete</code> and sign in with Google again. Backup copies made before you delete can still hold your data. Other Macs are not erased from the Mac where you delete.</li>
+          <li>For anything else, use the <a href="support.html">support page</a>. Other people on a call ask you, the person who recorded.</li>
         </ul>
-      </div>
-    </details>
-
-    <details class="fold" id="limits" open>
-      <summary>What this notice doesn't do</summary>
-      <div class="fold-body">
-        <ul>
-          <li>It doesn't authorise work calls.</li>
-          <li>It doesn't make the app announce a recording.</li>
-          <li>There isn't a hidden mode. The panel steps aside when the screen is captured. It isn't invisible.</li>
-          <li>It doesn't accept Supabase, Deepgram, Groq or Anthropic terms or DPAs on the controller's behalf.</li>
-          <li>It doesn't claim the service is EU-only.</li>
-          <li>It doesn't add an analytics product. Product events stay in Ownflow's own database. Diagnostic detail is versions, error codes and timings, not contents.</li>
-        </ul>
-        <p>Page version 2026-12-09.2 corrects what this page said about database backups and restores, on 9 Dec 2026. Page version 2026-11-29.2 adds the website's analytics, only with your consent, as approved by the controller on 29 Nov 2026. Source version 2026-11-29.1. It builds on 2026-11-19.1. It adds product events in the app, the first open counted before sign-in with a random install id, and their 12-month retention. The controller accepted the tester notice text, version 2026-11-29.1, on 29 Nov 2026. Provider pages were read on 1 Nov 2026.</p>
-        <p>This isn't a company privacy policy, and it isn't legal advice.</p>
       </div>
     </details>
   </main>
