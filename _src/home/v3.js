@@ -967,7 +967,4 @@
     function sync() { var s = window.scrollY > 24; if (s !== on) { on = s; nav.classList.toggle('scrolled', s); } }
     window.addEventListener('scroll', sync, { passive: true }); sync();
   })();
-
-  /* ---------- sign-up ---------- */
-  $$('[data-signup]').forEach(OF.signup);
 })();

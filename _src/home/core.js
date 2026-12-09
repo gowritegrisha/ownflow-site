@@ -217,42 +217,6 @@ var OF = (function () {
     return { set: set };
   };
 
-  /* ---------- sign-up: Google, or email and password with a confirmed address ---------- */
-  A.signup = function (root) {
-    var form = A.$('form', root), em = A.$('input[type=email]', root), pw = A.$('input[type=password]', root);
-    var live = A.$('.su-live', root), sent = A.$('.su-sent', root), again = A.$('.su-again', root), back = A.$('.su-back', root);
-    var g = A.$('.su-google', root), gnote = A.$('.su-gnote', root), cd = 0, left = 0;
-    function err(input, msg) {
-      var box = A.$('#' + input.getAttribute('aria-describedby').split(' ')[0], root);
-      input.setAttribute('aria-invalid', msg ? 'true' : 'false');
-      box.hidden = !msg; A.$('span', box).textContent = msg || '';
-    }
-    form.addEventListener('submit', function (e) {
-      e.preventDefault();
-      var ok = true, v = em.value.trim();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { err(em, v ? 'Check the email address. It needs an @ and a domain, like sam@example.com.' : 'Enter your email address.'); ok = false; } else err(em, '');
-      if (pw.value.length < 8) { err(pw, 'Use at least 8 characters.'); ok = false; } else err(pw, '');
-      if (!ok) { (em.getAttribute('aria-invalid') === 'true' ? em : pw).focus(); return; }
-      A.$('.su-addr', root).textContent = v;
-      root.classList.add('is-sent'); sent.hidden = false; form.hidden = true;
-      var hd = A.$('.su-sent h3', root); hd.setAttribute('tabindex', '-1'); hd.focus();
-      A.say(live, 'Check your email. We sent a link to ' + v + '.');
-    });
-    em.addEventListener('input', function () { if (em.getAttribute('aria-invalid') === 'true') err(em, ''); });
-    pw.addEventListener('input', function () { if (pw.getAttribute('aria-invalid') === 'true' && pw.value.length >= 8) err(pw, ''); });
-    var eye = A.$('.su-eye', root);
-    if (eye) eye.addEventListener('click', function () { var show = pw.type === 'password'; pw.type = show ? 'text' : 'password'; eye.textContent = show ? 'Hide' : 'Show'; eye.setAttribute('aria-pressed', String(show)); });
-    again.addEventListener('click', function () {
-      if (left > 0) return;
-      left = 60; again.disabled = true;
-      A.say(live, 'Sent again. Check your spam folder too.');
-      function t() { again.textContent = left > 0 ? 'You can send another in ' + A.mmss(left) : 'Send it again'; if (left <= 0) { again.disabled = false; clearInterval(cd); } left--; }
-      t(); cd = setInterval(t, 1000);
-    });
-    back.addEventListener('click', function () { form.hidden = false; sent.hidden = true; root.classList.remove('is-sent'); em.focus(); });
-    g.addEventListener('click', function () { gnote.hidden = false; A.say(live, gnote.textContent); });
-  };
-
   /* ---------- a recorded meeting: lines arrive about every 2.6 s ---------- */
   // o: onLine(line, index, at), onTick(secs), onPhase(phase), onDone(heard)
   function Meeting(o) { this.o = o; this.phase = 'before'; this.heard = 0; this.secs = 0; this.t = 0; this.n = 0; }
