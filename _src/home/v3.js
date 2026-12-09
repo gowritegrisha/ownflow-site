@@ -183,9 +183,9 @@
     var CALL = [OF.LINES[0], OF.LINES[1], OF.LINES[3], OF.LINES[4]];
     var NOTE = '<b>Decided:</b> two engineers and one designer, and the designer starts first.';
     var OK = '<b>Marco</b> ok', ASK = '<b>Priya</b> ' + esc(BOT_SAYS.ask);
-    // brand marks beside the names that have an official file we may use; an empty tile where the owner asks for approval first
-    var LOGO = { 'Claude Desktop': 'lg-claude', 'ChatGPT': 'lg-openai-k', 'Cursor': 'lg-cursor-l' }, SLOT = { 'Slack': 'slack', 'Google Meet': 'google-meet', 'Teams': 'teams' };
-    function mark(x) { return LOGO[x] ? '<svg class="lg' + (x === 'ChatGPT' ? ' lg-oai' : '') + '" aria-hidden="true"><use href="#' + LOGO[x] + '"/></svg>' : SLOT[x] ? '<i class="lg-slot" data-logo="' + SLOT[x] + '" aria-hidden="true"></i>' : ''; }
+    // brand marks beside the names that have an official file we may use; the other names stay plain text
+    var LOGO = { 'Claude Desktop': 'lg-claude', 'ChatGPT': 'lg-openai-k', 'Cursor': 'lg-cursor-l' };
+    function mark(x) { return LOGO[x] ? '<svg class="lg' + (x === 'ChatGPT' ? ' lg-oai' : '') + '" aria-hidden="true"><use href="#' + LOGO[x] + '"/></svg>' : ''; }
     function chips(k, lit) { to.innerHTML = M[k].to.map(function (x, i) { return '<span' + (lit === i ? ' class="on"' : '') + '>' + mark(x) + esc(x) + '</span>'; }).join(''); }
     function state(t, down) { keyT.textContent = t; key.classList.toggle('down', !!down); }
     // the card bottom-aligns its text, so the newest words stay in view: one span keeps the words on shared lines
@@ -966,5 +966,30 @@
     var nav = $('.nav'), on = null;
     function sync() { var s = window.scrollY > 24; if (s !== on) { on = s; nav.classList.toggle('scrolled', s); } }
     window.addEventListener('scroll', sync, { passive: true }); sync();
+  })();
+
+  /* ---------- "Send yourself the link", for a phone, where the Mac app can't be installed ---------- */
+  // The system share sheet sends it wherever the person chooses. Where there is no share sheet, or it refuses, the
+  // address is copied instead. Nothing is asked for, stored or sent to Ownflow.
+  (function () {
+    var box = $('.send-link');
+    if (!box || !window.matchMedia) return;
+    var link = 'https://ownflow.ai/download.html', said = $('[aria-live]', box);
+    var narrowTouch = window.matchMedia('(pointer: coarse) and (max-width: 1100px)');
+    function sync() { box.hidden = !narrowTouch.matches; }
+    if (narrowTouch.addEventListener) narrowTouch.addEventListener('change', sync);
+    sync();
+    function byHand() { OF.say(said, 'Couldn’t copy. The address is ownflow.ai/download.html'); }
+    function copy() {
+      if (!navigator.clipboard || !navigator.clipboard.writeText) return byHand();
+      navigator.clipboard.writeText(link).then(function () { OF.say(said, 'Link copied'); }, byHand);
+    }
+    $('button', box).addEventListener('click', function () {
+      said.textContent = '';
+      if (!navigator.share) return copy();
+      // AbortError is the person closing the share sheet: leave their clipboard alone
+      function refused(e) { if (!e || e.name !== 'AbortError') copy(); }
+      try { Promise.resolve(navigator.share({ url: link })).catch(refused); } catch (e) { refused(e); }
+    });
   })();
 })();

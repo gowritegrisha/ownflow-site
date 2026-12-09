@@ -24,7 +24,7 @@ img,svg{display:block}
 /* The focus ring sits 3 px outside the control, on the surface around it, so its colour follows that surface (--ring),
    not the control's own text colour, which matches the surface on every filled button. */
 :root,.dark,.rwp,.vpill{--ring:#f2f1ed}
-.light,.nav-in,.win,.su,.fc,.ph-s,.kb,.kp{--ring:#17181c}
+.light,.nav-in,.win,.join-card,.fc,.ph-s,.kb,.kp{--ring:#17181c}
 :focus-visible{outline:2px solid var(--ring);outline-offset:3px;border-radius:6px}
 .sr{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .skip:focus{position:fixed!important;left:16px;top:16px;width:auto;height:auto;clip:auto;margin:0;z-index:100;padding:12px 18px;border-radius:999px;background:var(--card);color:var(--ink);font-weight:600;text-decoration:none}
@@ -493,30 +493,18 @@ kbd.k{display:inline-flex;align-items:center;justify-content:center;min-width:30
 .facts{margin:30px 0 0;padding:0;list-style:none;border-top:1px solid var(--nline)}
 .facts li{padding:16px 0;border-bottom:1px solid var(--nline);font-size:var(--fs-body);color:var(--n-sub)}
 .facts li b{color:var(--on-night);font-weight:600}
-.su{padding:28px;border-radius:20px;background:var(--card);color:var(--ink)}
-.su form{display:grid;gap:14px}
-.su-google{display:flex;align-items:center;justify-content:center;gap:10px;height:50px;border-radius:12px;border:0;background:transparent;box-shadow:inset 0 0 0 1px var(--edge);font-weight:600;font-size:var(--fs-body);cursor:pointer;color:var(--ink)}
-.su-google svg{width:18px;height:18px}
-.su-gnote,.su-small,.su-hint{margin:0;font-size:13px;color:var(--d-meta)}
-.su-or{display:flex;align-items:center;gap:12px;margin:2px 0;font-size:13px;color:var(--d-meta)}
-.su-or::before,.su-or::after{content:'';flex:1;height:1px;background:var(--dline2)}
-.su-f{display:grid;gap:6px}
-.su-f label{font-size:var(--fs-meta);font-weight:600}
-.su-f input{height:48px;padding:0 14px;border-radius:10px;border:0;box-shadow:inset 0 0 0 1px var(--edge);font:inherit;font-size:16px;background:#fff;color:var(--ink);width:100%}
-.su-f input:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
-.su-f input[aria-invalid=true]{box-shadow:inset 0 0 0 1.5px var(--warn)}
-.su-pw{position:relative}
-.su-pw input{padding-right:70px}
-.su-eye{position:absolute;right:6px;top:6px;height:36px;padding:0 12px;border-radius:8px;border:0;background:transparent;font-size:var(--fs-meta);font-weight:600;cursor:pointer;color:var(--ink)}
-.su-err{display:flex;gap:8px;align-items:flex-start;margin:0;font-size:var(--fs-meta);color:var(--warn)}
-.su-err svg{width:16px;height:16px;margin-top:2px;flex:none}
-.su-go{height:52px;border-radius:12px;border:0;background:var(--ink);color:var(--card);font-weight:600;font-size:var(--fs-body);cursor:pointer;margin-top:4px}
-.su-sent{display:grid;gap:12px}
-.su-sent h3{margin:0;font-size:var(--fs-title)}
-.su-sent p{margin:0}
-.su-mail{width:28px;height:28px}
-.su-row{display:flex;flex-wrap:wrap;gap:8px}
-.su-row button{height:40px;padding:0 14px;border-radius:10px;border:0;box-shadow:inset 0 0 0 1px var(--edge);background:transparent;font-weight:600;font-size:var(--fs-meta);cursor:pointer;color:var(--ink)}
+.join-card{display:flex;flex-direction:column;justify-content:center;gap:14px;min-height:448px;padding:28px;border-radius:20px;background:var(--card);color:var(--ink);text-align:center}
+.join-card p{margin:0}
+.join-dl,.send-link button{display:flex;align-items:center;justify-content:center;min-height:52px;padding:0 20px;border-radius:12px;font-weight:600;font-size:var(--fs-body)}
+.join-dl{background:var(--ink);color:var(--card);text-decoration:none}
+.join-req,.join-login,.send-link p{font-size:var(--fs-meta);color:var(--d-meta)}
+.join-login a{color:var(--ink);font-weight:600}
+/* only on a touch screen narrower than the desktop layout: home.js takes the hidden attribute off there */
+.send-link{display:grid;gap:6px}
+.send-link[hidden]{display:none}
+.send-link button{width:100%;border:0;box-shadow:inset 0 0 0 1px var(--edge);background:transparent;color:var(--ink);cursor:pointer}
+/* the line is held open, so the card keeps its size when the answer arrives */
+.send-link p{min-height:1.5em}
 
 /* ---------- footer ---------- */
 footer{padding:80px 0 56px}
@@ -756,7 +744,7 @@ footer{padding:80px 0 56px}
 .light .facts{border-color:var(--dline2)}
 .light .facts li{border-color:var(--dline2);color:var(--d-sub)}
 .light .facts li b{color:var(--ink)}
-.light .su{box-shadow:0 30px 70px -30px rgba(23,24,28,.35),0 0 0 1px var(--dline2)}
+.light .join-card{box-shadow:0 30px 70px -30px rgba(23,24,28,.35),0 0 0 1px var(--dline2)}
 
 .d-sg .sg:nth-child(n+3){display:none}
 #team.band{padding:94px 0 20px}
@@ -858,7 +846,7 @@ footer{padding:80px 0 56px}
   .join-in{gap:22px}
   .facts{margin-top:16px}
   .facts li{padding:10px 0}
-  .su{padding:18px}
+  .join-card{min-height:428px;padding:18px;gap:10px}
   footer{padding:56px 0 40px}
   .ft{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
   .big{margin-top:40px}
@@ -878,9 +866,8 @@ footer{padding:80px 0 56px}
    so the whole demo collapsed to a 1 px line. It takes the full width. */
 @media (max-width:700px){.dict-two>.demo{align-self:stretch;width:100%}}
 
-/* ---------- brand marks: each brand's own file, unmodified, at icon size beside its name, as "works with" marks. An empty tile holds the place of a mark whose owner asks for approval first. ---------- */
+/* ---------- brand marks: each brand's own file, unmodified, at icon size beside its name, as "works with" marks. ---------- */
 .lg{flex:none;width:14px;height:14px}
-.lg-slot{flex:none;display:inline-block;width:12px;height:12px;border-radius:3px;background:currentColor;opacity:.22}
 
 .ho-ag span{display:inline-flex;align-items:center;gap:6px}
 /* OpenAI's Blossom file keeps its own clear space inside the frame (the mark fills about half of it), so the frame is drawn
@@ -978,6 +965,8 @@ footer{padding:80px 0 56px}
 /* Your AI: the heading and one line. The chips that looked like buttons and the question card are gone. */
 .ag-band{padding:88px 0 84px}
 #agents .cap{margin:10px 0 0}
+.ag-set{display:inline-flex;align-items:center;min-height:44px;margin-top:6px;font-weight:600;font-size:var(--fs-body);text-underline-offset:.25em}
+#privacy .cap a{text-underline-offset:.2em}
 @media (max-width:700px){.ag-band{padding:64px 0 60px}}
 
 /* Next steps keep one size while the tasks run. The progress line sits on the row's bottom edge instead of adding a row,
