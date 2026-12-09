@@ -1,150 +1,56 @@
 # Ownflow: full text
 
-> Ownflow is free, unlimited dictation in every Mac app and meeting notes without a bot (Apple silicon, macOS 14.4 or later). This file holds the plain text of the home, pricing, connect-ai and download pages. The short index is at https://ownflow.ai/llms.txt.
+> Ownflow is free, unlimited dictation in every Mac app and meeting notes without a bot (Apple silicon, macOS 14.4 or later). This file holds the facts behind the home page and the plain text of the pricing, connect-ai and download pages. The short index is at https://ownflow.ai/llms.txt.
 
 ---
 
 Source: https://ownflow.ai/
 
-# Talk instead of type. Get notes from every call.
+# Type by voice. Get notes from every call.
 
-Free, unlimited dictation in every Mac app. Meeting notes without a bot.
+Dictation in every Mac app, and meeting notes without a bot. Mac with Apple silicon, macOS 14.4 or later.
 
-[Download for free](https://ownflow.ai/download.html)
+[Download for Mac](https://ownflow.ai/download.html)
 
-Apple silicon, macOS 14.4+ · no card · dictation needs no account
+## Dictation
 
-- Dictation is free and unlimited on your Mac
-- No bot joins your calls
-- You see what leaves your Mac
+Hold Option+Space in any Mac app, say what you want to write, and let go. Speech is turned into text on your Mac, and your audio never leaves it. Dictation is free, with no word limit, and needs no account.
 
-Dictation
+Turn on cleanup, and Ownflow drops the ums, keeps only your correction and fixes the punctuation. The recognized text is sent for cleanup and isn't stored. Ownflow can also rewrite text you select: the text is sent to produce the rewrite. Cleanup and rewrite need a Google sign-in, and they are part of Pro once billing starts.
 
-## Talk, and the text lands where you type
+Ownflow's speech models cover about 100 languages. Add names, products and jargon to your dictionary, and Ownflow spells them your way.
 
-Hold Option+Space in any Mac app, say what you want to write, and let go. Speech is turned into text on your Mac, and your audio never leaves it. It's free, with no limit and no account.
+## Meeting notes without a bot
 
-### It writes what you meant
+Ownflow records the call from your Mac. Nothing joins the call, so nobody sees a guest, and you tell the people on it that you're recording. Meetings need a Google sign-in.
 
-Turn on cleanup, and Ownflow drops the ums, keeps only your correction and fixes the punctuation. The recognized text is sent for cleanup and isn't stored.
-
-Cleanup needs a Google sign-in, and it is part of Pro once billing starts. Without an account, Ownflow is dictation only, and your dictation stays on the Mac.
-
-Wherever your cursor is
-
-- Mail
-- Messages
-- Notes
-- your team chat
-- your docs
-- your AI assistant
-- your code editor
-- the browser
-
-### About 100 languages
-
-Ownflow's speech models cover about 100 languages. Pick yours in Settings, and cleanup keeps the language you spoke.
-
-### Your dictionary
-
-Add names, products and jargon, and how speech recognition mishears them. Ownflow spells them your way. Editing it needs a free account.
-
-### No word limit
-
-Dictation is unlimited on every plan, including Free, and it needs no account.
-
-Meetings
-
-## Notes from every call, before, during and after
-
-Ownflow records the call from your Mac. Nothing joins the call, so nobody sees a guest, and you tell the people on it that you're recording.
-
-### A minute before, it offers to record
-
-Turn on Calendar and pick which of your macOS calendars Ownflow may read. A minute before a call starts, a card offers to record it. Nothing starts until you click, and Ownflow never changes your calendar.
-
-### During the call, a small card keeps up
-
-The card shows the last lines of the call and who said them. Ask it what to say next, for a recap or for follow-up questions. The answer stays on the card. It's never pasted or sent.
-
-Type a quick note on the card and press Enter. It goes into the meeting's notes with the time in the call.
-
-### After, notes and a transcript
-
-Your typed notes and the transcript become meeting notes, written in the language of the call. The transcript keeps you as Me and the other side as Them, and you can name the people.
+- With Calendar on, a card offers to record a minute before a call starts. Nothing starts until you click, and Ownflow never changes your calendar.
+- During the call, a small card shows the last lines and who said them. Ask it what to say next, for a recap or for follow-up questions. The answer stays on the card and is never pasted or sent.
+- After the call, your typed notes and the transcript become meeting notes, written in the language of the call.
 
 [How meeting notes work](https://ownflow.ai/meetings.html)
 
-Privacy
+## Your notes in your AI
 
-## What leaves your Mac
-
-Follow one dictation from your voice to the text box.
-
-1. You hold ⌥ Space. and talk.
-2. Speech becomes text on your Mac. The audio never leaves it.
-3. With cleanup on, the text is tidied. It's sent for cleanup and not stored.
-4. It's pasted where you type. In the app that has your cursor.
-
-| Feature | What leaves |
-|---|---|
-| FeatureDictation | What leavesAudio never leaves your Mac. With cleanup on, the recognized text is sent for cleanup and not stored. |
-| FeatureRewrite | What leavesThe text leaves to produce the rewrite. The selection stays on your Mac. |
-| FeatureMeetings | What leavesThe audio leaves to be transcribed, and it isn't stored as a file. The transcript and the notes are stored with your account. |
-| FeatureScreen picture in a meeting | What leavesOnly when you ask, with Include screen on: one picture of the window in front leaves with your question. Ownflow doesn't keep either. |
-
-Without an account, Ownflow is dictation only, and your dictation stays on the Mac. What's stored, and for how long, is in the [privacy notice](https://ownflow.ai/privacy.html).
-
-Your notes in your AI
-
-## Ask your AI about yesterday's call
-
-Turn on Ownflow for agents in Settings › Agents, and AI apps you connect on this Mac, such as Claude Desktop, Claude Code or Cursor, can read your ended meetings and your dictionary. Ask them what you promised in a call, or have them turn it into tickets, with no copy and paste.
-
-[Connect your AI](https://ownflow.ai/connect-ai.html)
+Turn on Ownflow for agents in Settings › Agents, and AI apps you connect on this Mac, such as Claude Desktop, ChatGPT desktop or Cursor, can read your ended meetings and your dictionary.
 
 - Off until you turn it on. Until then, no agent can read anything.
 - Read-only. Agents can read your meetings. They can't change anything or hear audio.
-- You choose about the other people's words. Including whether agents may read what the others said.
-- Remove any app. Its next request is refused.
+- Every read lands in your access log, and you can remove any app.
 
-## Dictation is free. Meeting notes start free.
+[Connect your AI](https://ownflow.ai/connect-ai.html)
 
-Free is the trial: every new account can try Pro for 3 meeting hours or 7 days, whichever comes first. No card, so nothing is charged when it ends.
+## Privacy
 
-[Download for free](https://ownflow.ai/download.html)
+- Dictation is recognised on your Mac. If cleanup is on, only the text is sent, and it isn't stored.
+- A meeting's audio is sent to be transcribed and isn't stored as a file. The transcript and the notes are stored with your account.
+- Dictation keeps your last five takes on your Mac, and you choose how long.
+
+What's stored, and for how long, is in the [privacy notice](https://ownflow.ai/privacy.html).
+
+[Download for Mac](https://ownflow.ai/download.html)
 
 [See pricing](https://ownflow.ai/pricing.html)
-
-## Questions
-
-### Does a bot join my calls?
-
-No. Ownflow listens from your Mac, so nothing joins the call and nobody sees a guest in the meeting. The audio is sent to be transcribed and is not stored as a file.
-
-### Do the other people on the call get told?
-
-Not by Ownflow. It sends nothing to the other people on the call, so you tell them that you are recording. The recording pill stays on screen the whole time, so you can show them.
-
-### Which languages does it understand?
-
-Ownflow's speech models cover about 100 languages, and you pick yours in Settings. Meeting transcripts follow the languages spoken on the call, and the notes are written in the language spoken most.
-
-### What works offline?
-
-Dictation, once the speech model is downloaded: speech becomes text on your Mac. Cleanup, rewrite and meeting notes need a connection.
-
-### What happens at the limit?
-
-Dictation has no limit. Meeting notes come in hours: 6 a month on Pro and 10 per user on Business, and every new account can try Pro free for 3 meeting hours or 7 days. Ownflow never stops a meeting part-way: a call that runs past your hours finishes, and you still get the notes. If Pro's hours run out before the month ends, you can move up to Business.
-
-### Which Macs does it run on?
-
-Macs with Apple silicon, on macOS 14.4 or later.
-
-### Is there an iPhone app?
-
-Not yet. iPhone is coming soon.
 
 
 ---
