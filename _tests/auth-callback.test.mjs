@@ -17,7 +17,8 @@
 //   frame to stop loading and readyState "complete" instead.
 // - A script added before the page's own holds every timer of a second or
 //   more. The cases fire them in delay order, so the 4 s hint and the 5 min
-//   forget run at once.
+//   forget run at once. It also records, for each history.replaceState call,
+//   how far the document had loaded.
 // - Clicks are real mouse events, so the browser sees a user gesture.
 // - Only 127.0.0.1 and localhost are reachable: any other request is failed
 //   and reported, so nothing leaves the Mac.
@@ -69,7 +70,7 @@ const UA = {
 // action: [label, element, filled].
 const COPY = {
   "handed-off": {
-    h1: "Signed in with Google.",
+    h1: "Almost done.",
     sub: "Ownflow is finishing up on your Mac.\nYou can close this tab.",
     action: ["Open Ownflow", "BUTTON", false],
     mark: "done",
@@ -82,13 +83,13 @@ const COPY = {
   },
   expired: {
     h1: "This sign-in link has expired.",
-    sub: "A sign-in link works once, for a few minutes. Go back to Ownflow and choose Sign in with Google again.",
+    sub: "A sign-in link works once, for a few minutes. Go back to Ownflow and sign in again.",
     action: ["Open Ownflow", "BUTTON", true],
     mark: "warn",
   },
   "not-finished": {
     h1: "Sign-in didn’t finish.",
-    sub: "Go back to Ownflow and choose Sign in with Google to try again.",
+    sub: "Go back to Ownflow and try again.",
     action: ["Open Ownflow", "BUTTON", true],
     mark: "warn",
   },
@@ -100,12 +101,20 @@ const COPY = {
   },
   "nothing-here": {
     h1: "Nothing to finish here.",
-    sub: "To sign in, open Ownflow on your Mac and choose Sign in with Google. Your browser comes back to this page when you’re done.",
+    sub: "To sign in, open Ownflow on your Mac. Your browser comes back to this page when you’re done.",
     action: ["Download Ownflow", "A", false],
     mark: "idle",
   },
 };
 const HINT = "Ownflow didn’t open? Use the button. If it isn’t on this Mac yet, download Ownflow.";
+const NOSCRIPT = [
+  "Turn on JavaScript to finish.",
+  "This page hands your sign-in back to Ownflow, and it needs JavaScript to do that. Turn it on and reload, or go back to Ownflow and try again.",
+];
+// The page can't tell which provider sent the browser here, and Ownflow signs in with
+// more than one, so the copy names none (Supabase Auth's provider list, plus Microsoft).
+const PROVIDERS =
+  /\b(Google|Apple|GitHub|GitLab|Bitbucket|Microsoft|Azure|Facebook|Twitter|LinkedIn|Discord|Slack|Spotify|Twitch|Notion|Figma|Zoom|Kakao|Keycloak|WorkOS)\b/gi;
 
 // ---- static checks ---------------------------------------------------------
 
@@ -355,6 +364,10 @@ describe("auth/callback: static checks", () => {
   test("rule 9 (files): noindex, nofollow, and not in sitemap.xml", () => {
     assert.deepEqual(rule9(SITE), []);
   });
+  test("copy (files): auth/callback.html names no sign-in provider, in any state, the title or an attribute", () => {
+    const html = read(SITE, "auth/callback.html").replace(/<!--[\s\S]*?-->/g, "");
+    assert.deepEqual(html.match(PROVIDERS) || [], []);
+  });
   test("rule 3 (files): a copy that also loads ../analytics.js fails the static checks", () => {
     const root = copySite(WITH_ANALYTICS);
     try {
@@ -432,8 +445,17 @@ const HARNESS = `(() => {
   };
   const violations = [];
   document.addEventListener("securitypolicyviolation", (e) => violations.push(e.violatedDirective + " " + e.blockedURI));
+  // Each replaceState call, with the document's state at that moment: whether it was
+  // still loading, and whether the stylesheet's <link> had been parsed yet.
+  const replaces = [];
+  const realReplaceState = History.prototype.replaceState;
+  History.prototype.replaceState = function (data, unused, url) {
+    replaces.push({ url: String(url), ready: document.readyState, sheet: !!document.querySelector('link[rel="stylesheet"]') });
+    return realReplaceState.apply(this, arguments);
+  };
   Object.defineProperty(window, "__harness", {
     value: {
+      replaces: () => replaces.slice(),
       held: () => held.map((t) => t.ms),
       fire() {
         held.sort((a, b) => a.ms - b.ms);
@@ -797,6 +819,21 @@ describe("auth/callback in Chrome", { skip: HAVE_CHROME ? false : `no Chrome at 
     assert.deepEqual(appNavs(), [`${APP_CALLBACK}?code=${exact}&state=${STATE}`]);
   });
 
+  test("rule 2: a forwarded value holding &, = and # is encoded, so the query can't add a key or a fragment to the app's URL", async () => {
+    // The state decodes to "s1&error=access_denied#x" and the code to "c/1+2=3". Sent
+    // as they are, they would hand the app an error key and a fragment.
+    await fresh();
+    await load("/auth/callback?code=c%2F1%2B2%3D3&state=s1%26error%3Daccess_denied%23x");
+    assert.deepEqual(await shown(), ["handed-off"]);
+    assert.deepEqual(appNavs(), [`${APP_CALLBACK}?code=c%2F1%2B2%3D3&state=s1%26error%3Daccess_denied%23x`]);
+    const handed = new URL(appNavs()[0]);
+    assert.deepEqual([...handed.searchParams.keys()], ["code", "state"]);
+    assert.equal(handed.searchParams.get("code"), "c/1+2=3");
+    assert.equal(handed.searchParams.get("state"), "s1&error=access_denied#x");
+    assert.equal(handed.hash, "");
+    await settled();
+  });
+
   test("states: otp_expired, flow_state_expired and flow_state_not_found show expired with the warning mark", async () => {
     for (const code of ["otp_expired", "flow_state_expired", "flow_state_not_found"]) {
       await fresh();
@@ -814,6 +851,48 @@ describe("auth/callback in Chrome", { skip: HAVE_CHROME ? false : `no Chrome at 
     assert.deepEqual(await shown(), ["handed-off-link"]);
     assert.deepEqual(appNavs(), [`${APP_CALLBACK}?code=${CODE}`]);
     await settled();
+  });
+
+  test("copy: the rendered page names no sign-in provider, hidden states, noscript text, title and attributes included", async () => {
+    for (const query of [handOff(), `/auth/callback?error=access_denied&state=${STATE}`]) {
+      await fresh();
+      await load(query);
+      const text = await page.js(
+        "[document.documentElement.textContent, document.title, ...[...document.querySelectorAll('*')].flatMap((el) => [...el.attributes].map((a) => a.value))].join('\\n')"
+      );
+      assert.ok(text.includes("Ownflow is finishing up on your Mac."), "the hidden states are in the text searched");
+      assert.deepEqual(text.match(PROVIDERS) || [], [], query);
+      await settled();
+    }
+  });
+
+  test("states: with JavaScript off the noscript message shows, no state section does, and nothing is handed on", async () => {
+    await fresh();
+    await page.send("Emulation.setScriptExecutionDisabled", { value: true });
+    try {
+      await load(handOff());
+      const seen = await page.js(`({
+        noscript: [...document.querySelectorAll('noscript h1, noscript .sub')].filter((el) => el.getClientRects().length > 0).map((el) => el.innerText),
+        shown: ${SHOWN},
+        scrollX: document.documentElement.scrollWidth > innerWidth,
+        scrollY: document.documentElement.scrollHeight > innerHeight,
+      })`);
+      assert.deepEqual(seen, { noscript: NOSCRIPT, shown: [], scrollX: false, scrollY: false });
+      assert.deepEqual(navs, [], "nothing handed to the app");
+      const outside = requests.filter((r) => {
+        const u = new URL(r.url);
+        return u.origin !== base || !PAGE_FILES.includes(u.pathname);
+      });
+      assert.deepEqual(outside, [], "only the page's own files load");
+      assert.deepEqual(offsite, []);
+      assert.deepEqual(page.problems, []);
+    } finally {
+      await page.send("Emulation.setScriptExecutionDisabled", { value: false });
+      // Without a script the code stays in the address and in this history entry, which
+      // later cases search. Leave the page and drop the entry.
+      await page.open("about:blank");
+      await page.send("Page.resetNavigationHistory");
+    }
   });
 
   test("states: a reload after the hand-off finds a bare address and shows nothing-here", async () => {
@@ -883,6 +962,18 @@ describe("auth/callback in Chrome", { skip: HAVE_CHROME ? false : `no Chrome at 
     await settled();
   });
 
+  test("rule 4: the address is cleared once, while the document is still loading and before the stylesheet's <link> is parsed", async () => {
+    // The case above can't tell a clear before the stylesheet from one at DOMContentLoaded:
+    // the stylesheet doesn't block the parser, so both happen while the server holds it.
+    // The harness records the document's state at each replaceState call instead.
+    for (const query of [handOff(), `/auth/callback#access_token=AT_secret_77`]) {
+      await fresh();
+      await load(query);
+      assert.deepEqual(await page.js("window.__harness.replaces()"), [{ url: "/auth/callback", ready: "loading", sheet: false }], query);
+      await settled();
+    }
+  });
+
   // ---- rule 5: never in the DOM ----------------------------------------------
 
   test("rule 5: the code is never in the page, and Open Ownflow is a button, not a link", async () => {
@@ -899,7 +990,7 @@ describe("auth/callback in Chrome", { skip: HAVE_CHROME ? false : `no Chrome at 
       ]
     );
     assert.deepEqual(await page.js("[...document.querySelectorAll('a[href]')].map((a) => a.href).filter((h) => !h.startsWith(location.origin + '/'))"), []);
-    assert.equal(await page.js("document.title"), "Signed in with Google. — Ownflow");
+    assert.equal(await page.js("document.title"), `${COPY["handed-off"].h1} — Ownflow`);
     await settled();
   });
 

@@ -13,8 +13,9 @@
  *  - forgets the code after FORGET_AFTER_MS, without turning a hand-off that worked
  *    into an error;
  *  - does nothing inside a frame, and hands nothing to the app off a Mac.
- * It says "Signed in with Google", never that Ownflow is signed in: the app has not
- * exchanged the code yet and can still refuse it (full beta, paused, closed account).
+ * It says "Almost done", never that Ownflow is signed in: the app has not exchanged
+ * the code yet and can still refuse it (full beta, paused, closed account). It names
+ * no sign-in provider, because it can't tell which one sent the browser here.
  * Keep APP_CALLBACK equal to BETA_REDIRECT and LIMITS equal to parse_callback in
  * apps/desktop/src-tauri/src/session/callback.rs (voice-app).
  */
