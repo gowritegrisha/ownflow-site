@@ -60,7 +60,7 @@
   </header>
   <main id="content">
     <h1>Privacy</h1>
-    <p>Version 2026-12-09.3. This notice covers the free Ownflow app for Mac, which works without an account, and the features that need one: cleanup, rewrite, meeting notes and screen questions. What changed in this version: the notice was shortened.</p>
+    <p>Version 2026-12-09.3. This notice covers the free Ownflow app for Mac, which works without an account, and the features that need one: cleanup, rewrite, meeting notes and screen questions. What changed in this version: the notice was shortened. It replaces version 2026-11-29.1, which you may have accepted in the app. What the app does with your data is unchanged.</p>
 
     <nav class="toc" aria-label="On this page">
       <ol>
@@ -80,33 +80,34 @@
       <ul>
         <li>The speech model download, on the first run and when you choose another model. It comes from Ownflow's releases on GitHub or, if GitHub fails, from Ownflow's model storage at Supabase in Frankfurt. The server sees your IP address and the file.</li>
         <li>The update check, which asks GitHub whether a newer version exists and downloads it from there. GitHub sees your IP address and the request.</li>
-        <li>The first open, only if you accept. The app sends Ownflow once a random install id made on your Mac, the day and the app version, to Ownflow's database at Supabase in Frankfurt, with no name or email. If you sign in later, only the day joins your account, not the id. Turn it off in Settings, About, Privacy, "Product events".</li>
+        <li>The first open, only if you accept. The app sends Ownflow once a random install id made on your Mac, the day and the app version, to Ownflow's database at Supabase in Frankfurt, with no name or email. The basis is your consent. If you sign in later, only the day joins your account, not the id. Turn it off in Settings, About, Privacy, "Product events".</li>
       </ul>
-      <p>This website is hosted on GitHub Pages, which receives your IP address and the page you ask for. The site sets no cookies. If you send your email address through a request form on the site, Ownflow stores it at Supabase in Frankfurt with the date and a hashed form of your IP address, which limits repeated requests. An address suggested by an account holder is stored the same way.</p>
+      <p>This website is hosted on GitHub Pages, which receives your IP address and the page you ask for. The site sets no cookies. If you send your email address through the request form on the download page, or an account holder suggests yours, Ownflow uses it only to decide that request and doesn't email you about it. It is stored at Supabase in Frankfurt with the date. The form also stores a hashed form of your IP address to limit repeated requests, on the basis of legitimate interests.</p>
       <p id="site-analytics">Site analytics, only if you allow it. A banner asks on your first visit. Until you answer, and if you say no, nothing is sent and nothing is stored except your answer. If you say yes, the site loads PostHog from its EU cloud and sends it the pages you open and leave, the main buttons and links to other sites you click, and the <code>utm_</code> campaign tags in the link that brought you. PostHog adds the usual browser details (page address, referrer, browser, system, screen size, language, time zone) and a random ID in your browser's storage, with no name or email and no link to an Ownflow account. It uses your IP address to estimate your country and city, then discards it. If your browser sends Do Not Track or Global Privacy Control, the banner doesn't appear and nothing is counted. Use Analytics at the foot of any page to change your answer, and saying no deletes what PostHog stored in your browser. Your answer is kept for 12 months. The lawful basis is your consent.</p>
     </section>
 
     <details class="fold" id="responsible" open>
       <summary>Who is responsible</summary>
       <div class="fold-body">
-        <p>The controller is Grisha, personally, until a company takes over before any paid use. Ownflow is not a company yet. Contact <a href="mailto:support@ownflow.ai">support@ownflow.ai</a>, or use the <a href="support.html">support page</a> to ask about your data. Don't put a recording, a transcript, a screenshot or a password in the message.</p>
+        <p>The controller is Grisha, personally, until a company takes over before any paid use. Ownflow is not a company yet, and the <a href="legal.html">legal page</a> has the operator's details. Contact <a href="mailto:support@ownflow.ai">support@ownflow.ai</a>, or use the <a href="support.html">support page</a> to ask about your data. Don't put a recording, a transcript, a screenshot or a password in the message.</p>
       </div>
     </details>
 
     <details class="fold" id="purpose" open>
       <summary>What an account is used for</summary>
       <div class="fold-body">
-        <p>With an account, the app does these things, each only when you use it or turn it on.</p>
+        <p>With an account, the app does these things, each only when you use it or turn it on. The lawful basis is contract, unless a line says otherwise.</p>
         <ul>
           <li>Sign you in with Google and keep your account.</li>
           <li>Clean up dictation text and rewrite selected text when you are online. The text is sent for that request and not stored. The saved dictation record holds timing, length, language and the receiving app, not the words.</li>
           <li>Record a call you start, transcribe it and draft notes. The audio is sent for transcription and not stored as a file. The transcript, notes, title, speaker names and typed notes are stored with your account.</li>
           <li>Help with a call from the meeting card: it sends the last 20 minutes of the transcript at most and, with "Include screen", a picture of the window in front.</li>
           <li>Answer a question about a window on your screen. The app sends a screenshot of the front window you chose, never the whole display, with your question. Ownflow doesn't store or log them.</li>
-          <li>Count usage and a few product events (an onboarding screen reached, a first dictation, a meeting starting or ending, opening the app), so the operator can see how far testers get. They never hold what you said or wrote, a meeting title or the app you were in. Turn them off in Settings, About, Privacy, "Product events".</li>
-          <li>Read the calendars you turn on in macOS Calendar, and a Google account you connect (read-only), to know your upcoming meetings. Calendars start off, and the app never changes one.</li>
+          <li>Count usage, to keep each account within its limits. The basis is legitimate interests.</li>
+          <li>Record a few product events (an onboarding screen reached, a first dictation, a meeting starting or ending, opening the app), so the operator can see how far testers get. They never hold what you said or wrote, a meeting title or the app you were in. The basis is your consent. Turn them off in Settings, About, Privacy, "Product events".</li>
+          <li>Read the calendars you turn on in macOS Calendar, and a Google account you connect (read-only), to know your upcoming meetings. Calendars start off, and the app never changes them.</li>
           <li>Notice a Zoom, Meet, Teams or Slack call and ask whether to record it. This is off until you turn it on, and recording never starts by itself.</li>
-          <li>Let an AI agent on your Mac, such as Claude Desktop, the ChatGPT desktop app or Cursor, read your meetings. It is off until you connect one. Agents can only read, can't hear audio, and see the other people's words only if you allow it. The app lists every read, and you can remove an agent at any time.</li>
+          <li>Let an AI agent on your Mac, such as Claude Desktop or Cursor, read your meetings. It is off until you connect one. Agents can only read, can't hear audio, and see the other people's words only if you allow it. The app lists every read, and you can remove an agent at any time.</li>
         </ul>
         <p>You tell the other people on a call that you are recording, because the app doesn't. It shows a recording indicator and lets you pause, stop and discard, or drop the other person's channel.</p>
       </div>
@@ -133,7 +134,7 @@
           <tbody>
             <tr>
               <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://supabase.com/privacy">Supabase</a></span></th>
-              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Accounts, the database, the API and Ownflow's model storage. The project is in Frankfurt. Supabase's subprocessors may also process data in the US.</span></td>
+              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Accounts, the database, the API and Ownflow's model storage. The project is in Frankfurt. Supabase's subprocessors may also process data in the US, and Supabase's data processing addendum includes the EU standard contractual clauses.</span></td>
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://deepgram.com/privacy">Deepgram</a></span></th>
@@ -141,11 +142,11 @@
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://groq.com/privacy-policy">Groq</a></span></th>
-              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Text for cleanup, rewrite, notes and call help without "Include screen". United States, with standard contractual clauses as the transfer tool.</span></td>
+              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Text for cleanup, rewrite, notes and call help without "Include screen". United States. Groq's data processing addendum includes the EU standard contractual clauses.</span></td>
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://www.anthropic.com/legal/privacy">Anthropic</a></span></th>
-              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">The picture and question of a screen question, and call help with "Include screen", which adds the recent transcript. United States. Anthropic keeps inputs and outputs for the period its own policy sets.</span></td>
+              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Screen questions (the picture and your question) and call help with "Include screen". United States, and Anthropic's data processing addendum includes the EU standard contractual clauses. Anthropic keeps inputs and outputs for the period its own policy sets.</span></td>
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://policies.google.com/privacy">Google</a></span></th>
@@ -225,7 +226,7 @@
             </tr>
           </tbody>
         </table>
-        <p>Ownflow also keeps backup copies of its database. They are usually deleted after 14 days, but some are kept longer. A copy holds the data as it was when the copy was made, including data you deleted later. Restoring a copy doesn't repeat a deletion by itself, so it can bring a deleted account back.</p>
+        <p>Ownflow also keeps backup copies of its database. They are usually deleted after 14 days, but some are kept longer. A copy holds the data as it was when made, including data you deleted later. Restoring one doesn't repeat a deletion, so it can bring a deleted account back.</p>
       </div>
     </details>
 
