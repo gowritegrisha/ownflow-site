@@ -9,7 +9,7 @@ Dictation is free and unlimited, and needs no account. Meetings and cloud featur
 - [Home](https://ownflow.ai/): What Ownflow does: dictation in every Mac app, meeting notes without a bot, your notes in your AI, privacy and the Mac download.
 - [Meetings](https://ownflow.ai/meetings.html): How meeting notes work, where audio, transcripts and notes go, and how long they are kept.
 - [Connect your AI](https://ownflow.ai/connect-ai.html): Set up Claude Desktop, Claude Code or Cursor to read your Ownflow meetings. The five read-only tools, the trust model and the setup steps.
-- [Pricing](https://ownflow.ai/pricing.html): Free (dictation, and a Pro trial of 3 meeting hours or 7 days), Pro at €15 or $15 a month with 6 meeting hours and full history, Business at €30 or $30 per user a month with 10 hours and AI help in and after calls.
+- [Pricing](https://ownflow.ai/pricing.html): Free (unlimited dictation, with meeting history and your own AI for the last 30 days) and one paid plan, Pro at €15 or $15 a month with 6 h of meetings a month in cloud quality, full history, and AI help in and after calls.
 - [Download](https://ownflow.ai/download.html): Ownflow 0.4.0 for Mac and its install steps.
 
 ## Trust and help

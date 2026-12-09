@@ -6,8 +6,8 @@
  * - Sign-in is Google through the app's own Supabase project, so the same
  *   Google account is the same Ownflow account. supabase-js comes from a
  *   pinned jsDelivr build with a subresource integrity hash, and only when it
- *   is needed: on the pricing page that is a click on "Get Pro" or "Get Business"
- *   or a sign-in already stored in this browser. A visitor who only reads the
+ *   is needed: on the pricing page that is a click on "Get Pro" or a sign-in
+ *   already stored in this browser. A visitor who only reads the
  *   pricing page loads nothing from another host and stores nothing.
  * - Supabase sends the browser back with ?code=… (PKCE). This script takes the
  *   code out of the address bar before anything else runs, so it never reaches
@@ -44,11 +44,13 @@
   const CONFIRM_POLL_MS = 3000;
   const CONFIRM_WAIT_MS = 60000;
 
+  // Pro is the one paid plan. Business was folded into Pro on 7 Dec 2026, so
+  // an older Upgrade link (?plan=business) lands on the Pro card, and a
+  // subscription the billing routes still report as business reads as Pro.
   const PLANS = {
     pro: { name: "Pro", eur: "€15", usd: "$15" },
-    business: { name: "Business", eur: "€30", usd: "$30" },
   };
-  const PLAN_RANK = { pro: 1, business: 2 };
+  const PLAN_ALIASES = { business: "pro" };
   const CURRENCIES = ["eur", "usd"];
 
   const MESSAGES = {
@@ -56,7 +58,7 @@
     unauthorized: "Your sign-in has expired. Sign in again.",
     forbidden: "Sign in with Google to buy a plan.",
     account_disabled: "This account is disabled. Write to support if you think that's a mistake.",
-    subscription_exists: "This account already has a plan. Change it on your account page.",
+    subscription_exists: "This account already has a plan. See it on your account page.",
     subscription_missing: "This account has no billing yet. Choose a plan on the pricing page.",
     billing_not_configured: "Payments aren't open yet. Try again later.",
     unavailable: "Payments are unavailable for a moment. Try again in a few minutes.",
@@ -138,13 +140,26 @@
     return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(date);
   }
 
+  /** The plan an id stands for: a key of PLANS, or null. */
+  function planIdOf(value) {
+    const id = typeof value === "string" ? value.toLowerCase() : "";
+    const planId = Object.prototype.hasOwnProperty.call(PLAN_ALIASES, id) ? PLAN_ALIASES[id] : id;
+    return Object.prototype.hasOwnProperty.call(PLANS, planId) ? planId : null;
+  }
+
+  /**
+   * The price of a plan the site sells, or null. It takes the id as the
+   * server sent it, so a subscription on an older price shows no price
+   * rather than Pro's.
+   */
   function priceOf(planId, currency) {
-    const plan = PLANS[planId];
+    const plan = Object.prototype.hasOwnProperty.call(PLANS, planId) ? PLANS[planId] : null;
     return plan && plan[currency] ? plan[currency] : null;
   }
 
   function planName(planId) {
-    return PLANS[planId] ? PLANS[planId].name : "A paid plan";
+    const known = planIdOf(planId);
+    return known ? PLANS[known].name : "A paid plan";
   }
 
   /** Where Supabase sends the browser back: the page itself, without .html. */
@@ -435,15 +450,16 @@
     }
 
     // "Download for free" is the page's one call to action. Buying is a small
-    // "Already on Ownflow? Get Pro" link; the free Pro taste starts in the app.
+    // "Already on Ownflow? Get Pro" link. With one paid plan, an account that
+    // has a subscription sees "Your plan", which leads to its account page.
     function renderPlans() {
       const held = state.status && state.status.subscription;
       document.querySelectorAll("[data-checkout]").forEach((button) => {
         const planId = button.getAttribute("data-checkout");
         const lead = document.querySelector('[data-buy="' + planId + '"] [data-buy-lead]');
         if (held) {
-          button.textContent = held.plan_id === planId ? "Your plan" : "Change plan";
-          if (lead) lead.textContent = held.plan_id === planId ? "On your account: " : "On " + planName(held.plan_id) + " now? ";
+          button.textContent = "Your plan";
+          if (lead) lead.textContent = "On your account: ";
         } else {
           button.textContent = "Get " + planName(planId);
           if (lead) lead.textContent = "Already on Ownflow? ";
@@ -451,12 +467,13 @@
       });
     }
 
-    // The Mac app's Upgrade link (?plan=pro|business) comes from someone who
-    // already has the app, so that card's buy link takes the download's place
-    // as the one filled button, and the other downloads turn secondary.
+    // The Mac app's Upgrade link (?plan=pro) comes from someone who already
+    // has the app, so that card's buy link takes the download's place as the
+    // one filled button, and the other downloads turn secondary. An older
+    // app's ?plan=business picks the Pro card through PLAN_ALIASES.
     function pickPlanFromLink() {
-      const planId = (landing.plan || "").toLowerCase();
-      if (!PLANS[planId]) return;
+      const planId = planIdOf(landing.plan);
+      if (!planId) return;
       const card = document.querySelector('[data-plan-card="' + planId + '"]');
       const buy = card && card.querySelector("[data-checkout]");
       const act = card && card.querySelector(".tier-act");
@@ -523,7 +540,15 @@
     function readPending() {
       try {
         const pending = JSON.parse(storageGet(window.sessionStorage, PENDING_KEY) || "null");
-        if (pending && PLANS[pending.plan_id] && CURRENCIES.indexOf(pending.currency) >= 0) return pending;
+        // Only a plan the page sells: a pending Business checkout from before
+        // the change is dropped, never turned into a different purchase.
+        if (
+          pending &&
+          Object.prototype.hasOwnProperty.call(PLANS, pending.plan_id) &&
+          CURRENCIES.indexOf(pending.currency) >= 0
+        ) {
+          return pending;
+        }
       } catch (e) {
         // A broken value is dropped below.
       }
@@ -624,8 +649,11 @@
 
   // ---- account page --------------------------------------------------------
 
+  // The plan, Manage billing (Stripe's portal: card, invoices, cancel) and a
+  // cancel that is coming. Pro is the one paid plan, so there is no plan to
+  // change to, and this page never calls POST /billing/change_plan.
   function accountPage() {
-    const state = { session: null, status: null, confirming: null };
+    const state = { session: null, status: null };
     const signedOut = document.querySelector("[data-account-signed-out]");
     const signedIn = document.querySelector("[data-account-signed-in]");
     const planBox = document.querySelector("[data-plan-box]");
@@ -670,7 +698,7 @@
         );
         planBox.appendChild(
           el("p", {}, [
-            "Try Pro free in the Mac app for 3 meeting hours or 7 days, with no card. Pro keeps your full history. ",
+            "Pro adds 6 h of meetings a month in cloud quality and keeps your full history. ",
             el("a", { href: pricingHref(), text: "See plans" }),
           ])
         );
@@ -711,114 +739,19 @@
         planBox.appendChild(line("Paused. Resume it in Manage billing."));
       }
 
+      // An open invoice: a first payment that needs confirming, a failed
+      // renewal, or an older upgrade that was never paid. A plan change a
+      // test subscription may still have scheduled is not shown: with one
+      // paid plan there is nothing to switch to.
       if (sub.pending_payment_url) {
-        const waitsForUpgrade = sub.status === "trialing" || sub.status === "active";
-        planBox.appendChild(
-          line(waitsForUpgrade ? "Your upgrade waits for its payment and starts once it's paid." : "There's an open invoice.")
-        );
-        actions.appendChild(payLink(sub.pending_payment_url, waitsForUpgrade ? "Pay to finish the upgrade" : "Pay the open invoice"));
-      }
-
-      if (sub.scheduled_change) {
-        planBox.appendChild(
-          line(
-            "Switches to " +
-              planName(sub.scheduled_change.plan_id) +
-              " on " +
-              formatDate(sub.scheduled_change.effective_at) +
-              "."
-          )
-        );
+        planBox.appendChild(line("There's an open invoice."));
+        actions.appendChild(payLink(sub.pending_payment_url, "Pay the open invoice"));
       }
 
       actions.appendChild(manage);
-
-      const changeable =
-        (sub.status === "trialing" || sub.status === "active") &&
-        !sub.cancel_at_period_end &&
-        !sub.pending_payment_url &&
-        PLANS[sub.plan_id] &&
-        priceOf(sub.plan_id, sub.currency);
-      if (changeable) {
-        if (sub.scheduled_change) {
-          actions.appendChild(
-            el("button", {
-              type: "button",
-              class: "btn btn-secondary",
-              "data-action": "change_plan",
-              "data-plan": sub.plan_id,
-              "data-cta-id": "account-keep_plan",
-              text: "Keep " + planName(sub.plan_id),
-            })
-          );
-        } else {
-          Object.keys(PLANS)
-            .filter((id) => id !== sub.plan_id)
-            .forEach((id) => {
-              const up = PLAN_RANK[id] > PLAN_RANK[sub.plan_id];
-              actions.appendChild(
-                el("button", {
-                  type: "button",
-                  class: "btn btn-secondary",
-                  "data-action": "ask_change",
-                  "data-plan": id,
-                  "data-cta-id": up ? "account-upgrade" : "account-downgrade",
-                  text: (up ? "Upgrade to " : "Switch to ") + planName(id),
-                })
-              );
-            });
-        }
-      }
       planBox.appendChild(actions);
 
-      if (state.confirming && changeable) planBox.appendChild(confirmBox(sub, state.confirming));
       if (status.stale) planBox.appendChild(line("Stripe didn't answer just now, so this may be out of date.", "fine"));
-    }
-
-    function confirmBox(sub, planId) {
-      const up = PLAN_RANK[planId] > PLAN_RANK[sub.plan_id];
-      const price = priceOf(planId, sub.currency);
-      let text;
-      if (up && sub.status === "trialing") {
-        text =
-          planName(planId) +
-          " starts now. Your first payment stays on " +
-          formatDate(sub.trial_end) +
-          ", at " +
-          price +
-          " a month.";
-      } else if (up) {
-        text =
-          planName(planId) +
-          " starts now. You pay the difference for the rest of this month today, then " +
-          price +
-          " a month.";
-      } else {
-        text =
-          "You keep " +
-          planName(sub.plan_id) +
-          " until " +
-          formatDate(sub.status === "trialing" ? sub.trial_end : sub.current_period_end) +
-          ", then " +
-          planName(planId) +
-          " at " +
-          price +
-          " a month.";
-      }
-      return el("div", { class: "plan-confirm", role: "group", "aria-label": "Confirm plan change" }, [
-        el("p", { text: text }),
-        el("div", { class: "plan-actions" }, [
-          el("button", {
-            type: "button",
-            class: "btn",
-            "data-action": "change_plan",
-            "data-plan": planId,
-            "data-cta-id": up ? "account-confirm_upgrade" : "account-confirm_downgrade",
-            text: up ? "Confirm upgrade" : "Confirm switch",
-          }),
-          el("button", { type: "button", class: "btn btn-secondary", "data-action": "cancel_change", text: "Not now" }),
-        ]),
-      ]);
     }
 
     async function refresh() {
@@ -855,34 +788,6 @@
       }
     }
 
-    async function changePlan(planId, button) {
-      if (isBusy(button)) return;
-      setBusy(button, true);
-      say(["Changing your plan…"], "info");
-      try {
-        const out = await api("POST", "/billing/change_plan", { plan_id: planId });
-        state.confirming = null;
-        state.status = Object.assign({}, state.status, { subscription: out.subscription, stale: false });
-        render();
-        const done = {
-          upgraded: "Done. You're on " + planName(planId) + " now.",
-          payment_pending: "The upgrade waits for its payment. Pay it to finish.",
-          downgrade_scheduled: "Done. " + planName(planId) + " starts at the end of the paid period.",
-          downgrade_cancelled: "Done. You stay on " + planName(planId) + ".",
-        };
-        say([done[out.result] || "Done."], "info");
-      } catch (e) {
-        setBusy(button, false);
-        if (await handleAuthError(e)) {
-          showSignedOut();
-          say([MESSAGES.unauthorized], "error");
-          return;
-        }
-        sayError(e);
-        refresh();
-      }
-    }
-
     document.addEventListener("click", (event) => {
       const target = event.target instanceof Element ? event.target.closest("[data-action]") : null;
       if (!target) return;
@@ -890,15 +795,6 @@
       if (name === "sign_in") signIn(target);
       else if (name === "sign_out") signOut();
       else if (name === "portal") openPortal(target);
-      else if (name === "ask_change") {
-        state.confirming = target.getAttribute("data-plan");
-        render();
-        const confirm = document.querySelector(".plan-confirm button");
-        if (confirm) confirm.focus();
-      } else if (name === "cancel_change") {
-        state.confirming = null;
-        render();
-      } else if (name === "change_plan") changePlan(target.getAttribute("data-plan"), target);
     });
 
     (async function boot() {
