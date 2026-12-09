@@ -63,15 +63,14 @@ Dictation is free on every plan. Pay for meeting hours and full history. Monthly
 
 ## Free
 
-Dictation for everyone, and a first taste of meeting notes.
+Dictation for everyone.
 
 €0 forever
 
 [Download for free](https://ownflow.ai/download.html)
 
-Try Pro free, 3 meeting hours or 7 days, whichever comes first
+Unlimited dictation, On your Mac, with no account needed
 
-- Unlimited dictation on your Mac
 - Meeting history from the last 30 days
 - Connect your own AI (MCP), last 30 days
 
@@ -85,47 +84,32 @@ For one person with a few calls a week.
 
 [Download for free](https://ownflow.ai/download.html)
 
-6 meeting hours a month, Need more? Move up to Business
+6 h of meetings a month in cloud quality
 
 - Everything in Free
 - Full meeting history, kept while you're subscribed
 - Meeting transcripts and notes
-- Dictation cleanup and rewrite
-
-## Business
-
-For people who spend the day in calls. Priced per user.
-
-€30 per month, VAT included
-
-[Download for free](https://ownflow.ai/download.html)
-
-10 meeting hours a month per user, For each person on the plan
-
-- Everything in Pro
 - Follow-up drafts and AI briefs
 - In-call help, screen questions and assist chat
 - Ask across all your meetings
+- Dictation cleanup and rewrite
 
-Free is the trial: every new account can try Pro free for 3 meeting hours or 7 days, whichever comes first, in the Mac app. We don't ask for a card, so nothing is charged when it ends.
-
-On Free the app shows your last 30 days. Pro and Business keep your full history for as long as you're subscribed. If Pro's 6 meeting hours run out before the month ends, you can move up to Business for 10. Dictation has no limit on any plan.
+On Free the app shows your last 30 days. Pro keeps your full history for as long as you're subscribed. Dictation has no limit on any plan.
 
 ## Compare plans
 
-|  | Free | Pro | Business |
-|---|---|---|---|
-| Dictation in any Mac app | Unlimited | Unlimited | Unlimited |
-| Dictation cleanup and rewrite | No | Yes | Yes |
-| Meeting hours | Pro trial, 3 hours or 7 days | 6 a month | 10 a month, per user |
-| Meeting transcripts and notes, with no bot in the call | Pro trial | Yes | Yes |
-| In-call help, screen questions and assist chat | No | No | Yes |
-| Follow-up drafts and AI briefs | No | No | Yes |
-| Ask across all your meetings | No | No | Yes |
-| Meeting history in the app | Last 30 days | Full, while subscribed | Full, while subscribed |
-| Connect your own AI (MCP) | Last 30 days | Full history | Full history |
-| Monthly, cancel any time | No | Yes | Yes |
-| Priced per user | No | No | Yes |
+|  | Free | Pro |
+|---|---|---|
+| Dictation in any Mac app | Unlimited | Unlimited |
+| Dictation cleanup and rewrite | No | Yes |
+| Meetings in cloud quality | No | 6 h a month |
+| Meeting transcripts and notes, with no bot in the call | No | Yes |
+| In-call help, screen questions and assist chat | No | Yes |
+| Follow-up drafts and AI briefs | No | Yes |
+| Ask across all your meetings | No | Yes |
+| Meeting history in the app | Last 30 days | Full, while subscribed |
+| Connect your own AI (MCP) | Last 30 days | Full history |
+| Monthly, cancel any time | No | Yes |
 
 Euro prices include VAT. Dollar prices are plus US sales tax where it applies. We sell in the EU and the US. You can cancel any time and keep the plan to the end of the paid month. The first payment is refunded in full if you ask within 14 days. Details are in the [terms](https://ownflow.ai/terms.html); what each feature stores, and for how long, is in the [privacy notice](https://ownflow.ai/privacy.html).
 
@@ -133,19 +117,15 @@ Euro prices include VAT. Dollar prices are plus US sales tax where it applies. W
 
 ### What happens at the limit?
 
-We never stop a meeting part-way. If a call runs past your hours, it finishes and you still get the notes. If Pro's 6 meeting hours run out before the month ends, you can move up to Business for 10, or wait for the next month. Dictation has no limit on any plan.
-
-### Is there a free trial?
-
-Free is the trial. Every new account can try Pro free in the Mac app for 3 meeting hours or 7 days, whichever comes first. We don't ask for a card, so nothing is charged when it ends.
+We never stop a meeting part-way. If a call runs past your hours, it finishes and you still get the notes. If Pro's 6 hours run out before the month ends, new hours come with the next month. Dictation has no limit on any plan.
 
 ### What happens to my notes after 30 days on Free?
 
-The app shows your last 30 days on Free. Pro and Business keep your full history for as long as you're subscribed.
+The app shows your last 30 days on Free. Pro keeps your full history for as long as you're subscribed.
 
-### How do I buy a plan?
+### How do I buy Pro?
 
-Download Ownflow and start in the Mac app. Buying a plan signs you in with Google: use the same Google account as in the Mac app, so the plan lands on your account. Payment runs through Stripe.
+Download Ownflow and start in the Mac app. Buying Pro signs you in with Google: use the same Google account as in the Mac app, so Pro lands on your account. Payment runs through Stripe.
 
 ### Can I cancel? Do you refund?
 
@@ -159,7 +139,7 @@ No bot joins. Dictation audio never leaves your Mac. For meetings, the audio is 
 
 Not yet. iPhone is coming soon.
 
-Apple silicon, macOS 14.4+. iPhone is coming soon.
+Apple silicon, macOS 14.4 or later. iPhone is coming soon.
 
 
 ---
@@ -279,7 +259,7 @@ Still on the 0.2.0 test build? It can't update itself, so download this one and 
 
 ## Meetings and the cloud
 
-Sign in with Google in Ownflow to turn on meeting notes, cleanup and rewrite. No invitation is needed while the test is open, and the test has room for 100 people. Every new account can try Pro free for 3 meeting hours or 7 days, with no card.
+Sign in with Google in Ownflow to turn on meeting notes, cleanup and rewrite. No invitation is needed while the test is open, and the test has room for 100 people.
 
 It's for personal calls. You tell the other people. The app doesn't.
 

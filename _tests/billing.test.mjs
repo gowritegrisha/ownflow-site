@@ -184,6 +184,122 @@ function startServer(getRoot) {
   );
 }
 
+// Every page and text file GitHub Pages publishes, as paths from the repo
+// root. Folders starting with "_" or "." aren't published, and fonts/ holds
+// only the fonts' licenses.
+function publishedTextFiles(rel = "") {
+  return fs.readdirSync(path.join(SITE, rel), { withFileTypes: true }).flatMap((entry) => {
+    if (/^[._]/.test(entry.name) || (!rel && entry.name === "fonts")) return [];
+    const name = rel ? `${rel}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) return publishedTextFiles(name);
+    return /\.(html|txt)$/.test(entry.name) ? [name] : [];
+  });
+}
+
+/** Each line of the published pages and text files that matches `re`, as "file:line: text". */
+function publishedLinesMatching(re) {
+  return publishedTextFiles().flatMap((file) =>
+    fs
+      .readFileSync(path.join(SITE, file), "utf8")
+      .split("\n")
+      .flatMap((line, i) => (re.test(line) ? [`${file}:${i + 1}: ${line.trim().slice(0, 140)}`] : []))
+  );
+}
+
+// These read files only, so they run without Chrome.
+describe("one paid plan, in the files", () => {
+  test("no published page or text file sells a trial", () => {
+    const files = publishedTextFiles();
+    for (const file of ["pricing.html", "download.html", "meetings.html", "llms.txt", "llms-full.txt", "billing/done.html"]) {
+      assert.ok(files.includes(file), `${file} is checked`);
+    }
+    // The no-card Pro trial comes back once the published Mac app can start it.
+    assert.deepEqual(publishedLinesMatching(/\btrials?\b|try pro free|meeting hours or 7 days/i), []);
+  });
+
+  test("no published page or text file offers Business, €30 or $30", () => {
+    // The ticket's second grep, on every published page, so a page that
+    // merges later with Business in it fails here. \b leaves the
+    // BusinessApplication category in index.html's structured data alone.
+    assert.deepEqual(publishedLinesMatching(/\bbusiness\b|€30|\$30/i), []);
+  });
+
+  test("billing.js sells Pro only and never calls change_plan", () => {
+    const code = fs
+      .readFileSync(path.join(SITE, "billing.js"), "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/^\s*\/\/.*$/gm, "");
+    assert.doesNotMatch(code, /change_plan|€30|\$30/);
+    // The one place left: the alias that reads an older ?plan=business, or a
+    // subscription still reported as business, as Pro.
+    assert.deepEqual(
+      code.split("\n").filter((l) => /business/i.test(l)).map((l) => l.trim()),
+      ['const PLAN_ALIASES = { business: "pro" };']
+    );
+  });
+
+  test("llms-full.txt's pricing section says what the pricing page says", () => {
+    const html = fs.readFileSync(path.join(SITE, "pricing.html"), "utf8");
+    const main = html.slice(html.indexOf("<main"), html.indexOf("</main>"));
+    const full = fs.readFileSync(path.join(SITE, "llms-full.txt"), "utf8");
+    const start = full.indexOf("Source: https://ownflow.ai/pricing.html");
+    assert.ok(start > 0, "llms-full.txt has a pricing section");
+    const end = full.indexOf("\n---\n", start);
+    const section = full.slice(start, end > 0 ? end : undefined);
+    const text = (s) => s.replace(/<small>/g, ", ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+    const lines = (re, from = main) => [...from.matchAll(re)].map((m) => text(m[1]));
+    // The section's "## " blocks, by heading.
+    const blocks = Object.fromEntries(
+      section.split(/^## /m).slice(1).map((block) => [block.slice(0, block.indexOf("\n")), block])
+    );
+    assert.deepEqual(Object.keys(blocks), ["Free", "Pro", "Compare plans", "Questions"], "two plans, as on the page");
+
+    // Each card: its line, its hours and exactly its list of features, under its own heading.
+    const cards = main.split('<li data-plan-card="').slice(1);
+    assert.equal(cards.length, 2);
+    for (const card of cards) {
+      const [name] = lines(/<h2>([\s\S]*?)<\/h2>/g, card);
+      const block = blocks[name] || "";
+      for (const line of [...lines(/<div class="plan-head">[\s\S]*?<p>([\s\S]*?)<\/p>/g, card), ...lines(/<p class="hours">([\s\S]*?)<\/p>/g, card)]) {
+        assert.ok(block.includes(`\n${line}\n`), `${name}: "${line}"`);
+      }
+      assert.deepEqual(
+        [...block.matchAll(/^- (.+)$/gm)].map((m) => m[1]),
+        lines(/<li>([\s\S]*?)<\/li>/g, card.slice(card.indexOf('<ul class="feat">'), card.indexOf("</ul>", card.indexOf('<ul class="feat">')))),
+        `${name}: the same features`
+      );
+    }
+
+    // The table, row by row, and the questions.
+    const header = lines(/<th scope="col">([\s\S]*?)<\/th>/g).slice(1);
+    assert.ok(blocks["Compare plans"].includes(`|  | ${header.join(" | ")} |\n`), "table header");
+    for (const row of lines(/<th scope="row">([\s\S]*?)<\/th>/g)) {
+      assert.match(blocks["Compare plans"], new RegExp(`^\\| ${row.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\|( [^|]+ \\|){${header.length}}$`, "m"), `row "${row}"`);
+    }
+    const wanted = [
+      ...lines(/<div class="page-head wide">[\s\S]*?<p>([\s\S]*?)<\/p>/g),
+      ...lines(/<summary>([\s\S]*?)<\/summary>/g).map((q) => `### ${q}`),
+      ...lines(/<div class="plans-note wide">\s*<p>([\s\S]*?)<\/p>/g),
+    ];
+    const missing = wanted.filter((line) => !section.includes(line));
+    assert.deepEqual(missing, [], "the intro, the note and every question of the page are in llms-full.txt");
+
+    // And nothing extra: each line of the section, each table cell but Yes and
+    // No, is text the page shows (its main part or the footer's line), so
+    // llms-full.txt can't say more than the page.
+    const pageText = text(html.slice(html.indexOf("<main"), html.indexOf("</footer>")));
+    const extra = section
+      .split("\n")
+      .slice(1)
+      .map((line) => line.trim())
+      .filter((line) => line && !/^\|(-{3}\|)+$/.test(line))
+      .flatMap((line) => (line.startsWith("|") ? line.split("|").map((cell) => cell.trim()).filter((cell) => cell && cell !== "Yes" && cell !== "No") : [line]))
+      .map((line) => line.replace(/^#+ /, "").replace(/^- /, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1"))
+      .filter((line) => !pageText.includes(line));
+    assert.deepEqual(extra, [], "every line of llms-full.txt's pricing section is on the page");
+  });
+});
+
 describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, () => {
   let chrome;
   let page;
@@ -255,19 +371,26 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
     await fresh();
     await page.open(`${base}/pricing`);
     await page.wait(250);
-    assert.equal(await page.js("document.querySelectorAll('[data-checkout]').length"), 2);
+    // One paid plan: two cards, Free and Pro, and one buy link.
+    assert.deepEqual(await page.js("[...document.querySelectorAll('[data-plan-card]')].map((c) => c.getAttribute('data-plan-card'))"), ["free", "pro"]);
+    assert.deepEqual(await page.js("[...document.querySelectorAll('.compare thead th[scope=col]')].slice(1).map((th) => th.textContent)"), ["Free", "Pro"]);
+    assert.equal(await page.js("document.querySelectorAll('[data-checkout]').length"), 1);
     assert.match(await page.js("document.querySelector('h1').textContent"), /Pricing/);
     assert.doesNotMatch(await page.js("document.body.textContent"), /during the test|€90|7-day|Card needed|40 h|extra hours|welcome meeting hour/i);
-    assert.match(await page.js("document.body.textContent"), /3 meeting hours or 7 days/);
-    assert.match(await page.js("document.body.textContent"), /6 meeting hours a month/);
-    assert.match(await page.js("document.body.textContent"), /10 meeting hours a month per user/);
+    // Only what ships is sold: no Business, no move up from Pro, no trial the app can't start yet, no unlimited meetings yet.
+    assert.doesNotMatch(await page.js("document.documentElement.outerHTML"), /business|€30|\$30|per user|move up|trial|3 meeting hours or 7 days|unlimited meetings/i);
+    assert.equal(
+      await page.js("document.querySelector('[data-plan-card=pro] .hours').textContent"),
+      "6 h of meetings a month in cloud quality"
+    );
     assert.match(await page.js("document.body.textContent"), /last 30 days/);
     // "Download for free" is the one call to action: every filled button and every card button is the download.
     assert.deepEqual(
       await page.js("[...document.querySelectorAll('main .btn')].map((b) => [b.textContent, b.classList.contains('btn-secondary')])"),
-      [["Download for free", false], ["Download for free", true], ["Download for free", true]]
+      [["Download for free", false], ["Download for free", true]]
     );
-    assert.deepEqual(await page.js("[...document.querySelectorAll('[data-checkout]')].map((b) => b.textContent)"), ["Get Pro", "Get Business"]);
+    assert.deepEqual(await page.js("[...document.querySelectorAll('[data-checkout]')].map((b) => b.textContent)"), ["Get Pro"]);
+    assert.equal(await page.js("document.querySelector('[data-buy=pro]').textContent"), "Already on Ownflow? Get Pro");
     assert.equal(await page.js("document.querySelector('[data-checkout]').classList.contains('link-button')"), true);
     assert.equal(await page.js("typeof window.supabase"), "undefined");
     assert.ok(!srv.log.some((r) => r.path === "/sb/supabase.js"), "no supabase-js");
@@ -300,14 +423,20 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
   });
 
   test("pricing: euros in Madrid, dollars in New York, and the switch", async () => {
+    const prices = "[...document.querySelectorAll('[data-free-price], [data-price-of]')].map((n) => n.textContent)";
+    // The cards, the note, the table and the questions: everything but the currency switch.
+    const sold = "[...document.querySelectorAll('.plans, .plans-note, #compare, #faq')].map((n) => n.textContent).join(' ')";
     await fresh({ timezone: "Europe/Madrid" });
     await page.open(`${base}/pricing`);
-    assert.equal(await page.js("document.querySelector('[data-price-of=pro]').textContent"), "€15");
+    assert.deepEqual(await page.js(prices), ["€0", "€15"]);
     assert.match(await page.js("document.querySelector('[data-tax-line]').textContent"), /VAT included/);
+    assert.doesNotMatch(await page.js(sold), /business|€30|\$30|\$/i, "euros: Free and Pro only");
     await fresh({ timezone: "America/New_York" });
     await page.open(`${base}/pricing`);
-    assert.equal(await page.js("document.querySelector('[data-price-of=business]').textContent"), "$30");
+    assert.deepEqual(await page.js(prices), ["$0", "$15"]);
+    assert.equal(await page.js("document.querySelector('[data-price-of=pro]').textContent"), "$15");
     assert.match(await page.js("document.querySelector('[data-tax-line]').textContent"), /sales tax/);
+    assert.doesNotMatch(await page.js(sold), /business|€30|\$30|€/i, "dollars: Free and Pro only");
     assert.equal(await page.js("document.querySelector('[data-currency=usd]').getAttribute('aria-pressed')"), "true");
     await page.js("document.querySelector('[data-currency=eur]').click()");
     assert.equal(await page.js("document.querySelector('[data-price-of=pro]').textContent"), "€15");
@@ -330,10 +459,38 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
     assert.deepEqual(JSON.parse(await page.js("sessionStorage.getItem('ownflow_pending_checkout')")), { plan_id: "pro", currency: "eur" });
   });
 
-  test("pricing: Get Business signed out asks Google, back to /pricing", async () => {
+  test("pricing: an older app's ?plan=business shows the Pro card, and Get Pro is the one filled button", async () => {
+    await fresh({ timezone: "America/New_York" });
+    await page.open(`${base}/pricing?plan=business`);
+    assert.deepEqual(await page.js("[...document.querySelectorAll('.is-picked')].map((c) => c.getAttribute('data-plan-card'))"), ["pro"]);
+    assert.deepEqual(
+      await page.js("[...document.querySelectorAll('main .btn:not(.btn-secondary)')].map((b) => b.textContent)"),
+      ["Get Pro"]
+    );
+    assert.equal(await page.js("document.querySelector('[data-plan-card=pro] [data-price-of=pro]').textContent"), "$15");
+    assert.equal(await page.js("document.querySelector('[data-plan-card=business]')"), null);
+    await page.js("document.querySelector('[data-checkout=pro]').click()");
+    assert.ok(await page.until(`${SB_CALLS}.some((c) => c[0] === "signInWithOAuth")`), "sign-in started");
+    assert.deepEqual(JSON.parse(await page.js("sessionStorage.getItem('ownflow_pending_checkout')")), { plan_id: "pro", currency: "usd" });
+  });
+
+  test("pricing: a Business checkout left pending from before is dropped, not turned into Pro", async () => {
+    await fresh();
+    srv.state.stub["GET /billing/status"] = { status: 200, body: { subscription: null, trial_available: false, stale: false } };
+    await page.open(`${base}/pricing`);
+    await page.js("sessionStorage.setItem('ownflow_pending_checkout', JSON.stringify({ plan_id: 'business', currency: 'eur' }))");
+    await page.open(`${base}/pricing?code=good`);
+    assert.ok(await page.until("!document.querySelector('[data-billing-who]').hidden"), "signed-in line");
+    await page.wait(200);
+    assert.equal(await page.js("document.querySelector('[data-action=continue_checkout]')"), null, "no continue button");
+    assert.equal(await page.js("sessionStorage.getItem('ownflow_pending_checkout')"), null);
+    assert.deepEqual(apiCalls().filter((r) => r.method === "POST"), []);
+  });
+
+  test("pricing: Get Pro signed out asks Google, back to /pricing", async () => {
     await fresh();
     await page.open(`${base}/pricing`);
-    await page.js("document.querySelector('[data-checkout=business]').click()");
+    await page.js("document.querySelector('[data-checkout=pro]').click()");
     assert.ok(await page.until(`${SB_CALLS}.some((c) => c[0] === "signInWithOAuth")`), "sign-in started");
     const calls = await page.js(SB_CALLS);
     const [, url, key, flow, detect] = calls[0];
@@ -343,7 +500,7 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
     assert.equal(signIn.provider, "google");
     assert.equal(signIn.options.redirectTo, `${base}/pricing`);
     assert.deepEqual(JSON.parse(await page.js("sessionStorage.getItem('ownflow_pending_checkout')")), {
-      plan_id: "business",
+      plan_id: "pro",
       currency: "eur",
     });
     assert.deepEqual(apiCalls(), [], "no billing call before sign-in");
@@ -417,6 +574,23 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
     assert.equal(await page.js("document.querySelector('[data-checkout=pro]').getAttribute('aria-disabled')"), null);
   });
 
+  test("pricing: an account that has a plan sees 'Your plan', which leads to the account page", async () => {
+    for (const planId of ["pro", "business"]) {
+      await fresh({ session: SESSION });
+      srv.state.stub["GET /billing/status"] = {
+        status: 200,
+        body: { subscription: { ...TRIALING_PRO, plan_id: planId, status: "active" }, trial_available: false, stale: false },
+      };
+      await page.open(`${base}/pricing`);
+      assert.ok(await page.until("document.querySelector('[data-checkout=pro]').textContent === 'Your plan'"), `${planId}: Your plan`);
+      assert.equal(await page.js("document.querySelector('[data-buy=pro]').textContent"), "On your account: Your plan");
+      assert.doesNotMatch(await page.js("document.querySelector('main').textContent"), /change plan|upgrade|business/i);
+      await page.js("document.querySelector('[data-checkout=pro]').click()");
+      assert.ok(await page.until("location.pathname === '/account.html'", 4000), `${planId}: to the account page`);
+      assert.deepEqual(apiCalls().filter((r) => r.method === "POST"), [], `${planId}: no checkout`);
+    }
+  });
+
   test("production: a fake token on /v1/billing/checkout gets 401, handled as signed out", { skip: OFFLINE }, async () => {
     await fresh({ session: { access_token: "fake.token.value", user: { email: "name@example.com" } } });
     srv.state.mode = "prod";
@@ -441,30 +615,24 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
     assert.equal(upstream[0].upstream, 401);
   });
 
-  test("production: checkout, portal and change_plan with a fake token get 401 and offer sign-in again", { skip: OFFLINE }, async () => {
+  test("production: checkout and portal with a fake token get 401 and offer sign-in again", { skip: OFFLINE }, async () => {
     const fake = { access_token: "fake.token.value", user: { email: "name@example.com" } };
     await fresh({ session: fake });
     srv.state.stub["GET /billing/status"] = { status: 200, body: { subscription: null, trial_available: true, stale: false } };
     srv.state.prodRoutes = new Set(["POST /billing/checkout"]);
     await page.open(`${base}/pricing`);
     assert.ok(await page.until("!document.querySelector('[data-billing-who]').hidden"), "signed-in line");
-    await page.js("document.querySelector('[data-checkout=business]').click()");
+    await page.js("document.querySelector('[data-checkout=pro]').click()");
     assert.ok(await page.until(`${MESSAGE}.includes("sign-in has expired")`, 15000), "401 explained");
     const post = apiCalls().find((r) => r.path === "/api/billing/checkout");
-    assert.deepEqual(JSON.parse(post.body), { plan_id: "business", currency: "eur" });
+    assert.deepEqual(JSON.parse(post.body), { plan_id: "pro", currency: "eur" });
     assert.equal(post.auth, "Bearer fake.token.value");
     assert.equal(srv.log.find((r) => r.upstream).upstream, 401);
     assert.ok(await page.js("!!document.querySelector('[data-billing-message] [data-action=sign_in]')"), "sign-in offered");
     assert.equal(await page.js(`localStorage.getItem(${JSON.stringify(SESSION_KEY)})`), null, "session dropped");
     assert.equal(await page.js("location.hostname"), "127.0.0.1", "stayed on the site");
 
-    for (const [route, click] of [
-      ["POST /billing/portal", "document.querySelector('[data-action=portal]').click()"],
-      [
-        "POST /billing/change_plan",
-        "document.querySelector('[data-action=ask_change]').click(); document.querySelector('.plan-confirm [data-action=change_plan]').click()",
-      ],
-    ]) {
+    for (const [route, click] of [["POST /billing/portal", "document.querySelector('[data-action=portal]').click()"]]) {
       await fresh({ session: fake });
       srv.state.stub["GET /billing/status"] = { status: 200, body: { subscription: TRIALING_PRO, trial_available: false, stale: false } };
       srv.state.prodRoutes = new Set([route]);
@@ -488,7 +656,7 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
     assert.equal(signIn.options.redirectTo, `${base}/account`);
   });
 
-  test("account: Free points to the Pro taste in the app, with no card", async () => {
+  test("account: Free says what Pro adds, with no trial the app can't start yet", async () => {
     await fresh({ session: SESSION });
     srv.state.stub["GET /billing/status"] = { status: 200, body: { subscription: null, trial_available: true, stale: false } };
     await page.open(`${base}/account`);
@@ -496,39 +664,60 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
     assert.equal(await page.js("document.querySelector('.plan-name').textContent"), "Free");
     const freeBox = await page.js("document.querySelector('[data-plan-box]').textContent");
     assert.match(freeBox, /last 30 days/);
-    assert.match(freeBox, /Try Pro free in the Mac app for 3 meeting hours or 7 days, with no card/);
-    assert.doesNotMatch(freeBox, /welcome|trial/i);
+    assert.match(freeBox, /Pro adds 6 h of meetings a month in cloud quality and keeps your full history\./);
+    assert.doesNotMatch(freeBox, /welcome|trial|Try Pro free|business/i);
+    assert.equal(await page.js("document.querySelector('[data-plan-box] a').getAttribute('href')"), "pricing.html");
   });
 
-  test("account: trialing Pro, upgrade asks first, then change_plan; Manage billing opens the portal", async () => {
+  // What the account page may offer: Manage billing, and a link to pay an open invoice. Nothing else.
+  const ACCOUNT_ACTIONS = "[...document.querySelectorAll('[data-plan-box] button, [data-plan-box] a.btn')].map((b) => b.getAttribute('data-action') || 'pay')";
+  const NO_PLAN_CHANGE = /upgrade|switch|change plan|keep pro|business|€30|\$30/i;
+
+  test("account: Pro in each currency shows the plan and Manage billing, and no plan change", async () => {
+    for (const [currency, price] of [["eur", "€15"], ["usd", "$15"]]) {
+      await fresh({ session: SESSION });
+      srv.state.stub["GET /billing/status"] = {
+        status: 200,
+        body: { subscription: { ...TRIALING_PRO, currency }, trial_available: false, stale: false },
+      };
+      srv.state.stub["POST /billing/portal"] = { status: 200, body: { url: "https://billing.stripe.test/p/session/test_1" } };
+      await page.open(`${base}/account`);
+      assert.ok(await page.until("document.querySelector('.plan-name')"));
+      const box = await page.js("document.querySelector('[data-plan-box]').textContent");
+      assert.equal(await page.js("document.querySelector('.plan-name').textContent"), "Pro");
+      assert.ok(box.includes(`${price} a month. First payment on 6 Dec 2026.`), `${currency}: ${box}`);
+      assert.doesNotMatch(box, /trial/i);
+      assert.doesNotMatch(await page.js("document.querySelector('main').textContent"), NO_PLAN_CHANGE);
+      assert.deepEqual(await page.js(ACCOUNT_ACTIONS), ["portal"], `${currency}: Manage billing only`);
+      await page.js("document.querySelector('[data-action=portal]').click()");
+      assert.ok(await page.until("location.hostname === 'billing.stripe.test'", 4000), "went to the portal");
+      assert.deepEqual(
+        apiCalls().map((r) => `${r.method} ${r.path}`),
+        ["GET /api/billing/status", "POST /api/billing/portal"],
+        "never POST /billing/change_plan"
+      );
+    }
+  });
+
+  test("account: a cancel that is coming says when Pro ends", async () => {
     await fresh({ session: SESSION });
-    srv.state.stub["GET /billing/status"] = { status: 200, body: { subscription: TRIALING_PRO, trial_available: false, stale: false } };
-    srv.state.stub["POST /billing/change_plan"] = {
-      status: 200,
-      body: { result: "upgraded", subscription: { ...TRIALING_PRO, plan_id: "business" } },
+    const ending = {
+      ...TRIALING_PRO,
+      status: "active",
+      trial_end: null,
+      current_period_end: "2026-12-29T10:00:00.000Z",
+      cancel_at_period_end: true,
     };
-    srv.state.stub["POST /billing/portal"] = { status: 200, body: { url: "https://billing.stripe.test/p/session/test_1" } };
+    srv.state.stub["GET /billing/status"] = { status: 200, body: { subscription: ending, trial_available: false, stale: false } };
     await page.open(`${base}/account`);
     assert.ok(await page.until("document.querySelector('.plan-name')"));
-    const box = "document.querySelector('[data-plan-box]').textContent";
-    assert.equal(await page.js("document.querySelector('.plan-name').textContent"), "Pro");
-    assert.match(await page.js(box), /€15 a month\. First payment on 6 Dec 2026\./);
-    assert.doesNotMatch(await page.js(box), /trial/i);
-    await page.js("document.querySelector('[data-action=ask_change][data-plan=business]').click()");
-    assert.match(await page.js(box), /Business starts now\. Your first payment stays on 6 Dec 2026, at €30 a month\./);
-    assert.equal(apiCalls().filter((r) => r.method === "POST").length, 0, "nothing changed before confirming");
-    await page.js("document.querySelector('.plan-confirm [data-action=change_plan]').click()");
-    assert.ok(await page.until(`${MESSAGE}.includes("You're on Business now")`));
-    const change = apiCalls().find((r) => r.path === "/api/billing/change_plan");
-    assert.deepEqual(JSON.parse(change.body), { plan_id: "business" });
-    assert.equal(await page.js("document.querySelector('.plan-name').textContent"), "Business");
-    assert.ok(await page.js("!!document.querySelector('[data-action=ask_change][data-plan=pro]')"), "switch down offered");
-    await page.js("document.querySelector('[data-action=portal]').click()");
-    assert.ok(await page.until("location.hostname === 'billing.stripe.test'", 4000), "went to the portal");
+    assert.match(await page.js("document.querySelector('[data-plan-box]').textContent"), /Cancelled\. Pro stays until 29 Dec 2026\./);
+    assert.deepEqual(await page.js(ACCOUNT_ACTIONS), ["portal"]);
   });
 
-  test("account: a scheduled downgrade offers Keep Business; past due shows the card prompt", async () => {
+  test("account: a subscription still reported as Business reads as Pro, with no plan change; past due shows the card prompt", async () => {
     await fresh({ session: SESSION });
+    // What the billing routes may answer for a test subscription on a Business price until they report it as Pro.
     const business = {
       ...TRIALING_PRO,
       plan_id: "business",
@@ -544,15 +733,20 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
     await page.open(`${base}/account`);
     assert.ok(await page.until("document.querySelector('.plan-name')"));
     const box = "document.querySelector('[data-plan-box]').textContent";
-    assert.match(await page.js(box), /€30 a month\. Renews on 29 Dec 2026\./);
-    assert.match(await page.js(box), /Switches to Pro on 29 Dec 2026\./);
-    assert.ok(await page.js("!!document.querySelector('[data-action=change_plan][data-plan=business]')"), "Keep Business");
+    assert.equal(await page.js("document.querySelector('.plan-name').textContent"), "Pro");
+    assert.match(await page.js(box), /^ProRenews on 29 Dec 2026\./, "no price for an older price: never Pro's €15 or Business's €30");
+    assert.doesNotMatch(await page.js(box), /Switches to/);
+    assert.doesNotMatch(await page.js("document.querySelector('main').textContent"), NO_PLAN_CHANGE);
+    assert.deepEqual(await page.js(ACCOUNT_ACTIONS), ["portal"]);
     await page.reload();
     assert.ok(await page.until("document.querySelector('.plan-name')"));
+    assert.equal(await page.js("document.querySelector('.plan-name').textContent"), "Pro");
     assert.match(await page.js(box), /Payment failed\. Update your card/);
+    assert.match(await page.js(box), /There's an open invoice\./);
     assert.match(await page.js(box), /may be out of date/);
     assert.equal(await page.js("document.querySelector('[data-plan-box] a.btn').getAttribute('href')"), "https://invoice.stripe.test/i/1");
-    assert.equal(await page.js("document.querySelectorAll('[data-action=ask_change]').length"), 0, "no plan change while past due");
+    assert.deepEqual(await page.js(ACCOUNT_ACTIONS), ["pay", "portal"]);
+    assert.ok(!apiCalls().some((r) => r.path.includes("change_plan")), "never POST /billing/change_plan");
   });
 
   test("account: portal before any purchase says there is no billing yet", async () => {
@@ -585,6 +779,18 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
     assert.equal(await page.js("document.querySelector('[data-cta-id=billing_done-download]').href"), `${base}/download.html`);
     assert.equal(await page.js("document.querySelector('link[rel=stylesheet][href$=\"site.css\"]').sheet !== null"), true);
     assert.deepEqual(page.problems, []);
+  });
+
+  test("done: a subscription still reported as Business says 'Pro is on', and the page offers no plan change", async () => {
+    await fresh({ session: SESSION });
+    srv.state.stub["GET /billing/status"] = {
+      status: 200,
+      body: { subscription: { ...TRIALING_PRO, plan_id: "business", status: "active", trial_end: null }, trial_available: false, stale: false },
+    };
+    await page.open(`${base}/billing/done?session_id=cs_test_456`);
+    assert.ok(await page.until("document.querySelector('[data-done-title]').textContent === 'Pro is on'", 8000));
+    assert.equal(await page.js("document.querySelector('[data-done-detail]').textContent"), "Payment received.");
+    assert.doesNotMatch(await page.js("document.querySelector('main').textContent"), /business|change your plan|€30|\$30/i);
   });
 
   test("done: signed out asks for the Google account used at checkout", async () => {
