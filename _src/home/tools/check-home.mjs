@@ -1,24 +1,31 @@
-// Asserting checks for landing-v3.html over CDP, in one headless Chrome:
-//   node src/tools/check-v3.mjs "$PWD/landing-v3.html" <screenshot dir> [1440:m,390:m,1440:r,390:r]
-// m = motion on, r = Reduce Motion. Prints PASS or FAIL per check and writes screenshots to <screenshot dir>, which must be outside the repo.
+// Asserting checks for the built home page over CDP, in one headless Chrome. Serve the repo root, then run under the
+// Chrome lock:
+//   python3 -m http.server 8090 --bind 127.0.0.1
+//   node _src/home/tools/check-home.mjs http://127.0.0.1:8090/ <screenshot dir> [1440:m,390:m,1440:r,390:r]
+// m = motion on, r = Reduce Motion. Prints PASS or FAIL per check and writes screenshots to <screenshot dir>, which must be
+// outside the repo. CHROME_PATH picks another Chrome.
 // Checks what a browser can see: every band fits one screen at 1440 x 900 and 390 x 844, no sideways scroll, autoplay,
-// Reduce Motion, nothing running out of view, no console errors, no dead links, the demos, the privacy wording, the bot's
-// scripted words, brand marks and the type scale.
+// Reduce Motion, nothing running out of view, no console errors, no dead links, no request to another host, the keyboard,
+// "Send yourself the link", the demos, the privacy wording, the bot's scripted words, brand marks and the type scale.
+// The analytics choice is stored as "denied" before each load, because the banner covers the bottom of the screen.
+// Phone widths emulate touch, so they are measured with what a phone shows.
 // Visible copy is read with innerText: textContent includes hidden text.
 import { spawn } from 'node:child_process';
-import { writeFileSync, mkdtempSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
-const [file, outDir, cfgArg] = process.argv.slice(2);
-if (!file || !outDir) { console.error('usage: node check-v3.mjs <landing-v3.html absolute path> <screenshot dir> [1440:m,390:m,1440:r,390:r]'); process.exit(2); }
+const [url, outDir, cfgArg] = process.argv.slice(2);
+if (!url || !outDir) { console.error('usage: node check-home.mjs <page url> <screenshot dir> [1440:m,390:m,1440:r,390:r]'); process.exit(2); }
 const tmp = process.env.SHOT_TMP || tmpdir();
-const cfgs = (cfgArg || '1440:m,390:m,1440:r,390:r').split(',');
+// 'none' skips the band configurations and runs the widths, keyboard, share and host checks only
+const cfgs = cfgArg === 'none' ? [] : (cfgArg || '1440:m,390:m,1440:r,390:r').split(',');
 mkdirSync(outDir, { recursive: true });
-const url = 'file://' + file;
+const origin = new URL(url).origin;
 const port = 9333 + Math.floor(Math.random() * 400);
 const prof = mkdtempSync(join(tmp, 'chr-'));
-const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
+const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const chrome = spawn(CHROME, [
   '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, '--hide-scrollbars',
   '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--disable-extensions', 'about:blank'
 ], { stdio: 'ignore' });
@@ -28,16 +35,19 @@ const tabs = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
 const page = tabs.find((t) => t.type === 'page');
 const ws = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((r) => ws.addEventListener('open', r));
-let id = 0; const pending = new Map(); let logs = [];
+let id = 0; const pending = new Map(); let logs = []; const requests = [];
 ws.addEventListener('message', (m) => {
   const d = JSON.parse(m.data);
   if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); }
+  if (d.method === 'Network.requestWillBeSent') requests.push(d.params.request.url);
   if (d.method === 'Runtime.exceptionThrown') logs.push('EXC ' + (d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text));
   if (d.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(d.params.type)) logs.push(d.params.type + ' ' + d.params.args.map((a) => a.value ?? a.description).join(' '));
   if (d.method === 'Log.entryAdded' && d.params.entry.level === 'error') logs.push('LOG ' + d.params.entry.text + ' ' + (d.params.entry.url || ''));
 });
 const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
-await send('Runtime.enable'); await send('Log.enable'); await send('Page.enable');
+await send('Runtime.enable'); await send('Log.enable'); await send('Page.enable'); await send('Network.enable');
+// the same record analytics.js writes for "Don't allow"
+await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{localStorage.setItem('ownflow_analytics_consent',JSON.stringify({choice:'denied',version:2,saved_at:new Date().toISOString()}))}catch(e){}" });
 await send('Emulation.setFocusEmulationEnabled', { enabled: true });
 
 const ev = async (expression) => {
@@ -90,7 +100,8 @@ const allWhole = (x) => x.total === 5 && x.whole === 5 && x.cut.length === 0 && 
 const R = [];
 let tag = '';
 const check = (name, ok, detail) => { R.push({ name: tag + name, ok }); console.log((ok ? 'PASS ' : 'FAIL ') + tag + name + (detail !== undefined ? '  [' + detail + ']' : '')); };
-const load = async (W, RM, wait = 2500) => {
+const load = async (W, RM, wait = 2500, touch = W < 600) => {
+  await send('Emulation.setTouchEmulationEnabled', touch ? { enabled: true, maxTouchPoints: 5 } : { enabled: false });
   await send('Emulation.setDeviceMetricsOverride', { width: W, height: W < 600 ? 844 : 900, deviceScaleFactor: 1, mobile: W < 600 });
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: RM ? 'reduce' : 'no-preference' }, { name: 'prefers-color-scheme', value: 'light' }] });
   logs = [];
@@ -171,9 +182,16 @@ for (const cfg of cfgs) {
   const labels = await ev(`[document.querySelector('#top .stage').getAttribute('aria-label'),document.querySelector('#meetings .mt-call').getAttribute('aria-label')]`);
   check('the aria labels say the bot waits for an ok, takes notes for its owner only and never answers for them', /waits for someone to reply ok/.test(labels[0]) && /notes for you only/.test(labels[0]) && /never answers for you/.test(labels[0]) && /waits for someone to reply ok/.test(labels[1]) && /notes for Sam only/.test(labels[1]) && /doesn't answer for Sam/.test(labels[1]) && !/recap|answers in the/i.test(labels.join(' ')), labels.join(' || '));
   check('team: no URL bar, and the page names what the reader gains', await ev(`!document.querySelector('#team .url')&&document.querySelectorAll('#team .bn li').length===3`));
-  // brand marks: each brand's own file as a symbol; an empty tile where the owner asks for approval first
+  // brand marks: each brand's own file as a symbol; the other names are plain text, with no tile
   check('brand marks: Claude, ChatGPT, Cursor and Linear symbols, beside their names in the notes window', await ev(`['lg-claude','lg-openai-k','lg-cursor-l','lg-linear-k'].every(i=>document.getElementById(i))&&document.querySelectorAll('.ho-ag .lg').length===3`));
-  check('brand marks: Slack, Google Meet and Teams get only an empty tile', await ev(`document.querySelectorAll('[data-logo]').length===document.querySelectorAll('i.lg-slot:empty').length&&!document.querySelector('[id^="lg-slack"],[id^="lg-google"],[id^="lg-zoom"],[id^="lg-teams"]')`));
+  const tiles = [];
+  for (const k of [0, 1, 2]) {
+    await ev(`document.querySelector('${sc('hero')} .h-m[data-m="${k}"]').click()`); await sleep(200);
+    tiles.push(await ev(`document.querySelectorAll('[data-logo],.lg-slot').length`));
+  }
+  check('brand marks: no logo tile anywhere, and no Slack, Google, Zoom or Teams mark', tiles.every((n) => n === 0) && await ev(`!document.querySelector('[id^="lg-slack"],[id^="lg-google"],[id^="lg-zoom"],[id^="lg-teams"]')`), tiles.join(' '));
+  // a fresh page for the checks that follow, keeping what the console said so far
+  const early = logs.slice(); await load(W, RM); logs.unshift(...early);
   // on a phone the dictation demo once collapsed to a 1 px line; the iPhone frame has its rim and side buttons
   check('the dictation demo takes the width it is given', await ev(`(()=>{const d=document.querySelector('#dictation .dict-two>.demo');return !d||d.getBoundingClientRect().width>200})()`));
   check('the iPhone frame has a rim and side buttons', await ev(`(()=>{const p=document.querySelector('.phone'),c=getComputedStyle(p);return /1\.5px/.test(c.boxShadow)&&getComputedStyle(p,'::before').content!=='none'&&getComputedStyle(p,'::after').content!=='none'})()`));
@@ -294,7 +312,7 @@ for (const cfg of cfgs) {
       await resize(w2);
       const x = await ev(CHAT_SEEN);
       if (!allWhole(x)) short.push(w2 + ' ' + JSON.stringify(x));
-      if (w2 === 320) await shot('v3-320r-chat');
+      if (w2 === 320) await shot('home-320r-chat');
     }
     await resize(W);
     check(`finished chat: Marco's ok and all five messages are whole at ${W < 600 ? '320, 360, 375 and 414' : '700, 768, 901, 1024, 1100 and 1280'} px too`, short.length === 0, short.join(' | ') || 'all');
@@ -421,9 +439,166 @@ for (const cfg of cfgs) {
   const botTo = await ev(`[...document.querySelectorAll('#h-to span')].map(s=>s.textContent).join('|')`);
   check('hero: the bot mode lists Google Meet and Teams, and no Zoom', botTo === 'Google Meet|Teams', botTo);
   check('no console errors', logs.length === 0, logs.join(' | ').slice(0, 300));
-  await shot(`v3-${W}${RM ? 'r' : 'm'}-end`);
+  await shot(`home-${W}${RM ? 'r' : 'm'}-end`);
 }
+// ---------------------------------------------------------------- the keyboard
+const press = async (key, code, vk, extra = {}) => {
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: vk, ...extra });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk });
+};
+const tab = () => press('Tab', 'Tab', 9);
+const enter = () => press('Enter', 'Enter', 13, { text: '\r' });
+// a name for what has focus, for the report
+const NAME = `(e=>(e.closest('[data-scene]')?e.closest('[data-scene]').dataset.scene+':':'')+e.tagName.toLowerCase()+' '+(e.getAttribute('aria-label')||e.textContent||'').trim().replace(/\\s+/g,' ').slice(0,28))`;
+// In the page: does this element show a focus ring that can be seen? The ring must be drawn (2 px, which the zoomed iPhone
+// reports as 1.97) and contrast 3:1 or more with what is behind it, just outside the control, on the median of its sides.
+const RING = `(e=>{const c=getComputedStyle(e),r=e.getClientRects()[0]||e.getBoundingClientRect(),zoom=(()=>{let z=1;for(let p=e;p;p=p.parentElement)z*=parseFloat(getComputedStyle(p).zoom)||1;return z})();` +
+  `const rgba=s=>{const m=(s.match(/[\\d.]+/g)||[]).map(Number);return m.length<3?[0,0,0,0]:[m[0],m[1],m[2],m.length>3?m[3]:1]};` +
+  `const lum=v=>{const f=x=>{x/=255;return x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4)};return .2126*f(v[0])+.7152*f(v[1])+.0722*f(v[2])};` +
+  `const behind=(x,y)=>{const stack=[];for(const el of document.elementsFromPoint(x,y)){if(el===e||e.contains(el))continue;const b=rgba(getComputedStyle(el).backgroundColor);if(b[3]>0){stack.push(b);if(b[3]===1)break}}` +
+  `return stack.reduceRight((under,top)=>[0,1,2].map(i=>top[i]*top[3]+under[i]*(1-top[3])),[255,255,255])};` +
+  `const ring=lum(rgba(c.outlineColor)),d=(parseFloat(c.outlineOffset)+parseFloat(c.outlineWidth))*zoom+2,at=[[r.left-d,r.top+r.height/2],[r.right+d,r.top+r.height/2],[r.left+r.width/2,r.top-d],[r.left+r.width/2,r.bottom+d]];` +
+  `const ratios=at.filter(([x,y])=>x>=0&&y>=0&&x<innerWidth&&y<innerHeight).map(([x,y])=>{const b=lum(behind(x,y));return (Math.max(ring,b)+.05)/(Math.min(ring,b)+.05)}).sort((a,b)=>a-b);` +
+  `const contrast=ratios.length?ratios[Math.floor(ratios.length/2)]:0;return {drawn:c.outlineStyle!=='none'&&parseFloat(c.outlineWidth)>=1.9,contrast:Math.round(contrast*10)/10}})`;
+const ringOk = (x) => x.ring.drawn && x.ring.contrast >= 3;
+const ringSays = (x) => `${x.name}${x.ring.drawn ? ` ${x.ring.contrast}:1` : ' not drawn'}`;
+for (const W of [1440, 390]) {
+  tag = `keyboard ${W} `;
+  console.log(`\n=== keyboard at ${W} px, Reduce Motion`);
+  await load(W, true);
+  await ev(`document.documentElement.style.scrollBehavior='auto';window.__walk=[];1`);
+  const stops = [];
+  for (let i = 0; i < 160; i++) {
+    await tab(); await sleep(90);
+    const x = await ev(`(()=>{const e=document.activeElement;if(!e||e===document.body||window.__walk.includes(e))return null;window.__walk.push(e);const c=getComputedStyle(e),r=e.getClientRects()[0]||e.getBoundingClientRect(),cx=Math.min(innerWidth-1,Math.max(0,r.left+Math.min(r.width/2,20))),cy=Math.min(innerHeight-1,Math.max(0,r.top+r.height/2)),top=document.elementFromPoint(cx,cy);return {name:${NAME}(e),shown:e.checkVisibility({visibilityProperty:true,opacityProperty:true})&&r.width>2&&r.height>2,inside:r.right>0&&r.left<innerWidth&&r.bottom>0&&r.top<innerHeight,uncovered:!!top&&(e===top||e.contains(top)),ring:${RING}(e),box:[r.left,r.top,r.width,r.height].map(Math.round).join(',')}})()`);
+    if (!x) break;
+    stops.push(x);
+  }
+  console.log(stops.map((x, i) => `  ${i + 1}. ${x.name} [${x.box}] ring ${x.ring.drawn ? x.ring.contrast + ':1' : 'none'}`).join('\n'));
+  const names = (f) => stops.filter(f).map((x) => x.name).join(' | ');
+  const order = await ev(`window.__walk.every((e,i,a)=>!i||!!(a[i-1].compareDocumentPosition(e)&Node.DOCUMENT_POSITION_FOLLOWING))&&!document.querySelector('[tabindex]:not([tabindex="0"]):not([tabindex="-1"])')`);
+  check('Tab moves in page order, with no positive tabindex', stops.length > 20 && order, `${stops.length} stops`);
+  const missed = await ev(`[...document.querySelectorAll('a[href],button,[role=button],[tabindex="0"],input,select,textarea,summary')].filter(e=>!e.disabled&&e.getAttribute('tabindex')!=='-1'&&e.checkVisibility({visibilityProperty:true,opacityProperty:true})&&!window.__walk.includes(e)).map(${NAME})`);
+  check('Tab reaches every link and every control on screen', missed.length === 0, missed.join(' | ') || 'all');
+  check('every stop is on screen when focused (hidden controls are out of the Tab order)', stops.every((x) => x.shown && x.inside), names((x) => !x.shown || !x.inside) || 'all');
+  check('every stop has a focus ring that can be seen', stops.every(ringOk), stops.filter((x) => !ringOk(x)).map(ringSays).join(' | ') || 'all');
+  check('no stop is covered by something else', stops.every((x) => x.uncovered), names((x) => !x.uncovered) || 'none');
+
+  await load(W, true);
+  await tab(); await sleep(150);
+  const skip = await ev(`(()=>{const e=document.activeElement,r=e.getBoundingClientRect();return e.matches('a.skip')&&r.width>40&&r.height>20&&r.top>=0&&r.left>=0})()`);
+  await enter(); await sleep(250); await tab(); await sleep(150);
+  check('the skip link shows on the first Tab, and Enter moves on into the page', skip && await ev(`location.hash==='#main'&&document.querySelector('#main').contains(document.activeElement)`));
+}
+// controls that only exist once a demo is under way
+for (const W of [1440, 390]) {
+  tag = `revealed ${W} `;
+  console.log(`\n=== controls that appear mid-demo at ${W} px, Reduce Motion`);
+  await load(W, true);
+  await ev(`document.documentElement.style.scrollBehavior='auto';1`);
+  const seenRings = [];
+  const look = async (sel) => {
+    await press('Shift', 'ShiftLeft', 16);
+    const x = await ev(`(()=>{const e=[...document.querySelectorAll(${JSON.stringify(sel)})].find(n=>n.checkVisibility({visibilityProperty:true,opacityProperty:true}));if(!e)return null;e.scrollIntoView({block:'center',behavior:'instant'});e.focus({preventScroll:true});return {name:${NAME}(e),tabbable:e.tabIndex>=0&&!e.disabled,ring:${RING}(e)}})()`);
+    seenRings.push(x || { name: sel + ' (not shown)', tabbable: false, ring: { drawn: false, contrast: 0 } });
+    return x;
+  };
+  // Rewrite starts with its panel open here: Cancel (the sentence stays selected), press the sentence off and on again for
+  // the chip, open the panel and pick a mode
+  await look(`${sc('rw')} .rwp .no`); await enter(); await sleep(300);
+  await look(`${sc('rw')} .rw-sel`); await enter(); await sleep(300); await enter(); await sleep(300);
+  await look(`${sc('rw')} .rw-chip`); await enter(); await sleep(300);
+  await look(`${sc('rw')} .modes button[data-mode="formal"]`); await enter(); await sleep(400);
+  for (const m of ['fix', 'shorter', 'friendly']) await look(`${sc('rw')} .modes button[data-mode="${m}"]`);
+  await look(`${sc('rw')} .rwp .ok`);
+  await look(`${sc('rw')} .rwp .no`);
+  // meetings: Record, then Stop
+  if (W < 900) { await look(`${sc('meet')} .mt-tabs button[data-k="0"]`); await enter(); await sleep(300); }
+  await look(`${sc('meet')} .m-rec`); await enter(); await sleep(400);
+  await look(`${sc('meet')} .m-stop`); await enter(); await sleep(400);
+  // the iPhone keyboard's recording panel
+  await look(`${sc('phone')} .kt-key`); await enter(); await sleep(400);
+  await look(`${sc('phone')} .kp-can`);
+  await look(`${sc('phone')} .kp-fin`);
+  console.log(seenRings.map((x) => `  ${ringSays(x)}`).join('\n'));
+  check('every control that appears mid-demo is reachable and has a focus ring that can be seen', seenRings.every((x) => x.tabbable && ringOk(x)), seenRings.filter((x) => !x.tabbable || !ringOk(x)).map(ringSays).join(' | ') || `${seenRings.length} controls`);
+}
+{
+  tag = 'keys ';
+  console.log('\n=== right Shift and the drawn key, Reduce Motion');
+  await load(1440, true);
+  const texts = () => ev(`[...document.querySelectorAll('${sc('dict')} .v-text')].map(e=>e.textContent).join('|')`);
+  const t0 = await texts();
+  await shiftDown(); await sleep(500); await shiftUp(); await sleep(300);
+  check('right Shift does nothing while the dictation demo is out of view', (await texts()) === t0);
+  await into('dict');
+  const t1 = await texts();
+  await shiftDown(); await sleep(400); await kd('KeyA', 'A', { windowsVirtualKeyCode: 65, modifiers: 8, text: 'A' }); await ku('KeyA', 'A', { windowsVirtualKeyCode: 65, modifiers: 8 }); await sleep(100); await shiftUp(); await sleep(300);
+  check('another key with right Shift cancels, so typing a capital lands nothing', (await texts()) === t1 && await ev(`!document.querySelector('${sc('dict')} .vpill').classList.contains('on')`));
+  for (const [label, key, code, vk, txt] of [['Space', ' ', 'Space', 32, ' '], ['Enter', 'Enter', 'Enter', 13, '\r']]) {
+    await ev(`document.querySelector('#dictation .kc').focus({preventScroll:true})`); await sleep(100);
+    const before = await texts();
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: vk, text: txt }); await sleep(500);
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk }); await sleep(400);
+    const after = await texts();
+    check(`the drawn key works from the keyboard: holding ${label} lands text`, after.length > before.length, `${before.length} -> ${after.length}`);
+  }
+}
+
+// ---------------------------------------------------------------- "Send yourself the link"
+{
+  tag = 'send ';
+  console.log('\n=== Send yourself the link');
+  const SEL = '.send-link button';
+  const shown = () => ev(`!!document.querySelector('${SEL}')&&document.querySelector('${SEL}').checkVisibility()`);
+  await load(1440, false, 800);
+  check('hidden at 1440 px with a mouse', !(await shown()));
+  await load(1440, false, 800, true);
+  check('hidden at 1440 px with a touch screen too', !(await shown()));
+  await load(390, false, 800, false);
+  check('hidden in a narrow window with a mouse', !(await shown()));
+  // what a press does, with the share sheet and the clipboard stood in for, so the Mac's own clipboard is left alone
+  const stub = async (share, clip = 'ok') => {
+    await load(390, false, 800);
+    await ev(`(()=>{window.__shared=[];window.__copied=[];const def=(k,v)=>Object.defineProperty(navigator,k,{configurable:true,value:v});` +
+      `const share=${JSON.stringify(share)};def('share',share==='missing'?undefined:d=>{window.__shared.push(d);if(share==='ok')return Promise.resolve();const e=new DOMException('x',share);if(share==='TypeError')throw e;return Promise.reject(e)});` +
+      `def('clipboard',{writeText:t=>{window.__copied.push(t);return ${JSON.stringify(clip)}==='ok'?Promise.resolve():Promise.reject(new DOMException('x','NotAllowedError'))}});return 1})()`);
+    await center(SEL); await sleep(900);
+    const n = requests.length;
+    await click(SEL); await sleep(500);
+    return ev(`({shared:window.__shared,copied:window.__copied,said:document.querySelector('.send-link [aria-live]').textContent,polite:document.querySelector('.send-link [aria-live]').getAttribute('aria-live')})`).then((x) => ({ ...x, requests: requests.slice(n) }));
+  };
+  await load(390, false, 800);
+  check('shown at 390 px with a touch screen', await shown());
+  const LINK = 'https://ownflow.ai/download.html';
+  let x = await stub('ok');
+  check('with a share sheet, a press calls it once with only the download address', JSON.stringify(x.shared) === JSON.stringify([{ url: LINK }]) && x.copied.length === 0 && x.said === '', JSON.stringify(x));
+  check('a press makes no network request', x.requests.length === 0, x.requests.join(' ') || 'none');
+  x = await stub('missing');
+  check('with no share sheet, a press copies the address and says "Link copied" politely', JSON.stringify(x.copied) === JSON.stringify([LINK]) && x.said === 'Link copied' && x.polite === 'polite' && x.requests.length === 0, JSON.stringify(x));
+  x = await stub('NotAllowedError');
+  check('where the share sheet refuses, the address is copied', JSON.stringify(x.copied) === JSON.stringify([LINK]) && x.said === 'Link copied', JSON.stringify(x));
+  x = await stub('TypeError');
+  check('where the share sheet throws, the address is copied', JSON.stringify(x.copied) === JSON.stringify([LINK]) && x.said === 'Link copied', JSON.stringify(x));
+  x = await stub('AbortError');
+  check('closing the share sheet leaves the clipboard alone', x.copied.length === 0 && x.said === '', JSON.stringify(x));
+  x = await stub('missing', 'refused');
+  check('if copying is refused too, the address is written out', /ownflow\.ai\/download\.html/.test(x.said) && !/Link copied/.test(x.said), x.said);
+  const h = () => ev(`Math.round(document.querySelector('#join').getBoundingClientRect().height)`);
+  await load(390, false, 800); await ev(`Object.defineProperty(navigator,'share',{configurable:true,value:undefined});Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:()=>Promise.resolve()}});1`);
+  await center(SEL); await sleep(900);
+  const h0 = await h(); await click(SEL); await sleep(400); const h1 = await h();
+  check('the join band keeps its size when the answer arrives, and fits one screen', h0 === h1 && h1 <= 844, `${h0} / ${h1}`);
+}
+
+// ---------------------------------------------------------------- hosts
+tag = '';
+const foreign = [...new Set(requests.filter((u) => !u.startsWith('data:') && !u.startsWith('blob:') && !u.startsWith(origin + '/')))];
+check('every request of the whole run went to the page\'s own host', requests.length > 0 && foreign.length === 0, foreign.join(' ') || `${requests.length} requests`);
+
 const bad = R.filter((r) => !r.ok);
 console.log(`\n${R.length - bad.length}/${R.length} passed` + (bad.length ? '; failed: ' + bad.map((b) => b.name).join(' ; ') : ''));
-ws.close(); chrome.kill();
+ws.close();
+const exited = new Promise((r) => chrome.once('exit', r)); chrome.kill(); await exited;
+try { rmSync(prof, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch {}
 process.exit(bad.length ? 1 : 0);
