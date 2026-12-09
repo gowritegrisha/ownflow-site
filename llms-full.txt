@@ -261,5 +261,5 @@ Still on the 0.2.0 test build? It can't update itself, so download this one and 
 
 Sign in with Google in Ownflow to turn on meeting notes, cleanup and rewrite. No invitation is needed while the test is open, and the test has room for 100 people.
 
-It's for personal calls. You tell the other people. The app doesn't.
+You tell the other people. The app doesn't.
 
