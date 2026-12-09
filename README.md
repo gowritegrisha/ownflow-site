@@ -15,6 +15,12 @@ Ownflow website (ownflow.ai), served by GitHub Pages.
 - Euros or dollars: from the browser's time zone (a US zone means dollars), `?currency=eur|usd`, or the switch, which is remembered in `localStorage` (`ownflow_currency`).
 - Analytics, only after Allow: `checkout_started` (`plan_id`, `currency`, `trial_days`) and `checkout_done` (`plan_id`, `currency`, `status`) through `window.ownflowAnalytics.capture` in `analytics.js`, which drops unlisted names. The buttons carry CTA ids (`pricing-free_download`, `pricing-pro_download`, `pricing-pro_checkout`, `account-manage_billing`, …).
 
+## Sign-in values in the address (`analytics.js`)
+
+A sign-in code, token or Auth error can reach any page: Supabase falls back to the Site URL when a redirect matches nothing, and its implicit flow puts tokens in the fragment. `analytics.js` removes `code`, `state`, `error`, `error_code`, `error_description`, `token_hash` and `type` from the query. It removes the whole fragment when the fragment names one of those or a token (`access_token`, `refresh_token`, `provider_token`, `provider_refresh_token`, `id_token`). This happens first in the script, before the key check, before the visitor's analytics choice is read and before PostHog's script is requested, so PostHog's page view, its storage and the next page's referrer never hold these values. Other query names (`utm_*` included) and plain anchors such as `#site-analytics` stay. The clean replaces the history entry and adds none.
+
+No page sends the browser on to a URL taken from its query or fragment.
+
 ## Tests
 
 With Node 22 and Google Chrome, from the repo root:
