@@ -101,7 +101,7 @@ const COPY = {
   },
   "nothing-here": {
     h1: "Nothing to finish here.",
-    sub: "To sign in, open Ownflow on your Mac. Your browser comes back to this page when you’re done.",
+    sub: "To sign in, open Ownflow on your Mac.",
     action: ["Download Ownflow", "A", false],
     mark: "idle",
   },
