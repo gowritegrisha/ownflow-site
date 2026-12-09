@@ -8,9 +8,6 @@
  * The correo uses the same address rule as the support address (contact.js).
  */
 const AVISO_FIELDS = [
-  { key: "nombre", label: "Nombre y apellidos", labelEn: "Name", required: true },
-  { key: "nif", label: "NIF o NIE", labelEn: "Tax id (NIF or NIE)", required: true },
-  { key: "domicilio", label: "Domicilio a efectos de notificaciones", labelEn: "Address for notices", required: true },
   { key: "correo", label: "Correo electrónico", labelEn: "Email", required: true },
   { key: "registro", label: "Datos registrales", labelEn: "Registration", required: false },
 ];
