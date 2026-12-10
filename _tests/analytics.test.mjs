@@ -42,6 +42,7 @@ const PAGES = [
   "privacy.html",
   "support.html",
   "terms.html",
+  "dpa.html",
   "legal.html",
 ];
 const TYPES = {

@@ -20,5 +20,6 @@ Dictation is free and unlimited, and needs no account. Meetings and cloud featur
 ## Optional
 
 - [Terms](https://ownflow.ai/terms.html)
+- [Processor terms](https://ownflow.ai/dpa.html): How Ownflow processes the other people's data in calls you record, on your behalf.
 - [Legal notice](https://ownflow.ai/legal.html)
 - [Full text of the key pages](https://ownflow.ai/llms-full.txt): Home, pricing, connect-ai and download as plain text.
