@@ -39,6 +39,7 @@
   // supabase-js's default storage key; read only to decide whether to load it.
   const SESSION_KEY = "sb-" + PROJECT_REF + "-auth-token";
   const PENDING_KEY = "ownflow_pending_checkout";
+  const PROVIDER_KEY = "ownflow_sign_in_provider";
   const CURRENCY_KEY = "ownflow_currency";
   const DONE_SENT_KEY = "ownflow_checkout_done_sent";
   const REQUEST_TIMEOUT_MS = 20000;
@@ -84,6 +85,10 @@
     },
   ];
   const SAME_SIGN_IN_LINE = "Use the same sign-in each time. A different email address makes a separate account.";
+  // Apple's Hide My Email gives each app its own relay address, so it never
+  // matches the address of a Google or GitHub sign-in.
+  const RELAY_DOMAIN = /@privaterelay\.appleid\.com$/i;
+  const RELAY_LINE = "This is an Apple Hide My Email address. If you sign in to the app another way, this is a separate account.";
 
   const MESSAGES = {
     network: "We couldn't reach Ownflow. Check your connection and try again.",
@@ -95,6 +100,8 @@
     billing_not_configured: "Payments aren't open yet. Try again later.",
     unavailable: "Payments are unavailable for a moment. Try again in a few minutes.",
     sign_in_failed: "Sign-in didn't finish. Try again.",
+    // Supabase refuses a GitHub account with no verified email, so a retry can't help.
+    sign_in_failed_github: "If you used GitHub, verify your email on GitHub, or pick another sign-in.",
     sign_in_unavailable: "Sign-in couldn't load. Check your connection, or turn off a blocker for this site, and try again.",
     fallback: "Something went wrong. Try again.",
   };
@@ -105,9 +112,15 @@
   // error fields and Stripe's session id leave the address bar.
   const landing = (function cleanAddress() {
     const url = new URL(window.location.href);
+    // Supabase can put a failed sign-in's error in the fragment.
+    const fragment = new URLSearchParams(url.hash.slice(1));
     const out = {
       code: url.searchParams.get("code"),
-      error: url.searchParams.get("error_description") || url.searchParams.get("error"),
+      error:
+        url.searchParams.get("error_description") ||
+        url.searchParams.get("error") ||
+        fragment.get("error_description") ||
+        fragment.get("error"),
       plan: url.searchParams.get("plan"),
       currency: url.searchParams.get("currency"),
     };
@@ -130,6 +143,20 @@
       }
     }
     return out;
+  })();
+
+  // The provider the last sign-in click started, read once and forgotten when
+  // the browser comes back from it.
+  const lastProvider = (function () {
+    if (!landing.code && !landing.error) return null;
+    let id = null;
+    try {
+      id = window.sessionStorage.getItem(PROVIDER_KEY);
+      window.sessionStorage.removeItem(PROVIDER_KEY);
+    } catch (e) {
+      id = null;
+    }
+    return id;
   })();
 
   // ---- small helpers -------------------------------------------------------
@@ -222,7 +249,11 @@
     return !!button && button.getAttribute("aria-disabled") === "true";
   }
 
-  /** Shows one message in the page's live region. `parts` are strings and nodes. */
+  /**
+   * Shows one message in the page's live region. `parts` are strings and
+   * inline nodes, wrapped in one <p>; or, when the first part is a <p> or a
+   * <div>, block nodes that go in as they are.
+   */
   function say(parts, tone) {
     const box = document.querySelector("[data-billing-message]");
     if (!box) return;
@@ -231,8 +262,12 @@
       box.hidden = true;
       return;
     }
-    const p = el("p", {}, parts);
-    box.appendChild(p);
+    const first = parts[0];
+    if (first instanceof Element && (first.tagName === "P" || first.tagName === "DIV")) {
+      parts.forEach((part) => box.appendChild(part));
+    } else {
+      box.appendChild(el("p", {}, parts));
+    }
     box.setAttribute("data-tone", tone || "info");
     box.hidden = false;
   }
@@ -329,6 +364,18 @@
     return (session && session.user && session.user.email) || "";
   }
 
+  function isRelayAddress(session) {
+    return RELAY_DOMAIN.test(emailOf(session));
+  }
+
+  /** A sign-in that came back without a session. GitHub gets the one hint a retry needs. */
+  function saySignInFailed() {
+    say(
+      [MESSAGES.sign_in_failed + (lastProvider === "github" ? " " + MESSAGES.sign_in_failed_github : "")],
+      "error"
+    );
+  }
+
   function providerOf(id) {
     for (let i = 0; i < PROVIDERS.length; i++) if (PROVIDERS[i].id === id) return PROVIDERS[i];
     return null;
@@ -347,6 +394,7 @@
       const client = await loadClient();
       const options = { redirectTo: returnUrl() };
       if (provider.scopes) options.scopes = provider.scopes;
+      storageSet(window.sessionStorage, PROVIDER_KEY, provider.id);
       const result = await client.auth.signInWithOAuth({ provider: provider.id, options: options });
       if (result.error) throw new BillingError("sign_in_failed");
       // supabase-js navigates to the provider; nothing else runs on this page.
@@ -474,6 +522,9 @@
     }
     parts.push(out);
     box.appendChild(el("p", {}, parts));
+    if (isRelayAddress(session) && document.body.getAttribute("data-billing-page") !== "pricing") {
+      box.appendChild(el("p", { class: "fine", "data-relay-note": "", text: RELAY_LINE }));
+    }
     box.hidden = false;
   }
 
@@ -633,7 +684,7 @@
      */
     function askSignIn(text, tone) {
       const choice = signInChoice("pricing");
-      say([text, choice], tone || "info");
+      say([el("p", { text: text }), choice], tone || "info");
       const first = choice.querySelector("button");
       if (first) first.focus();
     }
@@ -655,7 +706,10 @@
         "data-cta-id": "pricing-continue_checkout",
         text: "Continue to checkout: " + planName(pending.plan_id) + ", " + priceOf(pending.plan_id, pending.currency) + " a month",
       });
-      say(["Signed in as ", el("strong", { text: emailOf(state.session) }), ". ", el("br"), go], "info");
+      const parts = ["Signed in as ", el("strong", { text: emailOf(state.session) }), ". "];
+      if (isRelayAddress(state.session)) parts.push(el("br"), el("span", { "data-relay-note": "", text: RELAY_LINE }));
+      parts.push(el("br"), go);
+      say(parts, "info");
       go.focus();
     }
 
@@ -713,7 +767,7 @@
       const finished = await finishSignIn();
       if (!finished) {
         storageSet(window.sessionStorage, PENDING_KEY, null);
-        say([MESSAGES.sign_in_failed], "error");
+        saySignInFailed();
         return;
       }
       try {
@@ -884,7 +938,7 @@
       const finished = await finishSignIn();
       if (!finished) {
         showSignedOut();
-        say([MESSAGES.sign_in_failed], "error");
+        saySignInFailed();
         return;
       }
       try {
@@ -994,7 +1048,7 @@
       const finished = await finishSignIn();
       if (!finished) {
         askSignIn();
-        say([MESSAGES.sign_in_failed], "error");
+        saySignInFailed();
         return;
       }
       let session = null;

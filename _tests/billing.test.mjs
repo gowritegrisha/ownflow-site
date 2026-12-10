@@ -485,6 +485,16 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
         `${place}: labels, order, style and CTA ids`
       );
       assert.equal(new Set(buttons.map((b) => b.size.join("x"))).size, 1, `${place}: one size: ${JSON.stringify(buttons.map((b) => b.size))}`);
+      assert.deepEqual(
+        await page.js(`[...document.querySelectorAll(${JSON.stringify(scope + " [data-provider]")})].map((b) => getComputedStyle(b).backgroundColor)`),
+        ["rgb(255, 255, 255)", "rgb(255, 255, 255)", "rgb(255, 255, 255)"],
+        `${place}: white fill, as Apple's outlined style and Google's light theme`
+      );
+      assert.equal(
+        await page.js("document.querySelector('main').querySelectorAll('p div, p p, p [data-sign-in-choice]').length"),
+        0,
+        `${place}: no block inside a <p>`
+      );
       assert.ok(buttons[0].size[1] >= 40, `${place}: the site's control height`);
       assert.equal(
         await page.js(`document.querySelector(${JSON.stringify(scope + " [data-sign-in-choice] .fine")}).textContent`),
@@ -503,6 +513,76 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
   test("sign-in: on pricing each provider sends its own id and comes back to /pricing", async () => {
     const pricing = SIGN_IN_PAGES[0];
     assert.deepEqual(await signInEachProvider(pricing.url, pricing.scope, pricing.reveal), EXPECTED_SIGN_INS(base, "/pricing"));
+  });
+
+  test("sign-in: a hostile query or fragment never reaches redirectTo", async () => {
+    // A change that forwards the query, the fragment or a next/redirect_to
+    // value would send the browser off ownflow.ai after the sign-in.
+    const HOSTILE = "?next=https://evil.example&redirect_to=//evil.example#redirect_to=https://evil.example";
+    for (const { url, path: pagePath, scope, reveal } of SIGN_IN_PAGES) {
+      assert.deepEqual(await signInEachProvider(url + HOSTILE, scope, reveal), EXPECTED_SIGN_INS(base, pagePath), `${url}: redirectTo is the page`);
+    }
+  });
+
+  test("sign-in: a GitHub return with an error says how to fix it; others get the plain retry line", async () => {
+    const FAILED = "Sign-in didn't finish. Try again.";
+    const GITHUB_HINT = "If you used GitHub, verify your email on GitHub, or pick another sign-in.";
+    const returns = [
+      ["github", "?error=server_error&error_description=Unverified+email", `${FAILED} ${GITHUB_HINT}`],
+      ["github", "#error=server_error&error_code=unexpected_failure&error_description=Unverified+email", `${FAILED} ${GITHUB_HINT}`],
+      ["apple", "#error=access_denied&error_description=cancelled", FAILED],
+      ["google", "?code=bad", FAILED],
+    ];
+    for (const { url, scope, reveal } of SIGN_IN_PAGES) {
+      for (const [id, back, said] of returns) {
+        await fresh();
+        await page.open(base + url);
+        if (reveal) await page.js(reveal);
+        assert.ok(await page.until(`document.querySelectorAll(${JSON.stringify(scope + " [data-provider]")}).length === 3`));
+        await page.js(`document.querySelector(${JSON.stringify(scope + " [data-provider=" + id + "]")}).click()`);
+        assert.ok(await page.until(`${SB_CALLS}.some((c) => c[0] === "signInWithOAuth")`));
+        assert.equal(await page.js("sessionStorage.getItem('ownflow_sign_in_provider')"), id, `${url}: the click is remembered`);
+        // Through about:blank: a fragment-only change on the same page would
+        // be a same-document navigation with no load event.
+        await page.open("about:blank");
+        await page.open(base + url + back);
+        assert.ok(await page.until(`${MESSAGE} === ${JSON.stringify(said)}`), `${url} ${id} ${back}: ${await page.js(MESSAGE)}`);
+        assert.equal(await page.js("location.search + location.hash"), "", `${url}: the error left the address`);
+        assert.equal(await page.js("sessionStorage.getItem('ownflow_sign_in_provider')"), null, `${url}: forgotten once back`);
+        assert.deepEqual(apiCalls(), [], `${url}: no billing call`);
+      }
+    }
+  });
+
+  test("sign-in: a Hide My Email address is named next to 'Signed in as', and an ordinary one isn't", async () => {
+    const RELAY = { access_token: "stub-token", user: { email: "x7k2p9@privaterelay.appleid.com" } };
+    const LINE = "This is an Apple Hide My Email address. If you sign in to the app another way, this is a separate account.";
+    const NOTE = "[...document.querySelectorAll('[data-relay-note]')].map((n) => n.textContent)";
+    for (const [session, want] of [[RELAY, [LINE]], [SESSION, []]]) {
+      const who = session.user.email;
+      // /account and /billing/done: under the signed-in line.
+      for (const url of ["/account", "/billing/done"]) {
+        await fresh({ session });
+        srv.state.stub["GET /billing/status"] = { status: 200, body: { subscription: TRIALING_PRO, trial_available: false, stale: false } };
+        await page.open(base + url);
+        assert.ok(await page.until("!document.querySelector('[data-billing-who]').hidden"), `${url}: signed-in line`);
+        assert.deepEqual(await page.js(NOTE), want, `${url} ${who}`);
+      }
+      // Pricing: in the message, before Continue to checkout, and not twice.
+      await fresh({ session });
+      srv.state.stub["GET /billing/status"] = { status: 200, body: { subscription: null, trial_available: false, stale: false } };
+      await page.open(`${base}/pricing`);
+      await page.js("sessionStorage.setItem('ownflow_pending_checkout', JSON.stringify({ plan_id: 'pro', currency: 'eur' }))");
+      await page.reload();
+      assert.ok(await page.until("document.querySelector('[data-action=continue_checkout]')"), "continue offered");
+      assert.deepEqual(await page.js(NOTE), want, `pricing ${who}`);
+      if (want.length) {
+        assert.ok(
+          await page.js("!!(document.querySelector('[data-billing-message] [data-relay-note]').compareDocumentPosition(document.querySelector('[data-action=continue_checkout]')) & Node.DOCUMENT_POSITION_FOLLOWING)"),
+          "the line comes before the button"
+        );
+      }
+    }
   });
 
   test("sign-in: an unknown provider id starts nothing", async () => {

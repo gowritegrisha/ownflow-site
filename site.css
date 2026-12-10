@@ -1885,8 +1885,8 @@ main .plans > li.is-picked {
 }
 
 /* The sign-in choice (billing.js): Apple, Google and GitHub as secondary
-   buttons, one size, stacked. None is filled: the page's one filled button
-   stays its main action. */
+   buttons, one size, stacked. None is filled in ink: the page's one filled
+   button stays its main action. */
 .sign-in-choice {
   display: grid;
   gap: var(--space-2);
@@ -1897,6 +1897,18 @@ main .plans > li.is-picked {
 .sign-in-choice .btn {
   width: 100%;
   margin-top: 0;
+}
+
+/* Apple's "white with outline" style and Google's light theme: a white
+   fill with an ink outline, ink text and the mark beside it. */
+.sign-in-choice button.btn.btn-provider {
+  border-color: var(--color-ink);
+  background: #fff;
+  color: var(--color-ink);
+}
+
+.sign-in-choice button.btn.btn-provider:hover {
+  background: var(--color-paper);
 }
 
 .btn-provider svg {

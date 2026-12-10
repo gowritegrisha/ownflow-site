@@ -2,7 +2,7 @@
 
 > Ownflow is free, unlimited dictation in every Mac app, and meeting notes without a bot (Apple silicon, macOS 14.4 or later). Speech is turned into text on your Mac. During a call, a small card shows the last lines and answers What to say next, Recap and Follow-up questions. No bot joins the call, and audio is not stored as a file.
 
-Dictation is free and unlimited, and needs no account. Meetings and cloud features need a Google sign-in, with no invitation. Claude Desktop, Claude Code and Cursor can read your Ownflow meetings through a local, read-only MCP server.
+Dictation is free and unlimited, and needs no account. Meetings and cloud features need a sign-in with Google, Apple or GitHub, with no invitation. Claude Desktop, Claude Code and Cursor can read your Ownflow meetings through a local, read-only MCP server.
 
 ## Product
 
