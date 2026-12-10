@@ -21,8 +21,9 @@
 //   and the empty site key becomes Cloudflare's always-pass test key.
 //
 // OWNFLOW_REAL_TURNSTILE=1 adds one case that loads Cloudflare's real api.js
-// with that test key, to show the page's CSP lets the real widget run. It needs
-// the network, and is skipped otherwise.
+// with that test key, to show the page's CSP lets the real widget run, and with
+// the forced-interactive test key, to measure the visible widget in the Mac
+// app's 300 x 65 frame. It needs the network, and is skipped otherwise.
 
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
@@ -42,6 +43,8 @@ const CSP =
   "default-src 'none'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'";
 // Cloudflare's documented test site key that always passes, on any hostname.
 const TEST_KEY = "1x00000000000000000000AA";
+// Cloudflare's documented test site key that always shows the interactive challenge.
+const TEST_KEY_INTERACTIVE = "3x00000000000000000000FF";
 const SOURCE_LINES = {
   parent: 'var MAC_PARENT = "tauri://localhost";',
   key: 'var SITE_KEY = "";',
@@ -443,6 +446,19 @@ describe("captcha page in Chrome", { skip: HAVE_CHROME ? false : `no Chrome at $
     page.problems.length = 0;
   }
 
+  // The value of expression inside the framed captcha page, which runs in its own process.
+  async function inCaptchaFrame(expression) {
+    for (const sessionId of sessions) {
+      const reply = await sendTo(sessionId, "Runtime.evaluate", {
+        expression: `location.href === ${JSON.stringify(`${base}/captcha`)} ? { value: (${expression}) } : null`,
+        returnByValue: true,
+      }).catch(() => null);
+      const result = reply?.result?.value;
+      if (result) return result.value;
+    }
+    throw new Error("no session runs the framed captcha page");
+  }
+
   const turnstileRequests = () => requests.filter((r) => r.url.startsWith("https://challenges.cloudflare.com/"));
   const parentOf = (src, origin = other) => `${origin}/__parent?src=${encodeURIComponent(src)}`;
 
@@ -530,7 +546,7 @@ describe("captcha page in Chrome", { skip: HAVE_CHROME ? false : `no Chrome at $
   });
 
   test(
-    "real Turnstile (OWNFLOW_REAL_TURNSTILE=1): Cloudflare's api.js and widget run under the page's CSP and hand a token, top-level and framed",
+    "real Turnstile (OWNFLOW_REAL_TURNSTILE=1): Cloudflare's api.js and widget run under the page's CSP and hand a token, top-level and framed; the visible widget fits a 300 x 65 frame",
     { skip: REAL_TURNSTILE ? false : "set OWNFLOW_REAL_TURNSTILE=1 to load Cloudflare's real api.js" },
     async () => {
       await fresh({});
@@ -551,6 +567,22 @@ describe("captcha page in Chrome", { skip: HAVE_CHROME ? false : `no Chrome at $
         await page.open(parentOf(`${base}/captcha`));
         assert.ok(await page.until("window.__got.some((m) => m.token)", 30000), "a token reached the framing page");
         for (const m of await page.js("window.__got")) assert.deepEqual([m.origin, m.keys], [base, ["token"]]);
+        assert.deepEqual(await inCaptchaFrame("window.__csp"), [], "no CSP violation in the framed page");
+        assert.deepEqual(offsite, []);
+        // The visible, interactive widget in the Mac app's 300 x 65 frame: 65 px, no overflow.
+        await fresh({ parent: other, key: TEST_KEY_INTERACTIVE });
+        await page.open(parentOf(`${base}/captcha`));
+        const visible = "document.querySelector('#captcha iframe') && document.getElementById('captcha').getBoundingClientRect().height > 0";
+        const end = Date.now() + 30000;
+        while (!(await inCaptchaFrame(`!!(${visible})`).catch(() => false)) && Date.now() < end) await page.wait(100);
+        await page.wait(1000);
+        const size = await inCaptchaFrame(`({
+          widget: Math.round(document.getElementById("captcha").getBoundingClientRect().height),
+          scroll_height: document.documentElement.scrollHeight,
+          scroll_width: document.documentElement.scrollWidth,
+          csp: window.__csp,
+        })`);
+        assert.deepEqual(size, { widget: 65, scroll_height: 65, scroll_width: 300, csp: [] });
         assert.deepEqual(offsite, []);
       } finally {
         real = false;

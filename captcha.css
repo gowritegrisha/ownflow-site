@@ -6,3 +6,10 @@ body {
   padding: 0;
   background: transparent;
 }
+
+/* Turnstile's widget is an inline frame, and a line box adds a gap under it
+   (69 px instead of 65). With no line height the container is the widget's own
+   65 px. */
+#captcha {
+  line-height: 0;
+}
