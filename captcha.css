@@ -1,0 +1,15 @@
+/* The page sits in a 300 x 65 frame under the Mac app's email form, or in the
+   iPhone app's web view. Turnstile's widget is the only thing on it. */
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+
+/* Turnstile's widget is an inline frame, and a line box adds a gap under it
+   (69 px instead of 65). With no line height the container is the widget's own
+   65 px. */
+#captcha {
+  line-height: 0;
+}

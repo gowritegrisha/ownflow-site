@@ -66,3 +66,38 @@ node --test _tests/auth-callback.test.mjs
 ```
 
 It checks the three files, then runs the page in headless Chrome: every state at 1440 and 390 px in both color schemes, and one or more cases named for each rule. A copy of the page that also loads `analytics.js` has to fail it. Without Chrome the browser cases are skipped, and a run that skips them is not a pass.
+
+## Sign-up security check (`captcha`)
+
+The Ownflow apps' email sign-up and log-in can carry a Cloudflare Turnstile token. Turnstile runs on `https://ownflow.ai/captcha` rather than inside an app, and the page gives the app the token and nothing else:
+
+| Item | Value |
+|---|---|
+| Origin the app accepts | `https://ownflow.ai` |
+| Message | `{ "token": "<string>" }`, no other key |
+| Token not empty | A solved check: at most 2048 characters, valid for 300 seconds and for one request |
+| Token empty | The token expired or the check failed (also a timeout or an unsupported browser); the app drops the one it holds |
+| Mac app, which frames the page | `window.parent.postMessage(message, "tauri://localhost")` |
+| iPhone app, which loads it at the top of a web view | `window.webkit.messageHandlers.ownflow_captcha.postMessage(message)` |
+| App to page | Nothing. An app that wants a new token reloads the page |
+
+The rules the page keeps:
+
+1. It acts only when it is framed directly by `tauri://localhost` with nothing above it (`location.ancestorOrigins`), or when it is at the top of a view that has the `ownflow_captcha` handler. For anyone else, a browser tab included, it loads no Turnstile script and renders no widget.
+2. It posts to the named origin `tauri://localhost`, never to `*`, so the browser delivers the message to no other parent.
+3. It loads two scripts, its own `captcha.js` and Turnstile's `api.js`, plus Turnstile's frame. It loads no analytics, no other site script and no font.
+4. The token stays in the call that hands it over: never in the address, storage, a cookie, the DOM (`response-field` is off) or the console.
+5. It is `noindex, nofollow`, no page links to it, and it stays out of `sitemap.xml`.
+6. The widget is `interaction-only` at the normal size (300 × 65), so most people see nothing. `captcha.css` sets `line-height: 0` on its container, so a visible widget is 65 px tall and fits the Mac app's frame.
+7. The site key in `captcha.js` is empty until the production Turnstile site exists, and while it is empty the page does nothing. A site key is public by design; the secret never comes near this repo. The Turnstile site lists only `ownflow.ai` as its hostname, with no `localhost`.
+
+GitHub Pages can't set response headers, so there is no `frame-ancestors` and no CSP header. The CSP is a meta tag, and the frame check and the named target origin stand in for `frame-ancestors`. Anyone can still frame the page or open it: they get an empty page, no widget and no message. A native app of someone else's that loads the page in its own web view with a handler named `ownflow_captcha` gets a token, just as a person who solves the check on ownflow.ai does. So does any Tauri app, because every Tauri app's page on macOS and Linux has the origin `tauri://localhost`, and the frame check can't tell them apart. Both are acceptable: a token is single-use, expires after 300 seconds, only shows that a person solved the check, and holds nothing from anyone's account.
+
+The test, from the repo root:
+
+```
+node --test _tests/captcha.test.mjs
+OWNFLOW_REAL_TURNSTILE=1 node --test --test-name-pattern "real Turnstile" _tests/captcha.test.mjs
+```
+
+The first runs static checks, the message contract against a fake window (where the exact target `tauri://localhost` is checked), and the page in headless Chrome with a fake Turnstile, top-level and framed by allowed and other origins. The second loads Cloudflare's real `api.js`, which needs the network: with the always-pass test key it checks the token and the CSP, top-level and framed, and with the forced-interactive test key it checks that the visible widget is 65 px tall in a 300 × 65 frame. Without Chrome the browser cases are skipped, and a run that skips them is not a pass.
