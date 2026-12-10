@@ -60,7 +60,7 @@
   </header>
   <main id="content">
     <h1>Privacy</h1>
-    <p>Version 2026-12-10.1. This notice covers the free Ownflow app for Mac, which works without an account, and the features that need one: cleanup, rewrite, meeting notes and screen questions. What changed in this version: calendar events on your Mac are now kept until the end of tomorrow, instead of for the next 12 hours. Version 2026-12-09.3 shortened the notice and corrected its description of database backups on 9 Dec 2026. It replaced version 2026-11-29.1, which you may have accepted in the app.</p>
+    <p>Version 2026-12-10.2. This notice covers the free Ownflow app for Mac, which works without an account, and the features that need one: cleanup, rewrite, meeting notes and screen questions. What changed in this version: besides Google, you can sign in with Apple, with GitHub, or with an email address and a password, and Resend sends the emails for email sign-in. It also says that you are responsible for the data of the other people on a call you record, and that Ownflow processes it for you. It replaces version 2026-12-10.1, which you may have accepted in the app and which kept calendar events on your Mac until the end of tomorrow instead of for the next 12 hours.</p>
 
     <nav class="toc" aria-label="On this page">
       <ol>
@@ -98,7 +98,8 @@
       <div class="fold-body">
         <p>With an account, the app does these things, each when you use it, turn it on or, for product events, leave it on. The lawful basis is contract with you, unless a line says otherwise.</p>
         <ul>
-          <li>Sign you in with Google and keep your account.</li>
+          <li>Sign you in with Google, Apple or GitHub, or with your email address and a password, and keep your account. Google, Apple and GitHub confirm your address themselves, so Ownflow sends no email for them.</li>
+          <li>If you use email sign-in, send you account emails: a link and a code to confirm your address when you sign up, and a password reset link when you ask for one. They come from no-reply@mail.ownflow.ai. Ownflow sends no marketing email. If someone else types your address and you get an email you didn't ask for, ignore it.</li>
           <li>Clean up dictation text and rewrite selected text when you are online. The text is sent for that request and not stored. The saved dictation record holds timing, length, language and the receiving app, not the words.</li>
           <li>Record a call you start, transcribe it and draft notes. The audio is sent for transcription and not stored as a file. The transcript, notes, title, speaker names and typed notes are stored with your account.</li>
           <li>Help with a call from the meeting card: it sends the last 20 minutes of the transcript at most and, with "Include screen", a picture of the window in front.</li>
@@ -109,7 +110,7 @@
           <li>Notice a Zoom, Meet, Teams or Slack call and ask whether to record it. This is off until you turn it on, and recording never starts by itself.</li>
           <li>Let an AI agent on your Mac, such as Claude Desktop or Cursor, read your meetings. It is off until you connect one. Agents can only read, can't hear audio, and see the other people's words only if you allow it. The app lists every read, and you can remove an agent at any time.</li>
         </ul>
-        <p>Recording a call is your own choice, and you tell the other people on the call that you are recording, because the app doesn't. It shows a recording indicator and lets you pause, stop and discard, or drop the other person's channel.</p>
+        <p>Recording a call is your own choice, and you tell the other people on the call that you are recording, because the app doesn't. You are responsible for their data and ask for their consent. Ownflow processes it for you. The app shows a recording indicator and lets you pause, stop and discard, or drop the other person's channel.</p>
       </div>
     </details>
 
@@ -153,8 +154,16 @@
               <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Your sign-in (openid, email, profile). If you connect Google Calendar, your Mac reads it from Google directly, not through Ownflow's server. Not pinned to a region.</span></td>
             </tr>
             <tr>
+              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://www.apple.com/legal/privacy/">Apple</a></span></th>
+              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Your sign-in, if you choose Apple. Apple shares a stable user id and your email address, or a relay address if you choose Hide My Email, and your name if you allow it. Mail to a relay address goes through Apple. Not pinned to a region.</span></td>
+            </tr>
+            <tr>
               <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub</a></span></th>
-              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Your IP address and the request when you download the app, an update or a speech model, or visit this website. It can also hold encrypted backup copies of the database. Not pinned to a region.</span></td>
+              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Your sign-in, if you choose GitHub: GitHub shares your username, display name, avatar address and verified email addresses. Your IP address and the request when you download the app, an update or a speech model, or visit this website. It can also hold encrypted backup copies of the database. Not pinned to a region.</span></td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://resend.com/legal/privacy-policy">Resend</a></span></th>
+              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">The emails for email sign-in: your address and the message, with its one-time link and code. Sent from Ireland and stored in the United States. Open and click tracking are off.</span></td>
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://posthog.com/privacy">PostHog</a></span></th>
@@ -180,6 +189,14 @@
             </tr>
           </thead>
           <tbody>
+            <tr>
+              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Your account and sign-in details</span></th>
+              <td><span class="cell-label">Kept for</span><span class="cell-value">Until you delete the account. An email sign-up that is never confirmed stays for now; ask support to remove it.</span></td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Account emails at Resend</span></th>
+              <td><span class="cell-label">Kept for</span><span class="cell-value">30 days, Resend's period. Deleting your account doesn't shorten it.</span></td>
+            </tr>
             <tr>
               <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Transcript text</span></th>
               <td><span class="cell-label">Kept for</span><span class="cell-value">90 days, or sooner if you delete the meeting.</span></td>
@@ -232,7 +249,7 @@
         <p>You can ask for access, correction, deletion, restriction, a copy, and to object. You can also complain to a supervisory authority.</p>
         <ul>
           <li>Delete a meeting in the app. Stop and discard drops that recording.</li>
-          <li>Export or delete your whole account in the app, in Settings, on the connection screen. Deletion asks you to type <code>delete</code> and sign in with Google again. Backup copies made before you delete can still hold your data. Other Macs are not erased from the Mac where you delete.</li>
+          <li>Export or delete your whole account in the app, in Settings, on the connection screen. Deletion asks you to type <code>delete</code> and sign in again the same way: with Google, Apple or GitHub, or with your password for an email account. If you signed in with Apple, you can also remove Ownflow from your Apple ID, under Sign in with Apple in your Apple ID settings. Backup copies made before you delete can still hold your data. Other Macs are not erased from the Mac where you delete.</li>
           <li>For anything else, use the <a href="support.html">support page</a>. Other people on a call ask you, the person who recorded.</li>
         </ul>
       </div>
