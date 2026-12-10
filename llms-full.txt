@@ -125,7 +125,7 @@ The app shows your last 30 days on Free. Pro keeps your full history for as long
 
 ### How do I buy Pro?
 
-Download Ownflow and start in the Mac app. Buying Pro signs you in with Google: use the same Google account as in the Mac app, so Pro lands on your account. Payment runs through Stripe.
+Download Ownflow and start in the Mac app. Buying Pro asks you to sign in with Apple, Google or GitHub: use the same sign-in as in the Mac app, so Pro lands on your account. Payment runs through Stripe.
 
 ### Can I cancel? Do you refund?
 

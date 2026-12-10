@@ -1884,6 +1884,31 @@ main .plans > li.is-picked {
   cursor: progress;
 }
 
+/* The sign-in choice (billing.js): Apple, Google and GitHub as secondary
+   buttons, one size, stacked. None is filled: the page's one filled button
+   stays its main action. */
+.sign-in-choice {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 22rem;
+  margin-top: var(--space-3);
+}
+
+.sign-in-choice .btn {
+  width: 100%;
+  margin-top: 0;
+}
+
+.btn-provider svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.sign-in-choice .fine {
+  margin: 0;
+}
+
 .plan-box {
   padding: var(--space-4);
   border: 1px solid var(--color-line);
