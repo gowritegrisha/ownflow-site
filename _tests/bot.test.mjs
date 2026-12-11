@@ -149,7 +149,7 @@ describe("the processor terms list Recall.ai", () => {
   const row = dpa.match(RECALL_ROW)?.[0] ?? "";
 
   test("a new version that says what changed", () => {
-    assert.match(dpa, /<p>Version 2026-12-11\.1\./);
+    assert.match(dpa, /<p>Version \d{4}-\d{2}-\d{2}\.\d+\. These terms are part of/);
     assert.match(dpa, /What changed in this version: [^<]*Recall\.ai joins the sub-processors, for the bot only\./);
   });
 
@@ -160,8 +160,11 @@ describe("the processor terms list Recall.ai", () => {
     start.setUTCDate(start.getUTCDate() + 14);
     const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
     const written = `${start.getUTCDate()} ${MONTHS[start.getUTCMonth()]} ${start.getUTCFullYear()}`;
-    assert.match(dpa, new RegExp(`Recall\\.ai receives call data from ${written} at the earliest, 14 days after this version was published\\.`));
-    assert.match(row, new RegExp(`From ${written} at the earliest, runs the meeting bot`));
+    assert.match(
+      dpa,
+      new RegExp(`Recall\\.ai receives your call data from ${written} at the earliest, 14 days after this version was published\\. Before that date, the bot goes only to Ownflow's own test calls\\.`)
+    );
+    assert.match(row, new RegExp(`From ${written} at the earliest, runs the meeting bot in a Google Meet call you send it to\\. Before that date, only in Ownflow's own test calls\\.`));
     assert.equal([...dpa.matchAll(/\d{1,2} (January|February|March|April|May|June|July|August|September|October|November|December) \d{4}/g)].length, 2, "no other date to keep in step");
   });
 
