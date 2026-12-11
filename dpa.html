@@ -60,16 +60,18 @@
   </header>
   <main id="content">
     <h1>Processor terms</h1>
-    <p>Version 2026-12-10.1. These terms are part of the <a href="terms.html">terms of use</a>. They cover the personal data of the other people on calls you record with Ownflow. "Ownflow" means the operator of Ownflow, a sole trader in Spain, and the <a href="legal.html">legal page</a> says how to reach them. "You" means the person whose Ownflow account makes the recording. They apply whenever you record a call with an account. You don't have to sign anything. Where the GDPR makes you the controller of the other people's data, these terms are the contract between you and Ownflow that Article 28 of the GDPR asks for.</p>
+    <p>Version 2026-12-11.1. These terms are part of the <a href="terms.html">terms of use</a>. They cover the personal data of the other people on calls you record with Ownflow, or send Ownflow's meeting bot to. "Ownflow" means the operator of Ownflow, a sole trader in Spain, and the <a href="legal.html">legal page</a> says how to reach them. "You" means the person whose Ownflow account makes the recording. They apply whenever you record a call with an account or send the meeting bot. You don't have to sign anything. Where the GDPR makes you the controller of the other people's data, these terms are the contract between you and Ownflow that Article 28 of the GDPR asks for.</p>
+    <p>What changed in this version: the terms now cover the meeting bot, which you can send to a Google Meet call you can't attend, and Recall.ai joins the sub-processors, for the bot only. Version 2026-12-10.1 was the first.</p>
 
     <h2>Who decides</h2>
     <p>For the other people on a call you record, you are the controller. You decide whether to record and what for, you tell them, and you get their consent where the law asks for it. Ownflow processes their data only for you, as your processor. If you record for an employer or a client, make sure they allow it. For your own data, such as your account and what you say, the <a href="privacy.html">privacy notice</a> applies instead. If you record a purely personal call, the GDPR may not apply to you, and Ownflow handles the call the same way.</p>
+    <p>The same holds for a call you send the meeting bot to. The bot tells the people in the call that it is there, links them to <a href="bot.html">a page about it</a>, and transcribes nothing until someone in the call replies "ok" in the chat. Anyone in the call can make it leave by typing "Ownflow, leave", and it then deletes what it noted in that call. You are still the one who has to tell them and get their consent where the law asks for it.</p>
 
     <h2>What Ownflow processes</h2>
     <dl class="facts">
       <div>
         <dt>Subject</dt>
-        <dd>Calls you record with the Ownflow app, and what Ownflow makes from them.</dd>
+        <dd>Calls you record with the Ownflow app, calls you send the meeting bot to, and what Ownflow makes from them.</dd>
       </div>
       <div>
         <dt>Purpose</dt>
@@ -81,7 +83,7 @@
       </div>
       <div>
         <dt>Data</dt>
-        <dd>Their voices, what they say (the transcript), their names if you or the app label the speakers, notes made from the call, and a picture of a window when you choose to send one, which can show people on the call. A call can hold anything people say, sensitive data included. Ownflow doesn't look for it or treat it differently.</dd>
+        <dd>Their voices, what they say (the transcript), their names if you or the app label the speakers, notes made from the call, and a picture of a window when you choose to send one, which can show people on the call. With the meeting bot, also the call's chat messages and who joins, which the bot reads to know when to start and when to leave. A call can hold anything people say, sensitive data included. Ownflow doesn't look for it or treat it differently.</dd>
       </div>
       <div>
         <dt>Duration</dt>
@@ -90,7 +92,7 @@
     </dl>
 
     <h2>Your instructions</h2>
-    <p>Ownflow processes the data only on your instructions. Your instructions are these terms and what you do in the app: record, pause, stop and discard, delete, export, connect an agent, and the settings you choose. If a law makes Ownflow process the data in some other way, Ownflow tells you first, unless that law forbids it. If Ownflow thinks one of your instructions breaks data protection law, it tells you.</p>
+    <p>Ownflow processes the data only on your instructions. Your instructions are these terms and what you do in the app: record, pause, stop and discard, send the meeting bot or bring it back, delete, export, connect an agent, and the settings you choose. If a law makes Ownflow process the data in some other way, Ownflow tells you first, unless that law forbids it. If Ownflow thinks one of your instructions breaks data protection law, it tells you.</p>
 
     <h2>Confidentiality</h2>
     <p>Ownflow is run by one person. On Ownflow's side, only that person can reach the data, and only to run the service, to fix a problem, or when you ask for help. Anyone who later gets access for Ownflow will be bound to keep it confidential.</p>
@@ -122,8 +124,13 @@
         </tr>
         <tr>
           <th scope="row"><span class="cell-label">Provider</span><span class="cell-value">Deepgram</span></th>
-          <td><span class="cell-label">What it does with call data</span><span class="cell-value">Turns meeting audio into text. Ownflow asks it not to use the audio to improve its models.</span></td>
+          <td><span class="cell-label">What it does with call data</span><span class="cell-value">Turns meeting audio into text, the meeting bot's included, which reaches it through Recall.ai. Ownflow asks it not to use the audio to improve its models.</span></td>
           <td><span class="cell-label">Where, and the contract</span><span class="cell-value">Ownflow uses Deepgram's EU host. Deepgram's policy also mentions US servers. Ownflow has no data processing addendum with Deepgram yet, and Deepgram's terms include none, so no standard contractual clauses are in place with it.</span></td>
+        </tr>
+        <tr>
+          <th scope="row"><span class="cell-label">Provider</span><span class="cell-value">Recall.ai</span></th>
+          <td><span class="cell-label">What it does with call data</span><span class="cell-value">Runs the meeting bot in a Google Meet call you send it to. It reads the call's chat and sees who joins. After someone in the call replies "ok", it passes the call's audio to Deepgram and the text back to Ownflow.</span></td>
+          <td><span class="cell-label">Where, and the contract</span><span class="cell-value">Recall.ai's EU region, in Frankfurt. Ownflow has no data processing addendum with Recall.ai yet, so no standard contractual clauses are in place with it.</span></td>
         </tr>
         <tr>
           <th scope="row"><span class="cell-label">Provider</span><span class="cell-value">Groq</span></th>
@@ -158,7 +165,7 @@
     <p>If you ask <a href="mailto:support@ownflow.ai">support@ownflow.ai</a>, Ownflow answers in writing and shares the documents that show how it keeps these terms, such as the providers' terms and transfer safeguards. If that doesn't settle your question, or a supervisory authority asks, Ownflow allows an inspection by you or an auditor you choose, on reasonable notice, under confidentiality and at your cost.</p>
 
     <h2>Transfers outside the EU</h2>
-    <p>Some providers process data in the United States. For Supabase, Groq and Anthropic, the EU standard contractual clauses in their data processing addenda cover the transfer. Ownflow has no such clauses with Deepgram, and has not checked any for GitHub's encrypted copies.</p>
+    <p>Some providers process data in the United States. For Supabase, Groq and Anthropic, the EU standard contractual clauses in their data processing addenda cover the transfer. Ownflow has no such clauses with Deepgram or Recall.ai, and has not checked any for GitHub's encrypted copies.</p>
 
     <h2>Everything else</h2>
     <p>The <a href="terms.html">terms of use</a> cover everything else, including the law that applies. Where they and these terms differ about call data, these terms win. When these terms change, the new version is on this page with a new version number.</p>
