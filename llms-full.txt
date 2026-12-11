@@ -16,13 +16,13 @@ Dictation in every Mac app, and meeting notes without a bot. Mac with Apple sili
 
 Hold Option+Space in any Mac app, say what you want to write, and let go. Speech is turned into text on your Mac, and your audio never leaves it. Dictation is free, with no word limit, and needs no account.
 
-Turn on cleanup, and Ownflow drops the ums, keeps only your correction and fixes the punctuation. The recognized text is sent for cleanup and isn't stored. Ownflow can also rewrite text you select: the text is sent to produce the rewrite. Cleanup and rewrite need a Google sign-in, and they are part of Pro once billing starts.
+Turn on cleanup, and Ownflow drops the ums, keeps only your correction and fixes the punctuation. The recognized text is sent for cleanup and isn't stored. Ownflow can also rewrite text you select: the text is sent to produce the rewrite. Cleanup and rewrite need a sign-in with Google, Apple or GitHub, and they are part of Pro once billing starts.
 
 Ownflow's speech models cover about 100 languages. Add names, products and jargon to your dictionary, and Ownflow spells them your way.
 
 ## Meeting notes without a bot
 
-Ownflow records the call from your Mac. Nothing joins the call, so nobody sees a guest, and you tell the people on it that you're recording. Meetings need a Google sign-in.
+Ownflow records the call from your Mac. Nothing joins the call, so nobody sees a guest, and you tell the people on it that you're recording. Meetings need a sign-in with Google, Apple or GitHub.
 
 - With Calendar on, a card offers to record a minute before a call starts. Nothing starts until you click, and Ownflow never changes your calendar.
 - During the call, a small card shows the last lines and who said them. Ask it what to say next, for a recap or for follow-up questions. The answer stays on the card and is never pasted or sent.
@@ -125,7 +125,7 @@ The app shows your last 30 days on Free. Pro keeps your full history for as long
 
 ### How do I buy Pro?
 
-Download Ownflow and start in the Mac app. Buying Pro signs you in with Google: use the same Google account as in the Mac app, so Pro lands on your account. Payment runs through Stripe.
+Download Ownflow and start in the Mac app. Buying Pro asks you to sign in with Apple, Google or GitHub: use the same sign-in as in the Mac app, so Pro lands on your account. Payment runs through Stripe.
 
 ### Can I cancel? Do you refund?
 
@@ -156,7 +156,7 @@ Try questions like these:
 - Which calls mentioned the lease?
 - Turn yesterday's call into tickets.
 
-Meetings and cloud features need a Google sign-in.
+Meetings and cloud features need a sign-in with Google, Apple or GitHub.
 
 ## What agents can do
 
@@ -181,7 +181,7 @@ That is the whole list. Agents can't change anything, start or stop a recording,
 
 ## Set it up
 
-1. Open Ownflow, go to Settings → Agents. and turn on Ownflow for agents. Sign in with Google first if you haven't.
+1. Open Ownflow, go to Settings → Agents. and turn on Ownflow for agents. Sign in with Google, Apple or GitHub first if you haven't.
 2. Choose whether agents may read the other people's words.
 3. Add a client. Ownflow shows a ready snippet with your client id and the path to the app. Copy it.
 4. Paste it into your client, as shown below.
@@ -233,7 +233,7 @@ Open `~/.cursor/mcp.json` and add the same entry as for Claude Desktop. Save the
 - "Ownflow is not running." Ownflow tries to start itself and waits up to 10 seconds. If it still fails, open Ownflow and try again.
 - "Ownflow for agents is off." Turn it on in Settings → Agents.
 - "This connection was removed." Add the client again in Settings → Agents and paste the new snippet.
-- "Sign in to Ownflow to share meetings." Sign in with Google in Ownflow.
+- "Sign in to Ownflow to share meetings." Sign in with Google, Apple or GitHub in Ownflow.
 
 Ownflow for Mac. Apple silicon, macOS 14.4+. Dictation is free.
 
@@ -259,7 +259,7 @@ Still on the 0.2.0 test build? It can't update itself, so download this one and 
 
 ## Meetings and the cloud
 
-Sign in with Google in Ownflow to turn on meeting notes, cleanup and rewrite. No invitation is needed while the test is open, and the test has room for 100 people.
+Sign in with Google, Apple or GitHub in Ownflow to turn on meeting notes, cleanup and rewrite. No invitation is needed while the test is open, and the test has room for 100 people.
 
 You tell the other people. The app doesn't.
 

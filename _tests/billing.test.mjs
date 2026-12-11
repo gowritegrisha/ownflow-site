@@ -66,6 +66,15 @@ window.supabase = {
 `;
 
 const SB_CALLS = "(window.__sb ? window.__sb.calls : [])";
+// The provider buttons the page shows, in order (billing.js PROVIDERS).
+const PROVIDERS_SHOWN = "[...document.querySelectorAll('[data-sign-in-choice] [data-provider]')].map((b) => b.getAttribute('data-provider'))";
+// What each provider button sends: its provider, the page as redirectTo, and
+// scopes for Google only (Supabase asks Apple and GitHub for its defaults).
+const EXPECTED_SIGN_INS = (base, pagePath) => [
+  { provider: "apple", options: { redirectTo: base + pagePath } },
+  { provider: "google", options: { redirectTo: base + pagePath, scopes: "openid email profile" } },
+  { provider: "github", options: { redirectTo: base + pagePath } },
+];
 const MESSAGE = "(document.querySelector('[data-billing-message]:not([hidden])')?.textContent || '')";
 const ANALYTICS_STUB = `
 window.__events = [];
@@ -77,6 +86,27 @@ window.ownflowAnalytics = {
   },
 };
 `;
+
+// For the /on/ copy, where analytics.js is switched on and the visitor has
+// allowed it: a stand-in for PostHog's script that records every call with
+// the address the page had at that moment.
+const FAKE_POSTHOG = `
+window.__ph = [];
+window.posthog = {
+  __loaded: false,
+  init(key, config) {
+    window.__ph.push(["init", location.href]);
+    this.__loaded = true;
+    if (config.loaded) config.loaded(this);
+    if (config.capture_pageview) setTimeout(() => this.capture("$pageview", {}), 1);
+  },
+  capture(name, properties) { window.__ph.push(["capture", location.href, name, properties || {}, document.referrer]); },
+  register_for_session(properties) { window.__ph.push(["register_for_session", location.href, properties]); },
+  opt_out_capturing() {},
+  set_config() {},
+};
+`;
+const CONSENT_VERSION = Number(/const CONSENT_VERSION = (\d+);/.exec(fs.readFileSync(path.join(SITE, "analytics.js"), "utf8"))[1]);
 
 const TRIALING_PRO = {
   plan_id: "pro",
@@ -114,6 +144,23 @@ function copySite(dest, port) {
   fs.writeFileSync(file, text);
 }
 
+// The same copy with analytics.js switched on and pointed at this server's
+// /ph, served under /on/.
+function copySiteWithAnalytics(dest, port) {
+  copySite(dest, port);
+  const file = path.join(dest, "analytics.js");
+  let text = fs.readFileSync(file, "utf8");
+  const swaps = [
+    [/posthog_key: "[^"]*",/g, 'posthog_key: "phc_test_key",'],
+    [/posthog_api_host: "https:\/\/eu\.i\.posthog\.com",/g, `posthog_api_host: "http://127.0.0.1:${port}/ph",`],
+  ];
+  for (const [from, to] of swaps) {
+    assert.equal((text.match(from) || []).length, 1, `analytics.js: expected one ${from}`);
+    text = text.replace(from, to);
+  }
+  fs.writeFileSync(file, text);
+}
+
 function startServer(getRoot) {
   const log = [];
   const state = { mode: "stub", stub: {}, prodRoutes: new Set() };
@@ -127,6 +174,17 @@ function startServer(getRoot) {
         log.push({ event: JSON.parse(body) });
         res.writeHead(204);
         res.end();
+        return;
+      }
+      if (url.pathname.startsWith("/ph/")) {
+        log.push({ method: req.method, path: url.pathname + url.search, referer: req.headers.referer || "", body });
+        if (url.pathname === "/ph/static/array.js") {
+          res.writeHead(200, { "content-type": TYPES[".js"], "access-control-allow-origin": "*" });
+          res.end(FAKE_POSTHOG);
+        } else {
+          res.writeHead(204, { "access-control-allow-origin": "*" });
+          res.end();
+        }
         return;
       }
       if (url.pathname === "/sb/supabase.js") {
@@ -312,6 +370,7 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
     root = fs.mkdtempSync(path.join(os.tmpdir(), "ownflow-billing-site-"));
     srv = await startServer(() => root);
     copySite(root, srv.port);
+    copySiteWithAnalytics(path.join(root, "on"), srv.port);
     base = `http://127.0.0.1:${srv.port}`;
     chrome = await launchChrome("ownflow-billing-chrome-");
     page = chrome.page;
@@ -366,6 +425,241 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
 
   const SESSION = { access_token: "stub-token", user: { email: "name@example.com" } };
   const apiCalls = () => srv.log.filter((r) => r.path && r.path.startsWith("/api/"));
+
+  /**
+   * Opens `pageUrl` signed out once per provider, waits for the choice inside
+   * `scope` (after `reveal` runs, if given), clicks that provider's button and
+   * returns what each click passed to signInWithOAuth, in the page's order.
+   */
+  async function signInEachProvider(pageUrl, scope, reveal) {
+    const sent = [];
+    for (const id of ["apple", "google", "github"]) {
+      await fresh();
+      await page.open(base + pageUrl);
+      if (reveal) await page.js(reveal);
+      assert.ok(await page.until(`document.querySelectorAll(${JSON.stringify(scope + " [data-provider]")}).length === 3`), `${pageUrl}: three buttons`);
+      assert.deepEqual(await page.js(PROVIDERS_SHOWN), ["apple", "google", "github"], `${pageUrl}: Apple, Google, GitHub`);
+      await page.js(`document.querySelector(${JSON.stringify(scope + " [data-provider=" + id + "]")}).click()`);
+      assert.ok(await page.until(`${SB_CALLS}.some((c) => c[0] === "signInWithOAuth")`), `${pageUrl}: ${id} started`);
+      const calls = (await page.js(SB_CALLS)).filter((c) => c[0] === "signInWithOAuth");
+      assert.equal(calls.length, 1, `${pageUrl}: one sign-in per click`);
+      sent.push(calls[0][1]);
+      assert.deepEqual(apiCalls(), [], `${pageUrl}: no billing call before the sign-in`);
+    }
+    return sent;
+  }
+
+  // Each page that offers sign-in, and how its choice is reached.
+  const SIGN_IN_PAGES = [
+    { place: "pricing", url: "/pricing", path: "/pricing", scope: "[data-billing-message]", reveal: "document.querySelector('[data-checkout=pro]').click()" },
+    { place: "account", url: "/account", path: "/account", scope: "[data-account-signed-out]" },
+    { place: "billing_done", url: "/billing/done", path: "/billing/done", scope: "[data-done-sign-in]" },
+  ];
+
+  test("sign-in: every prompt shows Continue with Apple, Google and GitHub alike, none of them filled, with inline marks", async () => {
+    for (const { place, url, scope, reveal } of SIGN_IN_PAGES) {
+      await fresh();
+      await page.open(base + url);
+      if (reveal) await page.js(reveal);
+      assert.ok(await page.until(`document.querySelectorAll(${JSON.stringify(scope + " [data-provider]")}).length === 3`), `${place}: three buttons`);
+      const buttons = await page.js(`[...document.querySelectorAll(${JSON.stringify(scope + " [data-provider]")})].map((b) => {
+        const box = b.getBoundingClientRect();
+        const mark = b.querySelector('svg');
+        return {
+          text: b.textContent,
+          cls: b.className,
+          action: b.getAttribute('data-action'),
+          cta: b.getAttribute('data-cta-id'),
+          type: b.getAttribute('type'),
+          mark: !!mark && mark.getAttribute('aria-hidden') === 'true' && Math.round(mark.getBoundingClientRect().width),
+          size: [Math.round(box.width), Math.round(box.height)],
+        };
+      })`);
+      assert.deepEqual(
+        buttons.map((b) => [b.text, b.cls, b.action, b.cta, b.type, b.mark]),
+        [
+          ["Continue with Apple", "btn btn-secondary btn-provider", "sign_in", `${place}-sign_in_apple`, "button", 16],
+          ["Continue with Google", "btn btn-secondary btn-provider", "sign_in", `${place}-sign_in_google`, "button", 16],
+          ["Continue with GitHub", "btn btn-secondary btn-provider", "sign_in", `${place}-sign_in_github`, "button", 16],
+        ],
+        `${place}: labels, order, style and CTA ids`
+      );
+      assert.equal(new Set(buttons.map((b) => b.size.join("x"))).size, 1, `${place}: one size: ${JSON.stringify(buttons.map((b) => b.size))}`);
+      assert.deepEqual(
+        await page.js(`[...document.querySelectorAll(${JSON.stringify(scope + " [data-provider]")})].map((b) => getComputedStyle(b).backgroundColor)`),
+        ["rgb(255, 255, 255)", "rgb(255, 255, 255)", "rgb(255, 255, 255)"],
+        `${place}: white fill, as Apple's outlined style and Google's light theme`
+      );
+      assert.equal(
+        await page.js("document.querySelector('main').querySelectorAll('p div, p p, p [data-sign-in-choice]').length"),
+        0,
+        `${place}: no block inside a <p>`
+      );
+      assert.ok(buttons[0].size[1] >= 40, `${place}: the site's control height`);
+      assert.equal(
+        await page.js(`document.querySelector(${JSON.stringify(scope + " [data-sign-in-choice] .fine")}).textContent`),
+        "Use the same sign-in each time. A different email address makes a separate account.",
+        `${place}: the line under the buttons`
+      );
+      assert.doesNotMatch(await page.js("document.querySelector('main').textContent"), /Sign in with Google|Google account/, `${place}: no Google-only line`);
+      const foreign = await page.js(
+        "performance.getEntriesByType('resource').map((e) => e.name).filter((n) => !n.startsWith(location.origin))"
+      );
+      assert.deepEqual(foreign, [], `${place}: the marks fetch nothing`);
+      assert.deepEqual(page.problems, [], `${place}: no console problems`);
+    }
+  });
+
+  test("sign-in: on pricing each provider sends its own id and comes back to /pricing", async () => {
+    const pricing = SIGN_IN_PAGES[0];
+    assert.deepEqual(await signInEachProvider(pricing.url, pricing.scope, pricing.reveal), EXPECTED_SIGN_INS(base, "/pricing"));
+  });
+
+  test("sign-in: a hostile query or fragment never reaches redirectTo", async () => {
+    // A change that forwards the query, the fragment or a next/redirect_to
+    // value would send the browser off ownflow.ai after the sign-in.
+    const HOSTILE = "?next=https://evil.example&redirect_to=//evil.example#redirect_to=https://evil.example";
+    for (const { url, path: pagePath, scope, reveal } of SIGN_IN_PAGES) {
+      assert.deepEqual(await signInEachProvider(url + HOSTILE, scope, reveal), EXPECTED_SIGN_INS(base, pagePath), `${url}: redirectTo is the page`);
+    }
+  });
+
+  test("sign-in: a GitHub return with an error says how to fix it; others get the plain retry line", async () => {
+    const FAILED = "Sign-in didn't finish. Try again.";
+    const GITHUB_HINT = "If you used GitHub, verify your email on GitHub, or pick another sign-in.";
+    const returns = [
+      ["github", "?error=server_error&error_description=Unverified+email", `${FAILED} ${GITHUB_HINT}`],
+      ["github", "#error=server_error&error_code=unexpected_failure&error_description=Unverified+email", `${FAILED} ${GITHUB_HINT}`],
+      ["apple", "#error=access_denied&error_description=cancelled", FAILED],
+      ["google", "?code=bad", FAILED],
+    ];
+    for (const { url, scope, reveal } of SIGN_IN_PAGES) {
+      for (const [id, back, said] of returns) {
+        await fresh();
+        await page.open(base + url);
+        if (reveal) await page.js(reveal);
+        assert.ok(await page.until(`document.querySelectorAll(${JSON.stringify(scope + " [data-provider]")}).length === 3`));
+        await page.js(`document.querySelector(${JSON.stringify(scope + " [data-provider=" + id + "]")}).click()`);
+        assert.ok(await page.until(`${SB_CALLS}.some((c) => c[0] === "signInWithOAuth")`));
+        assert.equal(await page.js("sessionStorage.getItem('ownflow_sign_in_provider')"), id, `${url}: the click is remembered`);
+        // Through about:blank: a fragment-only change on the same page would
+        // be a same-document navigation with no load event.
+        await page.open("about:blank");
+        await page.open(base + url + back);
+        assert.ok(await page.until(`${MESSAGE} === ${JSON.stringify(said)}`), `${url} ${id} ${back}: ${await page.js(MESSAGE)}`);
+        assert.equal(await page.js("location.search + location.hash"), "", `${url}: the error left the address`);
+        assert.equal(await page.js("sessionStorage.getItem('ownflow_sign_in_provider')"), null, `${url}: forgotten once back`);
+        assert.deepEqual(apiCalls(), [], `${url}: no billing call`);
+      }
+    }
+  });
+
+  test("sign-in: a Hide My Email address is named next to 'Signed in as', and an ordinary one isn't", async () => {
+    const RELAY = { access_token: "stub-token", user: { email: "x7k2p9@privaterelay.appleid.com" } };
+    const LINE = "This is an Apple Hide My Email address. If you sign in to the app another way, this is a separate account.";
+    const NOTE = "[...document.querySelectorAll('[data-relay-note]')].map((n) => n.textContent)";
+    for (const [session, want] of [[RELAY, [LINE]], [SESSION, []]]) {
+      const who = session.user.email;
+      // /account and /billing/done: under the signed-in line.
+      for (const url of ["/account", "/billing/done"]) {
+        await fresh({ session });
+        srv.state.stub["GET /billing/status"] = { status: 200, body: { subscription: TRIALING_PRO, trial_available: false, stale: false } };
+        await page.open(base + url);
+        assert.ok(await page.until("!document.querySelector('[data-billing-who]').hidden"), `${url}: signed-in line`);
+        assert.deepEqual(await page.js(NOTE), want, `${url} ${who}`);
+      }
+      // Pricing: in the message, before Continue to checkout, and not twice.
+      await fresh({ session });
+      srv.state.stub["GET /billing/status"] = { status: 200, body: { subscription: null, trial_available: false, stale: false } };
+      await page.open(`${base}/pricing`);
+      await page.js("sessionStorage.setItem('ownflow_pending_checkout', JSON.stringify({ plan_id: 'pro', currency: 'eur' }))");
+      await page.reload();
+      assert.ok(await page.until("document.querySelector('[data-action=continue_checkout]')"), "continue offered");
+      assert.deepEqual(await page.js(NOTE), want, `pricing ${who}`);
+      if (want.length) {
+        assert.ok(
+          await page.js("!!(document.querySelector('[data-billing-message] [data-relay-note]').compareDocumentPosition(document.querySelector('[data-action=continue_checkout]')) & Node.DOCUMENT_POSITION_FOLLOWING)"),
+          "the line comes before the button"
+        );
+      }
+    }
+  });
+
+  test("sign-in: an unknown provider id starts nothing", async () => {
+    await fresh();
+    await page.open(`${base}/account`);
+    assert.ok(await page.until("document.querySelectorAll('[data-provider]').length === 3"));
+    await page.js("const b = document.querySelector('[data-provider=github]'); b.setAttribute('data-provider', 'gitlab'); b.click();");
+    assert.ok(await page.until(`${MESSAGE}.includes("Sign-in didn't finish")`), "says it didn't start");
+    assert.deepEqual((await page.js(SB_CALLS)).filter((c) => c[0] === "signInWithOAuth"), []);
+  });
+
+  test("sign-in with analytics allowed: the clicks send only CTA ids, and no code, state or token reaches PostHog", async () => {
+    const CODE = "secretcode123";
+    const STATE = "secretstate456";
+    for (const { place, url, scope, reveal } of SIGN_IN_PAGES) {
+      await fresh();
+      srv.state.stub["GET /billing/status"] = { status: 200, body: { subscription: TRIALING_PRO, trial_available: false, stale: false } };
+      await page.open(`${base}/on/terms.html`);
+      await page.js(
+        `localStorage.setItem('ownflow_analytics_consent', JSON.stringify({ choice: 'granted', version: ${CONSENT_VERSION}, saved_at: new Date().toISOString() }))`
+      );
+      await page.open(`${base}/on${url}`);
+      if (reveal) await page.js(reveal);
+      assert.ok(await page.until(`document.querySelectorAll(${JSON.stringify(scope + " [data-provider]")}).length === 3`), `${place}: three buttons`);
+      assert.ok(await page.until("(window.__ph || []).some((c) => c[0] === 'init')"), `${place}: PostHog started`);
+      for (const id of ["apple", "google", "github"]) {
+        await page.js(`document.querySelector(${JSON.stringify(scope + " [data-provider=" + id + "]")}).click()`);
+      }
+      assert.ok(await page.until(`${SB_CALLS}.filter((c) => c[0] === "signInWithOAuth").length === 3`), `${place}: three sign-ins started`);
+      assert.deepEqual(
+        (await page.js("window.__ph")).filter((c) => c[0] === "capture" && c[2] === "cta_click" && /-sign_in_/.test(c[3].cta_id)).map((c) => c[3]),
+        ["apple", "google", "github"].map((id) => ({ cta_id: `${place}-sign_in_${id}` })),
+        `${place}: one cta_click per button, with its CTA id and nothing else`
+      );
+      const before = JSON.stringify(await page.js("window.__ph"));
+
+      // Back from the provider with a code (and a state, which Supabase doesn't
+      // send but another flow might). On pricing the plan waits for a click.
+      if (place === "pricing") {
+        srv.state.stub["GET /billing/status"] = { status: 200, body: { subscription: null, trial_available: false, stale: false } };
+      }
+      await page.open(`${base}/on${url}?code=${CODE}&state=${STATE}`);
+      assert.ok(await page.until(`${SB_CALLS}.some((c) => c[0] === "exchangeCodeForSession")`), `${place}: code exchanged`);
+      assert.equal((await page.js(SB_CALLS)).find((c) => c[0] === "exchangeCodeForSession")[1], CODE);
+      assert.ok(await page.until("(window.__ph || []).some((c) => c[2] === '$pageview')"), `${place}: page view`);
+      if (place === "pricing") {
+        assert.ok(await page.until("document.querySelector('[data-action=continue_checkout]')"), "signed in, continue offered");
+      } else if (place === "billing_done") {
+        assert.ok(await page.until("(window.__ph || []).some((c) => c[2] === 'checkout_done')", 8000), "checkout_done sent");
+      } else {
+        assert.ok(await page.until("!document.querySelector('[data-account-signed-in]').hidden"), "signed in");
+      }
+      const after = JSON.stringify(await page.js("window.__ph"));
+      assert.equal(await page.js("location.search"), "", `${place}: the address is clean`);
+      const toPostHog = srv.log.filter((r) => r.path && r.path.startsWith("/ph/")).map((r) => `${r.path} ${r.referer} ${r.body}`).join("\n");
+      for (const secret of [CODE, STATE, "stub-token", "access_token"]) {
+        for (const [label, text] of [["calls before", before], ["calls after", after], ["requests to PostHog", toPostHog]]) {
+          assert.ok(!text.includes(secret), `${place}: ${label} hold ${secret}`);
+        }
+      }
+    }
+  });
+
+  test("pricing: a checkout that meets an expired sign-in offers the three buttons again", async () => {
+    await fresh({ session: SESSION });
+    srv.state.stub["GET /billing/status"] = { status: 200, body: { subscription: null, trial_available: false, stale: false } };
+    srv.state.stub["POST /billing/checkout"] = { status: 401, body: { error: { code: "unauthorized", message: "x" } } };
+    await page.open(`${base}/pricing`);
+    assert.ok(await page.until("!document.querySelector('[data-billing-who]').hidden"), "signed-in line");
+    await page.js("document.querySelector('[data-checkout=pro]').click()");
+    assert.ok(await page.until(`${MESSAGE}.includes("sign-in has expired")`), "401 explained");
+    assert.deepEqual(await page.js(PROVIDERS_SHOWN), ["apple", "google", "github"]);
+    assert.deepEqual(JSON.parse(await page.js("sessionStorage.getItem('ownflow_pending_checkout')")), { plan_id: "pro", currency: "eur" });
+    await page.js("document.querySelector('[data-billing-message] [data-provider=apple]').click()");
+    assert.ok(await page.until(`${SB_CALLS}.some((c) => c[0] === "signInWithOAuth")`));
+    assert.deepEqual((await page.js(SB_CALLS)).find((c) => c[0] === "signInWithOAuth")[1], EXPECTED_SIGN_INS(base, "/pricing")[0]);
+  });
 
   test("pricing: a reader loads nothing from another host, stores nothing and gets no sign-in library", async () => {
     await fresh();
@@ -453,10 +747,13 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
       ["Get Pro"]
     );
     assert.equal(await page.js("document.querySelector('[data-plan-card=pro] [data-download]')"), null, "no download on the picked card");
-    assert.equal(await page.js("document.querySelector('[data-buy=pro]').textContent"), "Use the Google account you use in the app.");
+    assert.equal(await page.js("document.querySelector('[data-buy=pro]').textContent"), "Use the same sign-in you use in the app.");
     await page.js("document.querySelector('[data-checkout=pro]').click()");
-    assert.ok(await page.until(`${SB_CALLS}.some((c) => c[0] === "signInWithOAuth")`), "sign-in started");
+    assert.ok(await page.until(`${PROVIDERS_SHOWN}.length === 3`), "the sign-in choice");
+    assert.deepEqual(await page.js(PROVIDERS_SHOWN), ["apple", "google", "github"]);
     assert.deepEqual(JSON.parse(await page.js("sessionStorage.getItem('ownflow_pending_checkout')")), { plan_id: "pro", currency: "eur" });
+    await page.js("document.querySelector('[data-provider=apple]').click()");
+    assert.ok(await page.until(`${SB_CALLS}.some((c) => c[0] === "signInWithOAuth")`), "sign-in started");
   });
 
   test("pricing: an older app's ?plan=business shows the Pro card, and Get Pro is the one filled button", async () => {
@@ -470,6 +767,9 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
     assert.equal(await page.js("document.querySelector('[data-plan-card=pro] [data-price-of=pro]').textContent"), "$15");
     assert.equal(await page.js("document.querySelector('[data-plan-card=business]')"), null);
     await page.js("document.querySelector('[data-checkout=pro]').click()");
+    assert.ok(await page.until(`${PROVIDERS_SHOWN}.length === 3`), "the sign-in choice");
+    assert.deepEqual(await page.js(PROVIDERS_SHOWN), ["apple", "google", "github"]);
+    await page.js("document.querySelector('[data-provider=github]').click()");
     assert.ok(await page.until(`${SB_CALLS}.some((c) => c[0] === "signInWithOAuth")`), "sign-in started");
     assert.deepEqual(JSON.parse(await page.js("sessionStorage.getItem('ownflow_pending_checkout')")), { plan_id: "pro", currency: "usd" });
   });
@@ -487,10 +787,15 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
     assert.deepEqual(apiCalls().filter((r) => r.method === "POST"), []);
   });
 
-  test("pricing: Get Pro signed out asks Google, back to /pricing", async () => {
+  test("pricing: Get Pro signed out offers Apple, Google and GitHub, and Google goes back to /pricing", async () => {
     await fresh();
     await page.open(`${base}/pricing`);
     await page.js("document.querySelector('[data-checkout=pro]').click()");
+    assert.ok(await page.until(`${PROVIDERS_SHOWN}.length === 3`), "the sign-in choice");
+    assert.deepEqual(await page.js(PROVIDERS_SHOWN), ["apple", "google", "github"]);
+    assert.match(await page.js(MESSAGE), /^Sign in to get Pro\. Use the same sign-in you use in the app\./);
+    assert.equal(await page.js("document.activeElement.getAttribute('data-provider')"), "apple", "focus on the first choice");
+    await page.js("document.querySelector('[data-provider=google]').click()");
     assert.ok(await page.until(`${SB_CALLS}.some((c) => c[0] === "signInWithOAuth")`), "sign-in started");
     const calls = await page.js(SB_CALLS);
     const [, url, key, flow, detect] = calls[0];
@@ -646,14 +951,12 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
     }
   });
 
-  test("account: signed out offers Google sign-in back to /account", async () => {
+  test("account: signed out offers Apple, Google and GitHub, each back to /account", async () => {
     await fresh();
     await page.open(`${base}/account`);
     assert.ok(await page.until("!document.querySelector('[data-account-signed-out]').hidden"));
-    await page.js("document.querySelector('[data-action=sign_in]').click()");
-    assert.ok(await page.until(`${SB_CALLS}.some((c) => c[0] === "signInWithOAuth")`));
-    const signIn = (await page.js(SB_CALLS)).find((c) => c[0] === "signInWithOAuth")[1];
-    assert.equal(signIn.options.redirectTo, `${base}/account`);
+    assert.match(await page.js("document.querySelector('[data-account-signed-out]').textContent"), /Use the same sign-in you use in the Ownflow app\./);
+    assert.deepEqual(await signInEachProvider("/account", "[data-account-signed-out]"), EXPECTED_SIGN_INS(base, "/account"));
   });
 
   test("account: Free says what Pro adds, with no trial the app can't start yet", async () => {
@@ -793,13 +1096,14 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
     assert.doesNotMatch(await page.js("document.querySelector('main').textContent"), /business|change your plan|€30|\$30/i);
   });
 
-  test("done: signed out asks for the Google account used at checkout", async () => {
+  test("done: signed out asks for the sign-in used at checkout: Apple, Google or GitHub, each back to /billing/done", async () => {
     await fresh();
     await page.open(`${base}/billing/done?session_id=cs_test_123`);
     assert.ok(await page.until("!document.querySelector('[data-done-sign-in]').hidden"));
-    await page.js("document.querySelector('[data-done-sign-in] [data-action=sign_in]').click()");
-    assert.ok(await page.until(`${SB_CALLS}.some((c) => c[0] === "signInWithOAuth")`));
-    const signIn = (await page.js(SB_CALLS)).find((c) => c[0] === "signInWithOAuth")[1];
-    assert.equal(signIn.options.redirectTo, `${base}/billing/done`);
+    assert.equal(await page.js("document.querySelector('[data-done-detail]').textContent"), "Sign in the way you did at checkout to see your plan.");
+    assert.deepEqual(
+      await signInEachProvider("/billing/done?session_id=cs_test_123", "[data-done-sign-in]"),
+      EXPECTED_SIGN_INS(base, "/billing/done")
+    );
   });
 });

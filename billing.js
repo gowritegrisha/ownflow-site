@@ -3,8 +3,9 @@
  * page, /account and /billing/done. One plain script; each page says which
  * part runs with data-billing-page on <body>.
  *
- * - Sign-in is Google through the app's own Supabase project, so the same
- *   Google account is the same Ownflow account. supabase-js comes from a
+ * - Sign-in is Apple, Google or GitHub through the app's own Supabase
+ *   project, so the same sign-in is the same Ownflow account. Every prompt
+ *   offers the three in that order (PROVIDERS). supabase-js comes from a
  *   pinned jsDelivr build with a subresource integrity hash, and only when it
  *   is needed: on the pricing page that is a click on "Get Pro" or a sign-in
  *   already stored in this browser. A visitor who only reads the
@@ -38,6 +39,7 @@
   // supabase-js's default storage key; read only to decide whether to load it.
   const SESSION_KEY = "sb-" + PROJECT_REF + "-auth-token";
   const PENDING_KEY = "ownflow_pending_checkout";
+  const PROVIDER_KEY = "ownflow_sign_in_provider";
   const CURRENCY_KEY = "ownflow_currency";
   const DONE_SENT_KEY = "ownflow_checkout_done_sent";
   const REQUEST_TIMEOUT_MS = 20000;
@@ -53,16 +55,53 @@
   const PLAN_ALIASES = { business: "pro" };
   const CURRENCIES = ["eur", "usd"];
 
+  // The sign-in choices, in the order every Ownflow surface shows them:
+  // Apple, Google, GitHub. Google keeps the scopes it always asked for.
+  // Apple and GitHub send none, so Supabase asks for its defaults (email and
+  // name for Apple, user:email for GitHub). Marks are inline: no request to
+  // another host. Apple's logo and GitHub's mark take the text colour; the
+  // Google G keeps Google's colours.
+  const PROVIDERS = [
+    {
+      id: "apple",
+      label: "Continue with Apple",
+      scopes: null,
+      mark:
+        '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>',
+    },
+    {
+      id: "google",
+      label: "Continue with Google",
+      scopes: "openid email profile",
+      mark:
+        '<svg viewBox="0 0 18 18" width="16" height="16" aria-hidden="true" focusable="false"><path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z"/><path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.97 10.72a5.4 5.4 0 0 1 0-3.44V4.95H.96a9 9 0 0 0 0 8.1l3.01-2.33z"/><path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58z"/></svg>',
+    },
+    {
+      id: "github",
+      label: "Continue with GitHub",
+      scopes: null,
+      mark:
+        '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>',
+    },
+  ];
+  const SAME_SIGN_IN_LINE = "Use the same sign-in each time. A different email address makes a separate account.";
+  // Apple's Hide My Email gives each app its own relay address, so it never
+  // matches the address of a Google or GitHub sign-in.
+  const RELAY_DOMAIN = /@privaterelay\.appleid\.com$/i;
+  const RELAY_LINE = "This is an Apple Hide My Email address. If you sign in to the app another way, this is a separate account.";
+
   const MESSAGES = {
     network: "We couldn't reach Ownflow. Check your connection and try again.",
     unauthorized: "Your sign-in has expired. Sign in again.",
-    forbidden: "Sign in with Google to buy a plan.",
+    forbidden: "Sign in to buy a plan.",
     account_disabled: "This account is disabled. Write to support if you think that's a mistake.",
     subscription_exists: "This account already has a plan. See it on your account page.",
     subscription_missing: "This account has no billing yet. Choose a plan on the pricing page.",
     billing_not_configured: "Payments aren't open yet. Try again later.",
     unavailable: "Payments are unavailable for a moment. Try again in a few minutes.",
     sign_in_failed: "Sign-in didn't finish. Try again.",
+    // Supabase refuses a GitHub account with no verified email, so a retry can't help.
+    sign_in_failed_github: "If you used GitHub, verify your email on GitHub, or pick another sign-in.",
     sign_in_unavailable: "Sign-in couldn't load. Check your connection, or turn off a blocker for this site, and try again.",
     fallback: "Something went wrong. Try again.",
   };
@@ -73,9 +112,15 @@
   // error fields and Stripe's session id leave the address bar.
   const landing = (function cleanAddress() {
     const url = new URL(window.location.href);
+    // Supabase can put a failed sign-in's error in the fragment.
+    const fragment = new URLSearchParams(url.hash.slice(1));
     const out = {
       code: url.searchParams.get("code"),
-      error: url.searchParams.get("error_description") || url.searchParams.get("error"),
+      error:
+        url.searchParams.get("error_description") ||
+        url.searchParams.get("error") ||
+        fragment.get("error_description") ||
+        fragment.get("error"),
       plan: url.searchParams.get("plan"),
       currency: url.searchParams.get("currency"),
     };
@@ -98,6 +143,20 @@
       }
     }
     return out;
+  })();
+
+  // The provider the last sign-in click started, read once and forgotten when
+  // the browser comes back from it.
+  const lastProvider = (function () {
+    if (!landing.code && !landing.error) return null;
+    let id = null;
+    try {
+      id = window.sessionStorage.getItem(PROVIDER_KEY);
+      window.sessionStorage.removeItem(PROVIDER_KEY);
+    } catch (e) {
+      id = null;
+    }
+    return id;
   })();
 
   // ---- small helpers -------------------------------------------------------
@@ -190,7 +249,11 @@
     return !!button && button.getAttribute("aria-disabled") === "true";
   }
 
-  /** Shows one message in the page's live region. `parts` are strings and nodes. */
+  /**
+   * Shows one message in the page's live region. `parts` are strings and
+   * inline nodes, wrapped in one <p>; or, when the first part is a <p> or a
+   * <div>, block nodes that go in as they are.
+   */
   function say(parts, tone) {
     const box = document.querySelector("[data-billing-message]");
     if (!box) return;
@@ -199,8 +262,12 @@
       box.hidden = true;
       return;
     }
-    const p = el("p", {}, parts);
-    box.appendChild(p);
+    const first = parts[0];
+    if (first instanceof Element && (first.tagName === "P" || first.tagName === "DIV")) {
+      parts.forEach((part) => box.appendChild(part));
+    } else {
+      box.appendChild(el("p", {}, parts));
+    }
     box.setAttribute("data-tone", tone || "info");
     box.hidden = false;
   }
@@ -284,7 +351,7 @@
     }
   }
 
-  /** The signed-in Google session, or null. Loads supabase-js. */
+  /** The signed-in session, or null. Loads supabase-js. */
   async function currentSession() {
     const client = await loadClient();
     const result = await client.auth.getSession();
@@ -297,20 +364,75 @@
     return (session && session.user && session.user.email) || "";
   }
 
-  async function signIn(button) {
+  function isRelayAddress(session) {
+    return RELAY_DOMAIN.test(emailOf(session));
+  }
+
+  /** A sign-in that came back without a session. GitHub gets the one hint a retry needs. */
+  function saySignInFailed() {
+    say(
+      [MESSAGES.sign_in_failed + (lastProvider === "github" ? " " + MESSAGES.sign_in_failed_github : "")],
+      "error"
+    );
+  }
+
+  function providerOf(id) {
+    for (let i = 0; i < PROVIDERS.length; i++) if (PROVIDERS[i].id === id) return PROVIDERS[i];
+    return null;
+  }
+
+  /** Starts a sign-in with one of PROVIDERS. Supabase sends the browser back to this page. */
+  async function signIn(button, providerId) {
+    if (isBusy(button)) return;
+    const provider = providerOf(providerId);
+    if (!provider) {
+      sayError(new BillingError("sign_in_failed"));
+      return;
+    }
     setBusy(button, true);
     try {
       const client = await loadClient();
-      const result = await client.auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo: returnUrl(), scopes: "openid email profile" },
-      });
+      const options = { redirectTo: returnUrl() };
+      if (provider.scopes) options.scopes = provider.scopes;
+      storageSet(window.sessionStorage, PROVIDER_KEY, provider.id);
+      const result = await client.auth.signInWithOAuth({ provider: provider.id, options: options });
       if (result.error) throw new BillingError("sign_in_failed");
-      // supabase-js navigates to Google; nothing else runs on this page.
+      // supabase-js navigates to the provider; nothing else runs on this page.
     } catch (e) {
       setBusy(button, false);
       sayError(e instanceof BillingError ? e : new BillingError("sign_in_failed"));
     }
+  }
+
+  /**
+   * The three sign-in buttons, one size, stacked, none of them filled (the
+   * page's filled button stays its main action), and the line under them.
+   * `place` names the page in each button's CTA id, e.g. account-sign_in_apple.
+   */
+  function signInChoice(place) {
+    const box = el("div", { class: "sign-in-choice", "data-sign-in-choice": "" });
+    PROVIDERS.forEach((provider) => {
+      const button = el("button", {
+        type: "button",
+        class: "btn btn-secondary btn-provider",
+        "data-action": "sign_in",
+        "data-provider": provider.id,
+        "data-cta-id": place + "-sign_in_" + provider.id,
+      });
+      const mark = document.createElement("template");
+      mark.innerHTML = provider.mark;
+      button.appendChild(mark.content);
+      button.appendChild(el("span", { text: provider.label }));
+      box.appendChild(button);
+    });
+    box.appendChild(el("p", { class: "fine", text: SAME_SIGN_IN_LINE }));
+    return box;
+  }
+
+  /** Fills the page's static sign-in slot ([data-sign-in-slot]) with the choice. */
+  function fillSignInSlot(place) {
+    const slot = document.querySelector("[data-sign-in-slot]");
+    if (slot && !slot.querySelector("[data-sign-in-choice]")) slot.appendChild(signInChoice(place));
   }
 
   async function signOut() {
@@ -400,6 +522,9 @@
     }
     parts.push(out);
     box.appendChild(el("p", {}, parts));
+    if (isRelayAddress(session) && document.body.getAttribute("data-billing-page") !== "pricing") {
+      box.appendChild(el("p", { class: "fine", "data-relay-note": "", text: RELAY_LINE }));
+    }
     box.hidden = false;
   }
 
@@ -483,7 +608,7 @@
       buy.className = "btn";
       act.replaceChildren(buy);
       const row = card.querySelector('[data-buy="' + planId + '"]');
-      if (row) row.replaceChildren("Use the Google account you use in the app.");
+      if (row) row.replaceChildren("Use the same sign-in you use in the app.");
     }
 
     async function loadStatus() {
@@ -523,10 +648,7 @@
           state.session = null;
           showWho(null);
           rememberPending(planId);
-          say(
-            [MESSAGES.unauthorized + " ", el("button", { type: "button", class: "link-button", "data-action": "sign_in", text: "Sign in with Google" })],
-            "error"
-          );
+          askSignIn(MESSAGES.unauthorized, "error");
           return;
         }
         sayError(e);
@@ -556,7 +678,18 @@
       return null;
     }
 
-    /** After Google: say who is signed in and let them continue, never charge silently. */
+    /**
+     * Get Pro while signed out: the three sign-in buttons in the page's
+     * message box. The plan waits in sessionStorage until the browser is back.
+     */
+    function askSignIn(text, tone) {
+      const choice = signInChoice("pricing");
+      say([el("p", { text: text }), choice], tone || "info");
+      const first = choice.querySelector("button");
+      if (first) first.focus();
+    }
+
+    /** After the sign-in: say who is signed in and let them continue, never charge silently. */
     function offerPending(pending) {
       state.currency = pending.currency;
       renderCurrency();
@@ -573,7 +706,10 @@
         "data-cta-id": "pricing-continue_checkout",
         text: "Continue to checkout: " + planName(pending.plan_id) + ", " + priceOf(pending.plan_id, pending.currency) + " a month",
       });
-      say(["Signed in as ", el("strong", { text: emailOf(state.session) }), ". ", el("br"), go], "info");
+      const parts = ["Signed in as ", el("strong", { text: emailOf(state.session) }), ". "];
+      if (isRelayAddress(state.session)) parts.push(el("br"), el("span", { "data-relay-note": "", text: RELAY_LINE }));
+      parts.push(el("br"), go);
+      say(parts, "info");
       go.focus();
     }
 
@@ -592,7 +728,7 @@
       }
       if (!state.session) {
         rememberPending(planId);
-        signIn(button);
+        askSignIn("Sign in to get " + planName(planId) + ". Use the same sign-in you use in the app.");
         return;
       }
       startCheckout(planId, button);
@@ -617,7 +753,7 @@
       if (!action) return;
       const name = action.getAttribute("data-action");
       if (name === "continue_checkout") startCheckout(action.getAttribute("data-plan"), action);
-      else if (name === "sign_in") signIn(action);
+      else if (name === "sign_in") signIn(action, action.getAttribute("data-provider"));
       else if (name === "sign_out") signOut();
     });
 
@@ -631,7 +767,7 @@
       const finished = await finishSignIn();
       if (!finished) {
         storageSet(window.sessionStorage, PENDING_KEY, null);
-        say([MESSAGES.sign_in_failed], "error");
+        saySignInFailed();
         return;
       }
       try {
@@ -653,6 +789,7 @@
   // cancel that is coming. Pro is the one paid plan, so there is no plan to
   // change to, and this page never calls POST /billing/change_plan.
   function accountPage() {
+    fillSignInSlot("account");
     const state = { session: null, status: null };
     const signedOut = document.querySelector("[data-account-signed-out]");
     const signedIn = document.querySelector("[data-account-signed-in]");
@@ -792,7 +929,7 @@
       const target = event.target instanceof Element ? event.target.closest("[data-action]") : null;
       if (!target) return;
       const name = target.getAttribute("data-action");
-      if (name === "sign_in") signIn(target);
+      if (name === "sign_in") signIn(target, target.getAttribute("data-provider"));
       else if (name === "sign_out") signOut();
       else if (name === "portal") openPortal(target);
     });
@@ -801,7 +938,7 @@
       const finished = await finishSignIn();
       if (!finished) {
         showSignedOut();
-        say([MESSAGES.sign_in_failed], "error");
+        saySignInFailed();
         return;
       }
       try {
@@ -826,6 +963,7 @@
   // ---- /billing/done -------------------------------------------------------
 
   function donePage() {
+    fillSignInSlot("billing_done");
     const title = document.querySelector("[data-done-title]");
     const detail = document.querySelector("[data-done-detail]");
     const signInBox = document.querySelector("[data-done-sign-in]");
@@ -894,7 +1032,7 @@
     }
 
     function askSignIn() {
-      show("Thanks", "Sign in with the Google account you used at checkout to see your plan.");
+      show("Thanks", "Sign in the way you did at checkout to see your plan.");
       if (signInBox) signInBox.hidden = false;
     }
 
@@ -902,7 +1040,7 @@
       const target = event.target instanceof Element ? event.target.closest("[data-action]") : null;
       if (!target) return;
       const name = target.getAttribute("data-action");
-      if (name === "sign_in") signIn(target);
+      if (name === "sign_in") signIn(target, target.getAttribute("data-provider"));
       else if (name === "sign_out") signOut();
     });
 
@@ -910,7 +1048,7 @@
       const finished = await finishSignIn();
       if (!finished) {
         askSignIn();
-        say([MESSAGES.sign_in_failed], "error");
+        saySignInFailed();
         return;
       }
       let session = null;
