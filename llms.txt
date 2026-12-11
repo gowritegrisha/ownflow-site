@@ -1,12 +1,12 @@
 # Ownflow
 
-> Ownflow is free, unlimited dictation in every Mac app, and meeting notes without a bot (Apple silicon, macOS 14.4 or later). Speech is turned into text on your Mac. During a call, a small card shows the last lines and answers What to say next, Recap and Follow-up questions. No bot joins the call, and audio is not stored as a file.
+> Ownflow is free, unlimited dictation in every Mac app, and meeting notes without a bot in the calls you join (Apple silicon, macOS 14.4 or later). Speech is turned into text on your Mac. During a call, a small card shows the last lines and answers What to say next, Recap and Follow-up questions. No bot joins a call you're in, and audio is not stored as a file.
 
 Dictation is free and unlimited, and needs no account. Meetings and cloud features need a Google sign-in, with no invitation. Claude Desktop, Claude Code and Cursor can read your Ownflow meetings through a local, read-only MCP server.
 
 ## Product
 
-- [Home](https://ownflow.ai/): What Ownflow does: dictation in every Mac app, meeting notes without a bot, your notes in your AI, privacy and the Mac download.
+- [Home](https://ownflow.ai/): What Ownflow does: dictation in every Mac app, meeting notes without a bot in the calls you join, your notes in your AI, privacy and the Mac download.
 - [Meetings](https://ownflow.ai/meetings.html): How meeting notes work, where audio, transcripts and notes go, and how long they are kept.
 - [Connect your AI](https://ownflow.ai/connect-ai.html): Set up Claude Desktop, Claude Code or Cursor to read your Ownflow meetings. The five read-only tools, the trust model and the setup steps.
 - [Pricing](https://ownflow.ai/pricing.html): Free (unlimited dictation, with meeting history and your own AI for the last 30 days) and one paid plan, Pro at €15 or $15 a month with 6 h of meetings a month in cloud quality, full history, and AI help in and after calls.
@@ -21,6 +21,6 @@ Dictation is free and unlimited, and needs no account. Meetings and cloud featur
 
 - [Terms](https://ownflow.ai/terms.html)
 - [Processor terms](https://ownflow.ai/dpa.html): How Ownflow processes the other people's data in calls you record, on your behalf.
-- [Meeting bot](https://ownflow.ai/bot.html): For the people in a Google Meet call that an Ownflow meeting bot joins: who sent it, the "ok" it waits for, and how "Ownflow, leave" stops it and deletes what it noted.
+- [Meeting bot](https://ownflow.ai/bot.html): The meeting bot, in testing, goes only to a Google Meet call its owner can't attend. This page is for the people in that call: who sent it, the "ok" it waits for, and how "Ownflow, leave" stops it and deletes what it noted.
 - [Legal notice](https://ownflow.ai/legal.html)
 - [Full text of the key pages](https://ownflow.ai/llms-full.txt): Home, pricing, connect-ai and download as plain text.

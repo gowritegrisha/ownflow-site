@@ -63,23 +63,24 @@
     <p>Version 2026-12-11.1. This page is for the people in a Google Meet call that an Ownflow meeting bot has joined.</p>
 
     <h2 id="who">Who sent it</h2>
-    <p>Someone who uses Ownflow sent the bot because they can't be in the call. The bot's name in the call shows who, for example "Anna's AI notetaker (Ownflow)". That person decides what happens with what is said in the call: under the GDPR they, or the organisation they sent the bot for, are the controller of your data. Ownflow processes it only for them, under Ownflow's <a href="dpa.html">processor terms</a>.</p>
+    <p>Someone who uses Ownflow sent the bot because they can't be in the call. The bot's name usually shows their first name, for example "Anna's AI notetaker (Ownflow)". If it doesn't, ask the organiser of the call, or write to <a href="mailto:support@ownflow.ai">support@ownflow.ai</a>. The person who sent the bot decides what happens with what is said in the call: under the GDPR they, or the organisation they sent the bot for, are the controller of your data. Ownflow processes it only for them, under Ownflow's <a href="dpa.html">processor terms</a>.</p>
 
     <h2 id="ok">Nothing until someone replies "ok"</h2>
     <p>When the bot joins, it says in the chat and on its tile that it is there and that its owner is not. It transcribes nothing until someone in the call replies <strong>ok</strong> in the chat, as a message on its own (<strong>okay</strong>, <strong lang="ru">ок</strong> and <strong lang="ru">окей</strong> also work). Until then it only reads the chat, to watch for that reply, and sees who joins.</p>
     <p>One person's "ok" is enough to start it. If nobody replies within 5 minutes, the bot leaves without taking notes. If the chat is turned off, it can't ask, so it leaves.</p>
 
     <h2 id="after-ok">After the "ok"</h2>
-    <p>The bot turns what people say into text for the person who sent it, and after the call Ownflow writes notes from that text. The chat says that notes are on, and people who join later are told the bot is there. The bot never speaks and never answers for its owner.</p>
+    <p>The bot turns what people say into text for the person who sent it, and after the call Ownflow writes notes from that text. Ownflow asks Recall.ai for the call's sound only, to turn it into text, and asks for no video and no screen shares. Ownflow doesn't store the chat messages the bot reads or the names of the people who join. The chat says that notes are on, and people who join later are told the bot is there. The bot never speaks and never answers for its owner.</p>
 
     <h2 id="leave">Stop it: type "Ownflow, leave"</h2>
     <p>Anyone in the call can stop the bot at any time, before or after the "ok". Type <strong>Ownflow, leave</strong> in the chat as a message on its own (in Russian, <strong lang="ru">Ownflow, уйди</strong>). Saying it out loud doesn't work.</p>
     <p>The bot then leaves the call and deletes the text it noted in this call straight away, so the person who sent it gets no transcript or notes from it. They are told that the bot was asked to leave, not who asked. Ownflow's database backups can still hold deleted text for a while, as the <a href="privacy.html#retention">privacy notice</a> says.</p>
+    <p>Other ways of ending the bot keep the text. If the host removes it with Meet's own controls, the call ends, or the person who sent it calls it back, the bot leaves and keeps what it noted until then, and that person gets the transcript and notes. Only "Ownflow, leave" deletes it.</p>
 
     <h2 id="who-handles">Who handles what you say</h2>
     <ul>
-      <li>Recall.ai runs the bot in Google Meet, from its EU region in Frankfurt. After the "ok" it passes the call's audio to Deepgram.</li>
-      <li>Deepgram turns the audio into text on its EU host. Ownflow asks it not to use the audio to improve its models.</li>
+      <li>Recall.ai, a US company, runs the bot in Google Meet from its EU region in Frankfurt. Recall's documentation says meeting data stays in that region, while its standard data processing addendum names the United States for its primary processing. After the "ok" it passes the call's audio to Deepgram.</li>
+      <li>Deepgram turns the audio into text on its EU host, though Deepgram's policy also mentions US servers. Ownflow asks it not to use the audio to improve its models.</li>
       <li>Ownflow keeps the text in its database in Frankfurt and drafts the notes with Groq, in the United States.</li>
     </ul>
     <p>The <a href="dpa.html#sub-processors">processor terms</a> list every provider for call data, where it works and the contract Ownflow has with it.</p>
@@ -88,7 +89,7 @@
     <p>The text and the notes are kept in the Ownflow account of the person who sent the bot, for that person only. They stay until that person deletes them or their account. Ownflow can delete transcript text and notes sooner, as the <a href="privacy.html#retention">privacy notice</a> says.</p>
 
     <h2 id="rights">Your rights and how to reach us</h2>
-    <p>To see, correct or delete what was noted about you, or to object, ask the person who sent the bot. You can also write to <a href="mailto:support@ownflow.ai">support@ownflow.ai</a>. Ownflow then tells that person and helps them answer. You can also complain to a data protection authority, such as the one where you live.</p>
+    <p>The person who sent the bot decides the legal basis for taking notes, so ask them about it. To see, correct or delete what was noted about you, or to object, ask them too. You can also write to <a href="mailto:support@ownflow.ai">support@ownflow.ai</a>. Ownflow then tells that person and helps them answer. You can also complain to a data protection authority, such as the one where you live.</p>
   </main>
   <footer class="site-footer">
     <div class="foot-brand">

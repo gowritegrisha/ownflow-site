@@ -89,6 +89,9 @@ describe("the bot page's file", () => {
 describe("what the bot page tells the people in the call", () => {
   test("who decides: the person who sent the bot, with Ownflow as their processor under the processor terms", () => {
     assert.match(main, /sent the bot because they can't be in the call/);
+    assert.match(main, /The bot's name usually shows their first name/);
+    assert.match(main, /The person who sent the bot decides the legal basis for taking notes/);
+    assert.doesNotMatch(main, /consent/i, "one person's ok is not presented as consent for everyone");
     assert.match(main, /they, or the organisation they sent the bot for, are the controller of your data/);
     assert.match(main, /Ownflow processes it only for them, under Ownflow's processor terms/);
     assert.ok(tags.some((t) => t.name === "a" && t.attrs.href === "dpa.html"));
@@ -108,9 +111,22 @@ describe("what the bot page tells the people in the call", () => {
     assert.match(main, /backups can still hold deleted text/);
   });
 
+  test("other ways of ending the bot keep the text; only Ownflow, leave deletes it", () => {
+    assert.match(
+      main,
+      /If the host removes it with Meet's own controls, the call ends, or the person who sent it calls it back, the bot leaves and keeps what it noted until then, and that person gets the transcript and notes\. Only "Ownflow, leave" deletes it\./
+    );
+  });
+
+  test("what Ownflow asks Recall.ai for, and what it doesn't store", () => {
+    assert.match(main, /asks Recall\.ai for the call's sound only, to turn it into text, and asks for no video and no screen shares/);
+    assert.match(main, /doesn't store the chat messages the bot reads or the names of the people who join/);
+  });
+
   test("the providers and their regions", () => {
-    assert.match(main, /Recall\.ai runs the bot in Google Meet, from its EU region in Frankfurt/);
-    assert.match(main, /Deepgram turns the audio into text on its EU host/);
+    assert.match(main, /Recall\.ai, a US company, runs the bot in Google Meet from its EU region in Frankfurt/);
+    assert.match(main, /its standard data processing addendum names the United States for its primary processing/);
+    assert.match(main, /Deepgram turns the audio into text on its EU host, though Deepgram's policy also mentions US servers/);
     assert.match(main, /drafts the notes with Groq, in the United States/);
   });
 
@@ -137,11 +153,25 @@ describe("the processor terms list Recall.ai", () => {
     assert.match(dpa, /What changed in this version: [^<]*Recall\.ai joins the sub-processors, for the bot only\./);
   });
 
+  test("Recall.ai's start date is 14 days after the version's date, in both places", () => {
+    // Set the version to the day the page is published; the start date follows it.
+    const [, version] = dpa.match(/<p>Version (\d{4}-\d{2}-\d{2})\.\d+\./);
+    const start = new Date(`${version}T00:00:00Z`);
+    start.setUTCDate(start.getUTCDate() + 14);
+    const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const written = `${start.getUTCDate()} ${MONTHS[start.getUTCMonth()]} ${start.getUTCFullYear()}`;
+    assert.match(dpa, new RegExp(`Recall\\.ai receives call data from ${written} at the earliest, 14 days after this version was published\\.`));
+    assert.match(row, new RegExp(`From ${written} at the earliest, runs the meeting bot`));
+    assert.equal([...dpa.matchAll(/\d{1,2} (January|February|March|April|May|June|July|August|September|October|November|December) \d{4}/g)].length, 2, "no other date to keep in step");
+  });
+
   test("Recall.ai's row claims no DPA and no standard contractual clauses", () => {
     assert.ok(row, "a Recall.ai row");
-    assert.match(row, /EU region, in Frankfurt/);
-    assert.match(row, /no data processing addendum with Recall\.ai yet, so no standard contractual clauses are in place with it/);
-    assert.match(dpa, /no such clauses with Deepgram or Recall\.ai/);
+    assert.match(row, /Recall\.ai is a US company\. Ownflow uses its EU region, in Frankfurt/);
+    assert.match(row, /standard data processing addendum says its primary processing takes place in the United States/);
+    assert.match(row, /Ownflow hasn't signed it yet, so no data processing addendum or standard contractual clauses are in place with Recall\.ai/);
+    assert.doesNotMatch(row, /addendum includes|is part of its terms|clauses cover/);
+    assert.match(dpa, /Recall\.ai's data processing addendum names the United States for its primary processing\. Ownflow has no such clauses with either of them yet/);
   });
 
   test("the 14-day notice for a new provider is still promised", () => {
@@ -156,7 +186,9 @@ describe("the processor terms list Recall.ai", () => {
 describe("the bot page is findable", () => {
   test("in sitemap.xml and llms.txt, next to the other legal pages", () => {
     assert.match(read("sitemap.xml"), /<loc>https:\/\/ownflow\.ai\/bot\.html<\/loc>/);
-    assert.match(read("llms.txt"), /\(https:\/\/ownflow\.ai\/bot\.html\)/);
+    const llms = read("llms.txt");
+    assert.match(llms, /\(https:\/\/ownflow\.ai\/bot\.html\)/);
+    assert.doesNotMatch(llms, /without a bot(?! in the calls you join)|No bot joins the call/, "llms.txt doesn't say there is no bot at all");
   });
 });
 
