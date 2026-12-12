@@ -56,8 +56,10 @@ describe("the bot page's file", () => {
   });
 
   test("the same header and footer as the processor terms", () => {
-    assert.equal(block(html, "header").replace("bot-header_download", "dpa-header_download"), block(dpa, "header"));
-    assert.equal(block(html, "footer"), block(dpa, "footer"));
+    // Only the page part of each CTA id differs.
+    const asDpa = (part) => part.replaceAll('data-cta-id="bot-', 'data-cta-id="dpa-');
+    assert.equal(asDpa(block(html, "header")), block(dpa, "header"));
+    assert.equal(asDpa(block(html, "footer")), block(dpa, "footer"));
   });
 
   test("the same scripts as the other legal pages, so no more analytics than they load", () => {

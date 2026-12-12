@@ -26,33 +26,33 @@
   <link rel="stylesheet" href="site.css">
 </head>
 <body>
-  <a class="skip" href="#content">Skip to content</a>
+  <a class="skip" href="#content" data-cta-id="privacy-skip_link">Skip to content</a>
   <header class="site-header">
     <div class="nav-pill">
-      <a class="mark" href="index.html"><img src="lockup-paper.svg" alt="Ownflow" width="120" height="18"></a>
+      <a class="mark" href="index.html" data-cta-id="privacy-header_logo"><img src="lockup-paper.svg" alt="Ownflow" width="120" height="18"></a>
       <nav class="nav-bar" aria-label="Pages">
         <ul>
-          <li><a href="index.html#dictation">Dictation</a></li>
-          <li><a href="meetings.html">Meetings</a></li>
-          <li><a href="pricing.html">Pricing</a></li>
-          <li><a href="privacy.html" aria-current="page">Privacy</a></li>
+          <li><a href="index.html#dictation" data-cta-id="privacy-header_dictation">Dictation</a></li>
+          <li><a href="meetings.html" data-cta-id="privacy-header_meetings">Meetings</a></li>
+          <li><a href="pricing.html" data-cta-id="privacy-header_pricing">Pricing</a></li>
+          <li><a href="privacy.html" aria-current="page" data-cta-id="privacy-header_privacy">Privacy</a></li>
         </ul>
       </nav>
       <a class="btn" href="download.html" data-cta-id="privacy-header_download">Download for free</a>
       <details class="nav-menu">
-        <summary aria-label="Menu">
+        <summary aria-label="Menu" data-cta-id="privacy-menu_toggle">
           <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
             <path d="M2 4.5h14M2 9h14M2 13.5h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
           </svg>
         </summary>
         <nav aria-label="Menu">
           <ul>
-            <li><a href="index.html#dictation">Dictation</a></li>
-            <li><a href="meetings.html">Meetings</a></li>
-            <li><a href="pricing.html">Pricing</a></li>
-            <li><a href="privacy.html" aria-current="page">Privacy</a></li>
-            <li><a href="connect-ai.html">Connect your AI</a></li>
-            <li><a href="support.html">Support</a></li>
+            <li><a href="index.html#dictation" data-cta-id="privacy-menu_dictation">Dictation</a></li>
+            <li><a href="meetings.html" data-cta-id="privacy-menu_meetings">Meetings</a></li>
+            <li><a href="pricing.html" data-cta-id="privacy-menu_pricing">Pricing</a></li>
+            <li><a href="privacy.html" aria-current="page" data-cta-id="privacy-menu_privacy">Privacy</a></li>
+            <li><a href="connect-ai.html" data-cta-id="privacy-menu_connect_your_ai">Connect your AI</a></li>
+            <li><a href="support.html" data-cta-id="privacy-menu_support">Support</a></li>
           </ul>
         </nav>
       </details>
@@ -64,13 +64,13 @@
 
     <nav class="toc" aria-label="On this page">
       <ol>
-        <li><a href="#free-app">Without an account, and this website</a></li>
-        <li><a href="#responsible">Who is responsible</a></li>
-        <li><a href="#purpose">What an account is used for</a></li>
-        <li><a href="#where">What stays on your Mac</a></li>
-        <li><a href="#processors">Who receives data</a></li>
-        <li><a href="#retention">How long Ownflow keeps it</a></li>
-        <li><a href="#rights">Your rights</a></li>
+        <li><a href="#free-app" data-cta-id="privacy-toc_free_app">Without an account, and this website</a></li>
+        <li><a href="#responsible" data-cta-id="privacy-toc_responsible">Who is responsible</a></li>
+        <li><a href="#purpose" data-cta-id="privacy-toc_purpose">What an account is used for</a></li>
+        <li><a href="#where" data-cta-id="privacy-toc_where">What stays on your Mac</a></li>
+        <li><a href="#processors" data-cta-id="privacy-toc_processors">Who receives data</a></li>
+        <li><a href="#retention" data-cta-id="privacy-toc_retention">How long Ownflow keeps it</a></li>
+        <li><a href="#rights" data-cta-id="privacy-toc_rights">Your rights</a></li>
       </ol>
     </nav>
 
@@ -83,18 +83,18 @@
         <li>The first open, only if you accept. The app sends Ownflow once a random install id made on your Mac, the day and the app version, to Ownflow's database at Supabase in Frankfurt, with no name or email. The basis is your consent. If you sign in later, only the day joins your account, not the id. Turn it off in Settings, About, Privacy, "Product events".</li>
       </ul>
       <p>This website is hosted on GitHub Pages, which receives your IP address and the page you ask for. The site sets no cookies.</p>
-      <p id="site-analytics">Site analytics, only if you allow it. A banner asks on your first visit. Until you answer, and if you say no, nothing is sent and nothing is stored except your answer. If you say yes, the site loads PostHog from its EU cloud and sends it the pages you open and leave, the main buttons and links to other sites you click, and the <code>utm_</code> campaign tags in the link that brought you. PostHog adds the usual browser details (page address, referrer, browser, system, screen size, language, time zone) and a random ID in your browser's storage, with no name or email and no link to an Ownflow account. It uses your IP address to estimate your country and city, then discards it. If your browser sends Do Not Track or Global Privacy Control, the banner doesn't appear and nothing is counted. Use Analytics at the foot of any page to change your answer, and saying no deletes what PostHog stored in your browser. Your answer is kept for 12 months. The lawful basis is your consent.</p>
+      <p id="site-analytics">Site analytics, only if you allow it. A banner asks on your first visit. Until you answer, and if you say no, nothing is sent and nothing is stored except your answer. If you say yes, the site loads PostHog from its EU cloud and sends it the pages you open and leave and how far you scroll, the links and buttons you click, the parts of the home page you reach, when you start or finish a checkout, how fast pages load and respond, and the <code>utm_</code> campaign tags in the link that brought you. It also makes heatmaps of where you click, tap, move the pointer and scroll, and a recording that replays your visit: what the pages showed and what you did on them. Anything you type into a field is hidden in the recording; the text already on the page is not. There are no heatmaps and no recording on the pricing, account and checkout pages. PostHog adds the usual browser details (page address, referrer, browser, system, screen size, language, time zone) and a random ID in your browser's storage, with no name or email and no link to an Ownflow account. The campaign tags and the site that first brought you are also kept in your browser for 90 days and sent with a download or checkout click. PostHog uses your IP address to estimate your country and city, then discards it. Recordings are kept for 30 days. If your browser sends Do Not Track or Global Privacy Control, the banner doesn't appear and nothing is counted. Use Analytics at the foot of any page to change your answer, and saying no deletes what PostHog and this site stored for analytics in your browser. Your answer is kept for 12 months. The lawful basis is your consent. Updated 12 December 2026.</p>
     </section>
 
     <details class="fold" id="responsible" open>
-      <summary>Who is responsible</summary>
+      <summary data-cta-id="privacy-fold_responsible">Who is responsible</summary>
       <div class="fold-body">
-        <p>The controller is Grisha, personally, until a company takes over before any paid use. Ownflow is not a company yet. Contact <a href="mailto:support@ownflow.ai">support@ownflow.ai</a>, or use the <a href="support.html">support page</a> to ask about your data. Don't put a recording, a transcript, a screenshot or a password in the message.</p>
+        <p>The controller is Grisha, personally, until a company takes over before any paid use. Ownflow is not a company yet. Contact <a href="mailto:support@ownflow.ai" data-cta-id="privacy-email_link">support@ownflow.ai</a>, or use the <a href="support.html" data-cta-id="privacy-support_link">support page</a> to ask about your data. Don't put a recording, a transcript, a screenshot or a password in the message.</p>
       </div>
     </details>
 
     <details class="fold" id="purpose" open>
-      <summary>What an account is used for</summary>
+      <summary data-cta-id="privacy-fold_purpose">What an account is used for</summary>
       <div class="fold-body">
         <p>With an account, the app does these things, each when you use it, turn it on or, for product events, leave it on. The lawful basis is contract with you, unless a line says otherwise.</p>
         <ul>
@@ -110,21 +110,21 @@
           <li>Notice a Zoom, Meet, Teams or Slack call and ask whether to record it. This is off until you turn it on, and recording never starts by itself.</li>
           <li>Let an AI agent on your Mac, such as Claude Desktop or Cursor, read your meetings. It is off until you connect one. Agents can only read, can't hear audio, and see the other people's words only if you allow it. The app lists every read, and you can remove an agent at any time.</li>
         </ul>
-        <p>Recording a call is your own choice, and you tell the other people on the call that you are recording, because the app doesn't. You are responsible for their data and ask for their consent. Ownflow processes it for you under the <a href="dpa.html">processor terms</a>. The app shows a recording indicator and lets you pause, or stop and discard.</p>
+        <p>Recording a call is your own choice, and you tell the other people on the call that you are recording, because the app doesn't. You are responsible for their data and ask for their consent. Ownflow processes it for you under the <a href="dpa.html" data-cta-id="privacy-dpa_link">processor terms</a>. The app shows a recording indicator and lets you pause, or stop and discard.</p>
       </div>
     </details>
 
     <details class="fold" id="where" open>
-      <summary>What stays on your Mac</summary>
+      <summary data-cta-id="privacy-fold_where">What stays on your Mac</summary>
       <div class="fold-body">
         <p>Dictation audio is recognised on the Mac and stays there. So do event details from the calendars you turn on, call detection (which app is using the microphone), and your sign-in session and Google Calendar connection, which sit in the Mac keychain. Meeting audio is kept in an encrypted store on the Mac, and each segment is deleted once its transcript is saved. What leaves the Mac is listed above and goes to the recipients below.</p>
       </div>
     </details>
 
     <details class="fold" id="processors" open>
-      <summary>Who receives data</summary>
+      <summary data-cta-id="privacy-fold_processors">Who receives data</summary>
       <div class="fold-body">
-        <p>Each provider's privacy policy is linked. Some of them are in the United States, so some data leaves the EU. You can ask <a href="mailto:support@ownflow.ai">support@ownflow.ai</a> for a copy of the transfer safeguards.</p>
+        <p>Each provider's privacy policy is linked. Some of them are in the United States, so some data leaves the EU. You can ask <a href="mailto:support@ownflow.ai" data-cta-id="privacy-email_link_2">support@ownflow.ai</a> for a copy of the transfer safeguards.</p>
         <table>
           <thead>
             <tr>
@@ -134,39 +134,39 @@
           </thead>
           <tbody>
             <tr>
-              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://supabase.com/privacy">Supabase</a></span></th>
+              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://supabase.com/privacy" data-cta-id="privacy-processor_supabase">Supabase</a></span></th>
               <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Accounts, the database, the API and Ownflow's model storage. The project is in Frankfurt. Supabase's subprocessors may also process data in the US, and Supabase's data processing addendum includes the EU standard contractual clauses.</span></td>
             </tr>
             <tr>
-              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://deepgram.com/privacy">Deepgram</a></span></th>
+              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://deepgram.com/privacy" data-cta-id="privacy-processor_deepgram">Deepgram</a></span></th>
               <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Meeting audio, to turn it into text. Ownflow uses Deepgram's EU host and asks it not to use the audio to improve its models. Deepgram's policy also mentions US servers.</span></td>
             </tr>
             <tr>
-              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://groq.com/privacy-policy">Groq</a></span></th>
+              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://groq.com/privacy-policy" data-cta-id="privacy-processor_groq">Groq</a></span></th>
               <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Text for cleanup, rewrite, notes and call help without "Include screen". United States. Groq's data processing addendum includes the EU standard contractual clauses.</span></td>
             </tr>
             <tr>
-              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://www.anthropic.com/legal/privacy">Anthropic</a></span></th>
+              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://www.anthropic.com/legal/privacy" data-cta-id="privacy-processor_anthropic">Anthropic</a></span></th>
               <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Screen questions (the picture and your question) and call help with "Include screen". United States, and Anthropic's data processing addendum includes the EU standard contractual clauses. Anthropic keeps inputs and outputs for the period its own policy sets.</span></td>
             </tr>
             <tr>
-              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://policies.google.com/privacy">Google</a></span></th>
+              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://policies.google.com/privacy" data-cta-id="privacy-processor_google">Google</a></span></th>
               <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Your sign-in (openid, email, profile). If you connect Google Calendar, your Mac reads it from Google directly, not through Ownflow's server. Not pinned to a region.</span></td>
             </tr>
             <tr>
-              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://www.apple.com/legal/privacy/">Apple</a></span></th>
+              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://www.apple.com/legal/privacy/" data-cta-id="privacy-processor_apple">Apple</a></span></th>
               <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Your sign-in, if you choose Apple. Apple shares a stable user id and your email address, or a relay address if you choose Hide My Email, and your name if you allow it. Mail to a relay address goes through Apple. Not pinned to a region.</span></td>
             </tr>
             <tr>
-              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub</a></span></th>
+              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" data-cta-id="privacy-processor_github">GitHub</a></span></th>
               <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Your sign-in, if you choose GitHub: GitHub shares your user id, username, display name, avatar address and the email addresses on your account. Ownflow keeps your primary address with them. Your IP address and the request when you download the app, an update or a speech model, or visit this website. It can also hold encrypted backup copies of the database. Not pinned to a region.</span></td>
             </tr>
             <tr>
-              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://resend.com/legal/privacy-policy">Resend</a></span></th>
+              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://resend.com/legal/privacy-policy" data-cta-id="privacy-processor_resend">Resend</a></span></th>
               <td><span class="cell-label">What it receives, and where</span><span class="cell-value">The emails for email sign-in: your address and the message, with its one-time link and code. Sent from Ireland and stored in the United States. Open and click tracking are off.</span></td>
             </tr>
             <tr>
-              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://posthog.com/privacy">PostHog</a></span></th>
+              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://posthog.com/privacy" data-cta-id="privacy-processor_posthog">PostHog</a></span></th>
               <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Website analytics, only from visitors who allow it. EU cloud, in Frankfurt. PostHog Inc. is a US company. The app doesn't use it.</span></td>
             </tr>
             <tr>
@@ -179,7 +179,7 @@
     </details>
 
     <details class="fold" id="retention" open>
-      <summary>How long Ownflow keeps it</summary>
+      <summary data-cta-id="privacy-fold_retention">How long Ownflow keeps it</summary>
       <div class="fold-body">
         <table>
           <thead>
@@ -244,13 +244,13 @@
     </details>
 
     <details class="fold" id="rights" open>
-      <summary>Your rights</summary>
+      <summary data-cta-id="privacy-fold_rights">Your rights</summary>
       <div class="fold-body">
         <p>You can ask for access, correction, deletion, restriction, a copy, and to object. You can also complain to a supervisory authority.</p>
         <ul>
           <li>Delete a meeting in the app. Stop and discard drops that recording.</li>
           <li>Export or delete your whole account in the app, in Settings, on the connection screen. Deletion asks you to type <code>delete</code> and sign in again the same way: with Google, Apple or GitHub, or with your password for an email account. If you signed in with Apple, you can also remove Ownflow from your Apple ID, under Sign in with Apple in your Apple ID settings. Backup copies made before you delete can still hold your data. Other Macs are not erased from the Mac where you delete.</li>
-          <li>For anything else, use the <a href="support.html">support page</a>. Other people on a call ask you, the person who recorded.</li>
+          <li>For anything else, use the <a href="support.html" data-cta-id="privacy-support_link_2">support page</a>. Other people on a call ask you, the person who recorded.</li>
         </ul>
       </div>
     </details>
@@ -262,15 +262,15 @@
     </div>
     <nav aria-label="Footer">
       <ul>
-        <li><a href="meetings.html">Meetings</a></li>
-        <li><a href="pricing.html">Pricing</a></li>
-        <li><a href="connect-ai.html">Connect your AI</a></li>
-        <li><a href="download.html">Download</a></li>
-        <li><a href="support.html">Support</a></li>
-        <li><a href="https://github.com/gowritegrisha/ownflow-releases/releases/latest">Release notes</a></li>
-        <li><a href="privacy.html" aria-current="page">Privacy</a></li>
-        <li><a href="terms.html">Terms</a></li>
-        <li><a href="legal.html">Legal</a></li>
+        <li><a href="meetings.html" data-cta-id="privacy-footer_meetings">Meetings</a></li>
+        <li><a href="pricing.html" data-cta-id="privacy-footer_pricing">Pricing</a></li>
+        <li><a href="connect-ai.html" data-cta-id="privacy-footer_connect_your_ai">Connect your AI</a></li>
+        <li><a href="download.html" data-cta-id="privacy-footer_download">Download</a></li>
+        <li><a href="support.html" data-cta-id="privacy-footer_support">Support</a></li>
+        <li><a href="https://github.com/gowritegrisha/ownflow-releases/releases/latest" data-cta-id="privacy-footer_release_notes">Release notes</a></li>
+        <li><a href="privacy.html" aria-current="page" data-cta-id="privacy-footer_privacy">Privacy</a></li>
+        <li><a href="terms.html" data-cta-id="privacy-footer_terms">Terms</a></li>
+        <li><a href="legal.html" data-cta-id="privacy-footer_legal">Legal</a></li>
       </ul>
     </nav>
   </footer>

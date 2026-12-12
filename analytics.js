@@ -2,7 +2,8 @@
  * Site analytics: PostHog (EU), only after the visitor says yes.
  *
  * First, for every visitor and whatever the switch below says: sign-in values
- * (a code, a token, an Auth error) leave the address bar. See cleanAddress.
+ * (a code, a token, an Auth error) and personal values (an email address, a
+ * session id) leave the address bar. See cleanAddress.
  *
  * Off while posthog_key below is empty. The script then stops on its first
  * lines after that: no banner, nothing stored, no listener, nothing else loaded.
@@ -11,17 +12,29 @@
  * - Do Not Track or Global Privacy Control on: never asked, never counted.
  * - Otherwise a banner asks, with two equal buttons. PostHog loads only after
  *   "Allow". "Don't allow" is remembered and nothing loads.
+ * - After "Allow" PostHog also records heatmaps and a replay of the visit,
+ *   with everything typed into a field hidden, and page speed. No heatmap and
+ *   no replay on the pricing, account and checkout-done pages: they print the
+ *   signed-in email address as page text, which hiding fields does not cover.
  * - The "Analytics" button in the footer opens the banner again. Switching to
- *   "Don't allow" stops PostHog, deletes what it stored, and reloads the page.
+ *   "Don't allow" stops PostHog, deletes what it stored (and what this script
+ *   stored for analytics), and reloads the page.
  * - A choice is kept for CONSENT_MAX_AGE_DAYS, or until CONSENT_VERSION
  *   changes (bump it when the analytics wording in privacy.html changes).
  *   Then the banner asks again, and PostHog's stored ID is deleted first.
+ * - The first campaign tags and referring site are kept in this browser for
+ *   FIRST_TOUCH_DAYS and sent with a download or checkout click.
+ * - A visit opened with ?ownflow_internal=1 marks this browser as ours, after
+ *   "Allow": every event then carries internal_visitor, so it can be filtered.
  *
- * Events, named in docs/brand/analytics.md in the voice-app repo:
- *   $pageview, $pageleave  PostHog's own
- *   download_click         a link to the disk image, with cta_id if it has one
- *   cta_click              any other element with data-cta-id
+ * Events, named in docs/brand/analytics.md in the voice-app repo. One click
+ * sends one event, in this order of precedence:
+ *   download_click         a link to the disk image
  *   outbound_click         a link to another host
+ *   cta_click              every other link and button
+ * Every link and button carries data-cta-id="<page>-<slot>".
+ *   section_view           a section of the home page came into view
+ *   $pageview, $pageleave  PostHog's own
  *   checkout_started       billing.js, before the browser goes to Stripe Checkout
  *   checkout_done          billing.js, on /billing/done once Stripe reports the plan
  * utm_* parameters on the page where the visitor says yes are added to every
@@ -30,7 +43,7 @@
 (function () {
   "use strict";
 
-  // ---- sign-in values leave the address first ------------------------------
+  // ---- sign-in and personal values leave the address first -----------------
   // A sign-in code, token or Auth error can reach any page: Supabase falls
   // back to the Site URL, and its implicit flow puts tokens in the fragment.
   // They leave the address before anything else in this script runs, so
@@ -41,14 +54,26 @@
   const SIGN_IN_QUERY_NAMES = ["code", "state", "error", "error_code", "error_description", "token_hash", "type"];
   // The token names the app's own callback treats as tokens (callback.rs).
   const TOKEN_FRAGMENT_NAMES = ["access_token", "refresh_token", "provider_token", "provider_refresh_token", "id_token"];
+  // Personal values no page of this site reads from its address. billing.js
+  // takes Stripe's session_id out on the billing pages; this covers the rest.
+  const PERSONAL_NAMES = ["email", "session_id", "token", "invite"];
+  const EMAIL_LIKE = /[^\s@\/?#=&]+@[^\s@\/?#=&]+\.[^\s@\/?#=&]+/;
 
-  function pairName(pair) {
-    const raw = pair.split("=")[0].replace(/\+/g, " ");
+  function decoded(text) {
+    const raw = text.replace(/\+/g, " ");
     try {
       return decodeURIComponent(raw);
     } catch (e) {
       return raw;
     }
+  }
+
+  function pairName(pair) {
+    return decoded(pair.split("=")[0]);
+  }
+
+  function isPersonalPair(pair) {
+    return PERSONAL_NAMES.indexOf(pairName(pair).toLowerCase()) >= 0 || EMAIL_LIKE.test(decoded(pair));
   }
 
   (function cleanAddress() {
@@ -58,16 +83,20 @@
       if (url.search) {
         // Filter the raw pairs, so every other name keeps its exact spelling.
         const all = url.search.slice(1).split("&");
-        const kept = all.filter((pair) => SIGN_IN_QUERY_NAMES.indexOf(pairName(pair)) < 0);
+        const kept = all.filter((pair) => SIGN_IN_QUERY_NAMES.indexOf(pairName(pair)) < 0 && !isPersonalPair(pair));
         if (kept.length !== all.length) {
           url.search = kept.join("&");
           changed = true;
         }
       }
       if (url.hash.length > 1) {
-        const names = url.hash.slice(1).split("&").map(pairName);
+        const pairs = url.hash.slice(1).split("&");
+        const names = pairs.map(pairName);
         // A plain anchor (#site-analytics) names none of these and stays.
-        if (names.some((name) => SIGN_IN_QUERY_NAMES.indexOf(name) >= 0 || TOKEN_FRAGMENT_NAMES.indexOf(name) >= 0)) {
+        if (
+          names.some((name) => SIGN_IN_QUERY_NAMES.indexOf(name) >= 0 || TOKEN_FRAGMENT_NAMES.indexOf(name) >= 0) ||
+          pairs.some(isPersonalPair)
+        ) {
           url.hash = "";
           changed = true;
         }
@@ -102,12 +131,23 @@
   if (privacySignalOn()) return;
 
   const CONSENT_KEY = "ownflow_analytics_consent";
-  const CONSENT_VERSION = 2;
+  const CONSENT_VERSION = 3;
   const CONSENT_MAX_AGE_DAYS = 365;
+  const FIRST_TOUCH_KEY = "ownflow_first_touch";
+  const FIRST_TOUCH_DAYS = 90;
+  const INTERNAL_KEY = "ownflow_internal";
   const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
   const DOWNLOAD_PATH = /\/releases\/(?:latest\/)?download\/|\.dmg$/i;
+  // No heatmap and no replay here (and on any page with data-billing-page).
+  const NO_RECORDING_PATH = /(^|\/)(pricing|account|billing\/done)$/;
+  // Referring hosts that are a step of signing in or paying, not a source.
+  const NOT_A_SOURCE_HOST = /(^|\.)(ownflow\.ai|stripe\.com|supabase\.co|accounts\.google\.com|appleid\.apple\.com)$/;
+  // Read at once: the visitor may answer the banner after the address changed.
+  const ASKED_INTERNAL = new URLSearchParams(window.location.search).get("ownflow_internal") === "1";
 
   let started = false;
+  let internalVisitor = false;
+  let recordingBlocked = false;
   const pending = [];
 
   function privacySignalOn() {
@@ -140,12 +180,14 @@
     }
   }
 
-  // Everything PostHog may have stored. Run on refusal and on withdrawal.
-  function clearPostHogStorage() {
+  // Everything PostHog and this script may have stored for analytics. Run on
+  // refusal and on withdrawal, and when a choice no longer counts.
+  function clearAnalyticsStorage() {
     [window.localStorage, window.sessionStorage].forEach((store) => {
       try {
         Object.keys(store).forEach((key) => {
-          if (key.indexOf("ph_") === 0 || key.indexOf("__ph_") === 0) store.removeItem(key);
+          const ours = key === FIRST_TOUCH_KEY || key === INTERNAL_KEY;
+          if (ours || key.indexOf("ph_") === 0 || key.indexOf("__ph_") === 0) store.removeItem(key);
         });
       } catch (e) {
         // Storage blocked: nothing was stored there.
@@ -165,6 +207,146 @@
       if (value) utm[key] = value.slice(0, 200);
     });
     return utm;
+  }
+
+  // ---- where recording is off ----------------------------------------------
+
+  function plainPath(pathname) {
+    let path = pathname;
+    try {
+      path = decodeURIComponent(path);
+    } catch (e) {
+      // Kept as written.
+    }
+    return path
+      .toLowerCase()
+      .replace(/\/{2,}/g, "/")
+      .replace(/\/+$/, "")
+      .replace(/\.html?$/, "")
+      .replace(/\/+$/, "");
+  }
+
+  function isNoRecordingAddress(address) {
+    try {
+      return NO_RECORDING_PATH.test(plainPath(new URL(address, window.location.href).pathname));
+    } catch (e) {
+      return true;
+    }
+  }
+
+  // Once true it stays true for this page, whatever the address says later.
+  function noRecordingHere() {
+    if (isNoRecordingAddress(window.location.href) || (document.body && document.body.hasAttribute("data-billing-page"))) {
+      recordingBlocked = true;
+    }
+    return recordingBlocked;
+  }
+
+  function stopRecordingIfNotAllowedHere() {
+    if (!noRecordingHere()) return;
+    const posthog = window.posthog;
+    if (posthog && posthog.__loaded) {
+      posthog.set_config({ capture_heatmaps: false });
+      posthog.stopSessionRecording();
+    }
+  }
+
+  function watchAddress() {
+    ["pushState", "replaceState"].forEach((name) => {
+      const original = window.history[name];
+      window.history[name] = function () {
+        const result = original.apply(this, arguments);
+        stopRecordingIfNotAllowedHere();
+        return result;
+      };
+    });
+    window.addEventListener("popstate", stopRecordingIfNotAllowedHere);
+    window.addEventListener("hashchange", stopRecordingIfNotAllowedHere);
+  }
+
+  // Every event passes here before PostHog sends it.
+  function beforeSend(event) {
+    if (!event) return event;
+    // A second guard behind the config: nothing replayed or mapped from a page
+    // where recording is off.
+    if (event.event === "$snapshot" && noRecordingHere()) return null;
+    const properties = event.properties || {};
+    const heatmap = properties.$heatmap_data;
+    if (heatmap) {
+      const kept = {};
+      Object.keys(heatmap).forEach((address) => {
+        if (!isNoRecordingAddress(address)) kept[address] = heatmap[address];
+      });
+      if (Object.keys(kept).length) properties.$heatmap_data = kept;
+      else if (event.event === "$$heatmap") return null;
+      else delete properties.$heatmap_data;
+    }
+    if (internalVisitor) properties.internal_visitor = true;
+    event.properties = properties;
+    return event;
+  }
+
+  // ---- first source and our own visits --------------------------------------
+
+  function referringHost() {
+    try {
+      const url = new URL(document.referrer);
+      if (url.protocol !== "https:" && url.protocol !== "http:") return "";
+      if (url.hostname === window.location.hostname || NOT_A_SOURCE_HOST.test(url.hostname)) return "";
+      return url.hostname.slice(0, 200);
+    } catch (e) {
+      return "";
+    }
+  }
+
+  // The stored first touch, or null when there is none or it is too old.
+  function readFirstTouch() {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(FIRST_TOUCH_KEY) || "null");
+      const age = Date.now() - Date.parse(saved && saved.saved_at);
+      return age >= 0 && age < FIRST_TOUCH_DAYS * 86400000 ? saved : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // Kept once: a later visit never replaces the first one that had a source.
+  function keepFirstTouch(utm) {
+    if (readFirstTouch()) return;
+    const host = referringHost();
+    try {
+      window.localStorage.removeItem(FIRST_TOUCH_KEY);
+      if (!Object.keys(utm).length && !host) return;
+      window.localStorage.setItem(
+        FIRST_TOUCH_KEY,
+        JSON.stringify({ utm: utm, referrer_host: host, saved_at: new Date().toISOString() })
+      );
+    } catch (e) {
+      // Storage blocked: the events go without it.
+    }
+  }
+
+  function firstTouchProperties() {
+    const saved = readFirstTouch();
+    const properties = {};
+    if (!saved) return properties;
+    UTM_KEYS.forEach((key) => {
+      const value = saved.utm && saved.utm[key];
+      if (typeof value === "string" && value) properties["first_" + key] = value.slice(0, 200);
+    });
+    if (typeof saved.referrer_host === "string" && saved.referrer_host) {
+      properties.first_referrer_host = saved.referrer_host.slice(0, 200);
+    }
+    return properties;
+  }
+
+  function markInternalVisitor() {
+    try {
+      if (ASKED_INTERNAL) window.localStorage.setItem(INTERNAL_KEY, "1");
+      internalVisitor = ASKED_INTERNAL || window.localStorage.getItem(INTERNAL_KEY) === "1";
+    } catch (e) {
+      internalVisitor = ASKED_INTERNAL;
+    }
   }
 
   function assetsHost(apiHost) {
@@ -194,15 +376,18 @@
         if (typeof value === "string") clean[key] = value.slice(0, 40);
         else if (typeof value === "number" || typeof value === "boolean") clean[key] = value;
       });
+      if (name === "checkout_started") Object.assign(clean, firstTouchProperties());
       send(name, clean);
       return true;
     },
   });
 
   function onClick(event) {
+    // A middle click follows a link; it does nothing to a button.
     if (event.type === "auxclick" && event.button !== 1) return;
-    const el = event.target instanceof Element ? event.target.closest("a[href], [data-cta-id]") : null;
+    const el = event.target instanceof Element ? event.target.closest("a[href], button, summary, [data-cta-id]") : null;
     if (!el || el.closest("[data-analytics-banner]")) return;
+    if (event.type === "auxclick" && el.tagName !== "A") return;
     const ctaId = el.getAttribute("data-cta-id");
     const href = el.tagName === "A" ? el.getAttribute("href") : null;
     let url = null;
@@ -216,16 +401,36 @@
     const web = !!url && (url.protocol === "https:" || url.protocol === "http:");
     const properties = {};
     if (ctaId) properties.cta_id = ctaId;
-    if (web) properties.link_url = url.origin + url.pathname;
+    // An invoice link is a private address: its path opens the invoice.
+    const privateLink = el.hasAttribute("data-cta-private") || (web && /(^|\.)stripe\.com$/.test(url.hostname));
+    if (web && !privateLink) properties.link_url = url.origin + url.pathname;
     if (web && DOWNLOAD_PATH.test(url.pathname)) {
       properties.file_name = url.pathname.split("/").pop();
-      send("download_click", properties);
-    } else if (ctaId) {
-      send("cta_click", properties);
+      send("download_click", Object.assign(properties, firstTouchProperties()));
     } else if (web && url.hostname !== window.location.hostname) {
       properties.link_host = url.hostname;
       send("outbound_click", properties);
+    } else if (ctaId) {
+      send("cta_click", properties);
     }
+  }
+
+  // Each section of the home page, once per page view, when it reaches the
+  // upper three quarters of the window.
+  function watchSections() {
+    const sections = document.querySelectorAll("section[data-section-view][id]");
+    if (!sections.length || typeof window.IntersectionObserver !== "function") return;
+    const observer = new window.IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          observer.unobserve(entry.target);
+          send("section_view", { section_id: entry.target.id });
+        });
+      },
+      { rootMargin: "0px 0px -25% 0px" }
+    );
+    sections.forEach((section) => observer.observe(section));
   }
 
   function start() {
@@ -233,14 +438,21 @@
     started = true;
     document.addEventListener("click", onClick);
     document.addEventListener("auxclick", onClick);
+    watchAddress();
     const utm = landingUtm();
+    keepFirstTouch(utm);
+    markInternalVisitor();
+    watchSections();
     const script = document.createElement("script");
     script.async = true;
     script.crossOrigin = "anonymous";
-    script.src = assetsHost(config.posthog_api_host) + "/static/array.js";
+    // The full build carries the recorder and the page speed code, so nothing
+    // else has to be fetched from PostHog to run them.
+    script.src = assetsHost(config.posthog_api_host) + "/static/array.full.js";
     script.onload = () => {
       const posthog = window.posthog;
       if (!posthog || typeof posthog.init !== "function") return;
+      const noRecording = noRecordingHere();
       posthog.init(config.posthog_key, {
         api_host: config.posthog_api_host,
         ui_host: config.posthog_ui_host,
@@ -252,21 +464,35 @@
         autocapture: false,
         rageclick: false,
         capture_dead_clicks: false,
-        capture_heatmaps: false,
+        capture_heatmaps: !noRecording,
         capture_exceptions: false,
-        capture_performance: false,
-        disable_session_recording: true,
+        // network_timing has to be false here, not left out: the project's
+        // own setting turns it on.
+        capture_performance: { web_vitals: true, network_timing: false, web_vitals_attribution: false },
+        disable_session_recording: noRecording,
+        enable_recording_console_log: false,
+        session_recording: { maskAllInputs: true, recordHeaders: false, recordBody: false },
+        // PostHog's separate console log product, which the project's settings
+        // could switch on. disable_external_dependency_loading below also keeps
+        // it from starting.
+        logs: { captureConsoleLogs: false, beforeSend: () => null },
         disable_surveys: true,
         disable_product_tours: true,
         disable_conversations: true,
         disable_web_experiments: true,
         disable_external_dependency_loading: true,
-        advanced_disable_flags: true,
+        // The project's remote settings are fetched, so a recording can start;
+        // feature flags stay off.
+        advanced_disable_flags: false,
+        advanced_disable_feature_flags: true,
         mask_personal_data_properties: true,
+        custom_personal_data_properties: PERSONAL_NAMES,
         respect_dnt: true,
+        before_send: beforeSend,
         // Runs before PostHog captures the first pageview.
         loaded: (ph) => {
           if (Object.keys(utm).length) ph.register_for_session(utm);
+          stopRecordingIfNotAllowedHere();
           pending.splice(0).forEach((item) => send(item[0], item[1]));
         },
       });
@@ -278,13 +504,14 @@
     const posthog = window.posthog;
     try {
       if (posthog && posthog.__loaded) {
+        posthog.stopSessionRecording();
         posthog.opt_out_capturing();
         posthog.set_config({ disable_persistence: true });
       }
     } catch (e) {
       // Reloading below stops it anyway.
     }
-    clearPostHogStorage();
+    clearAnalyticsStorage();
     window.location.reload();
   }
 
@@ -396,8 +623,21 @@
     } else if (started || before === "granted") {
       withdraw();
     } else {
-      clearPostHogStorage();
+      clearAnalyticsStorage();
     }
+  }
+
+  // "billing_done", "connect_ai", "home": the first part of this page's CTA ids.
+  function pageName() {
+    let path = window.location.pathname;
+    try {
+      const root = new URL(SITE_ROOT, window.location.href).pathname;
+      if (path.indexOf(root) === 0) path = path.slice(root.length);
+    } catch (e) {
+      // The whole path, then.
+    }
+    const name = path.replace(/^\/+|\/+$/g, "").replace(/\.html?$/, "").replace(/[\/-]/g, "_");
+    return !name || name === "index" ? "home" : name;
   }
 
   function openBanner(focusBack) {
@@ -411,10 +651,11 @@
 
     const text = document.createElement("p");
     text.textContent =
-      "Can we count this visit? If you allow it, this site sends the pages you open and the main buttons you click to PostHog in the EU, and keeps a random ID in this browser. Nothing is sent until you choose. ";
+      "Can we count this visit? If you allow it, PostHog in the EU gets your pages and clicks, page speed, heatmaps and a recording kept 30 days, with typed text hidden (no heatmaps or recording on pricing, account and checkout pages). This browser keeps a random ID and, for 90 days, how you first found us. Nothing is sent until you choose. ";
     const more = document.createElement("a");
     more.href = SITE_ROOT + "privacy.html#site-analytics";
     more.textContent = "Privacy";
+    more.setAttribute("data-cta-id", pageName() + "-banner_privacy");
     text.appendChild(more);
     banner.appendChild(text);
 
@@ -427,12 +668,13 @@
     const actions = document.createElement("div");
     actions.className = "analytics-banner-actions";
     [
-      ["granted", "Allow"],
-      ["denied", "Don't allow"],
+      ["granted", "Allow", "allow"],
+      ["denied", "Don't allow", "deny"],
     ].forEach((pair) => {
       const button = document.createElement("button");
       button.type = "button";
       button.setAttribute("data-analytics-choice", pair[0]);
+      button.setAttribute("data-cta-id", pageName() + "-banner_" + pair[2]);
       button.textContent = pair[1];
       button.addEventListener("click", () => choose(pair[0], focusBack));
       actions.appendChild(button);
@@ -453,6 +695,7 @@
     const button = document.createElement("button");
     button.type = "button";
     button.className = "analytics-footer-button";
+    button.setAttribute("data-cta-id", pageName() + "-footer_analytics");
     button.textContent = "Analytics";
     button.addEventListener("click", () => openBanner(button));
     item.appendChild(button);
@@ -469,7 +712,7 @@
       start();
     } else {
       // Refused, or an old choice expired: PostHog's ID from before goes too.
-      clearPostHogStorage();
+      clearAnalyticsStorage();
       if (!choice) openBanner(null);
     }
   }

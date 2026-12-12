@@ -15,9 +15,26 @@ Ownflow website (ownflow.ai), served by GitHub Pages.
 - Euros or dollars: from the browser's time zone (a US zone means dollars), `?currency=eur|usd`, or the switch, which is remembered in `localStorage` (`ownflow_currency`).
 - Analytics, only after Allow: `checkout_started` (`plan_id`, `currency`, `trial_days`) and `checkout_done` (`plan_id`, `currency`, `status`) through `window.ownflowAnalytics.capture` in `analytics.js`, which drops unlisted names. The buttons carry CTA ids (`pricing-free_download`, `pricing-pro_download`, `pricing-pro_checkout`, `account-manage_billing`, …).
 
+## Analytics (`analytics.js`)
+
+PostHog (EU), only after "Allow" in the banner. `privacy.html#site-analytics` is what visitors are told; keep the code and that paragraph in step, and raise `CONSENT_VERSION` when it changes.
+
+- Every link and button carries `data-cta-id="<page>-<slot>"`, script-made ones included. One click sends one event: `download_click`, else `outbound_click`, else `cta_click`. Links that open an invoice carry `data-cta-private`, so only their host is sent. Home page sections carry `data-section-view` and report `section_view` once.
+- Heatmaps and session replay are on, with every input masked, except on `/pricing`, `/account`, `/billing/done` and any page with `data-billing-page`, which print the signed-in email address. A new page that shows anything personal has to be added to `NO_RECORDING_PATH`.
+- Network capture, request headers and bodies, console logs, feature flags, surveys and autocapture are off in the code, whatever the PostHog project's settings say. Recording also has to be switched on in the project, and recordings are kept there for 30 days.
+- The first `utm_*` values and referring host are kept in `ownflow_first_touch` for 90 days and sent with `download_click` and `checkout_started`.
+- Open any page with `?ownflow_internal=1` and allow analytics to mark that browser as ours: its events carry `internal_visitor`.
+
+The real-library tests need the file PostHog serves:
+
+```
+curl -o /tmp/array.full.js https://eu-assets.i.posthog.com/static/array.full.js
+POSTHOG_ARRAY_JS=/tmp/array.full.js node --test _tests/analytics.test.mjs
+```
+
 ## Sign-in values in the address (`analytics.js`)
 
-A sign-in code, token or Auth error can reach any page: Supabase falls back to the Site URL when a redirect matches nothing, and its implicit flow puts tokens in the fragment. `analytics.js` removes `code`, `state`, `error`, `error_code`, `error_description`, `token_hash` and `type` from the query. It removes the whole fragment when the fragment names one of those or a token (`access_token`, `refresh_token`, `provider_token`, `provider_refresh_token`, `id_token`). This happens first in the script, before the key check, before the visitor's analytics choice is read and before PostHog's script is requested, so PostHog's page view, its storage and the next page's referrer never hold these values. Other query names (`utm_*` included) and plain anchors such as `#site-analytics` stay. The clean replaces the history entry and adds none.
+A sign-in code, token or Auth error can reach any page: Supabase falls back to the Site URL when a redirect matches nothing, and its implicit flow puts tokens in the fragment. `analytics.js` removes `code`, `state`, `error`, `error_code`, `error_description`, `token_hash` and `type` from the query. It removes the whole fragment when the fragment names one of those or a token (`access_token`, `refresh_token`, `provider_token`, `provider_refresh_token`, `id_token`). This happens first in the script, before the key check, before the visitor's analytics choice is read and before PostHog's script is requested, so PostHog's page view, its storage and the next page's referrer never hold these values. Personal values go the same way: `email`, `session_id`, `token`, `invite`, and any value that holds an email address. Other query names (`utm_*` included) and plain anchors such as `#site-analytics` stay. The clean replaces the history entry and adds none.
 
 No page sends the browser on to a URL taken from its query or fragment.
 
