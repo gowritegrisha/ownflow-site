@@ -1112,6 +1112,8 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
         [],
         names.join(", ")
       );
+      // The masked address names (token among them) leave the project key alone.
+      assert.deepEqual([...new Set(srv.events.map((e) => e.properties.token))], [KEY]);
       await noCookie("recording");
       console.log("real PostHog paths:", paths.join(", "));
       console.log("real PostHog events:", names.join(", "));
