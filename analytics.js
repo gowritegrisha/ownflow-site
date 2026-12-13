@@ -13,15 +13,17 @@
  * - Otherwise a banner asks, with two equal buttons. PostHog loads only after
  *   "Allow". "Don't allow" is remembered and nothing loads.
  * - After "Allow" PostHog also records heatmaps and a replay of the visit,
- *   with everything typed into a field hidden, and page speed. No heatmap and
- *   no replay on the pricing, account and checkout-done pages: they print the
- *   signed-in email address as page text, which hiding fields does not cover.
+ *   with everything typed into a field hidden, and page speed. No heatmap, no
+ *   scroll depth and no replay on the pricing, account and checkout-done pages:
+ *   they print the signed-in email address as page text, which hiding fields
+ *   does not cover.
  * - The "Analytics" button in the footer opens the banner again. Switching to
  *   "Don't allow" stops PostHog, deletes what it stored (and what this script
  *   stored for analytics), and reloads the page.
  * - A choice is kept for CONSENT_MAX_AGE_DAYS, or until CONSENT_VERSION
- *   changes (bump it when the analytics wording in privacy.html changes).
- *   Then the banner asks again, and PostHog's stored ID is deleted first.
+ *   changes. Raise it when what is collected, who receives it or how long it is
+ *   kept changes, not for a wording fix. Then the banner asks again, and
+ *   PostHog's stored ID is deleted first.
  * - The first campaign tags and referring site are kept in this browser for
  *   FIRST_TOUCH_DAYS and sent with a download or checkout click.
  * - A visit opened with ?ownflow_internal=1 marks this browser as ours, after
@@ -58,8 +60,12 @@
   // reads still, this script reads ownflow_internal. billing.js reads its own
   // sign-in code first on the pages where it runs. A new name has to be added
   // here, or the page never sees it.
+  //
+  // src also stays, for the Mac app's upgrade link, and only as a short
+  // snake_case id, which cannot carry anything personal.
   const KEPT_QUERY_NAMES = ["plan", "currency", "still", "ownflow_internal"];
   const CAMPAIGN_NAME = /^utm_[a-z0-9_]+$/;
+  const APP_SOURCE = /^src=[a-z0-9_]{1,40}$/;
   // A fragment stays only when it is shaped like an anchor on a page.
   const PLAIN_ANCHOR = /^#[A-Za-z][A-Za-z0-9_-]*$/;
   const EMAIL_LIKE = /[^\s@\/?#=&]+@[^\s@\/?#=&]+\.[^\s@\/?#=&]+/;
@@ -79,7 +85,8 @@
 
   function isKeptPair(pair) {
     const name = pairName(pair);
-    return (KEPT_QUERY_NAMES.indexOf(name) >= 0 || CAMPAIGN_NAME.test(name)) && !EMAIL_LIKE.test(decoded(pair));
+    const known = KEPT_QUERY_NAMES.indexOf(name) >= 0 || CAMPAIGN_NAME.test(name) || APP_SOURCE.test(pair);
+    return known && !EMAIL_LIKE.test(decoded(pair));
   }
 
   // Changes url in place and says whether it did.
@@ -132,6 +139,13 @@
   })();
   if (!config.posthog_key) return;
 
+  // PostHog's library is a fixed copy served by this site, not whatever PostHog
+  // publishes today, and the browser runs it only if it matches the hash. The
+  // full build carries the recorder and the page speed code, so no script is
+  // fetched from PostHog. README.md says how to update it.
+  const POSTHOG_SCRIPT = "third-party/posthog-js-1.458.9/array.full.js";
+  const POSTHOG_SCRIPT_INTEGRITY = "sha384-hdnvFH8wvDVIvb6NtmEOESMEnpYrHkSGkMepdNZkjuWOGiCJcTOiRyXTnwd0RZIK";
+
   const CONSENT_KEY = "ownflow_analytics_consent";
   const CONSENT_VERSION = 3;
   const CONSENT_MAX_AGE_DAYS = 365;
@@ -142,6 +156,8 @@
   const DOWNLOAD_PATH = /\/releases\/(?:latest\/)?download\/|\.dmg$/i;
   // No heatmap and no replay here (and on any page with data-billing-page).
   const NO_RECORDING_PATH = /(^|\/)(pricing|account|billing\/done)$/;
+  // How far a page view reached. PostHog draws its scroll heatmap from these.
+  const SCROLL_PROPERTY = /^\$prev_pageview_(last|max)_(scroll|content)/;
   // Referring hosts that are a step of signing in or paying, not a source.
   const NOT_A_SOURCE_HOST = /(^|\.)(ownflow\.ai|stripe\.com|supabase\.co|accounts\.google\.com|appleid\.apple\.com)$/;
   // Read at once: the visitor may answer the banner after the address changed.
@@ -256,7 +272,7 @@
     if (!noRecordingHere()) return;
     const posthog = window.posthog;
     if (posthog && posthog.__loaded) {
-      posthog.set_config({ capture_heatmaps: false });
+      posthog.set_config({ capture_heatmaps: false, disable_scroll_properties: true });
       posthog.stopSessionRecording();
     }
   }
@@ -312,6 +328,14 @@
       if (Object.keys(kept).length) properties.$heatmap_data = kept;
       else if (event.event === "$$heatmap") return null;
       else delete properties.$heatmap_data;
+    }
+    // The same pages send no scroll depth, neither their own nor carried onto
+    // the next page view's event.
+    const previous = properties.$prev_pageview_pathname;
+    if (noRecordingHere() || (previous && isNoRecordingAddress(previous))) {
+      Object.keys(properties).forEach((key) => {
+        if (SCROLL_PROPERTY.test(key)) delete properties[key];
+      });
     }
     if (internalVisitor) properties.internal_visitor = true;
     event.properties = cleanValue(properties);
@@ -399,10 +423,6 @@
     } catch (e) {
       internalVisitor = ASKED_INTERNAL;
     }
-  }
-
-  function assetsHost(apiHost) {
-    return apiHost.replace(".i.posthog.com", "-assets.i.posthog.com");
   }
 
   function send(name, properties) {
@@ -500,10 +520,8 @@
     watchSections();
     const script = document.createElement("script");
     script.async = true;
-    script.crossOrigin = "anonymous";
-    // The full build carries the recorder and the page speed code, so nothing
-    // else has to be fetched from PostHog to run them.
-    script.src = assetsHost(config.posthog_api_host) + "/static/array.full.js";
+    script.src = SITE_ROOT + POSTHOG_SCRIPT;
+    script.integrity = POSTHOG_SCRIPT_INTEGRITY;
     script.onload = () => {
       const posthog = window.posthog;
       if (withdrawn || !posthog || typeof posthog.init !== "function") return;
@@ -525,6 +543,7 @@
         // own setting turns it on.
         capture_performance: { web_vitals: true, network_timing: false, web_vitals_attribution: false },
         disable_session_recording: noRecording,
+        disable_scroll_properties: noRecording,
         enable_recording_console_log: false,
         // recordCanvas has to be false here, not left out: PostHog otherwise
         // follows the project's own setting, and masking does not cover a canvas.
@@ -732,7 +751,7 @@
 
     const text = document.createElement("p");
     text.textContent =
-      "Can we count this visit? If you allow it, PostHog in the EU gets your pages and clicks, page speed, heatmaps and a recording kept 30 days, with typed text hidden. This browser keeps random IDs and details of your visit (the page you arrived on, the site that sent you and campaign tags), and for 90 days how you first found us. ";
+      "Can we count this visit? If you allow it, PostHog in the EU gets your pages and clicks, page speed, heatmaps and a recording kept 30 days, with typed text hidden. This browser keeps random IDs and details of your visit (the page you arrived on, the site that sent you and campaign tags), and for 90 days how you first found us. Change it later under Analytics. ";
     const more = document.createElement("a");
     more.href = SITE_ROOT + "privacy.html#site-analytics";
     more.textContent = "Privacy";
