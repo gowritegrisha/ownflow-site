@@ -34,6 +34,9 @@
   };
 
   const config = BILLING_CONFIG;
+  // The page part of the CTA ids of the links and buttons made here.
+  const PAGE_NAME = document.body.getAttribute("data-billing-page");
+  const ctaId = (slot) => PAGE_NAME + "-" + slot;
   const PROJECT_REF = new URL(config.supabase_url).hostname.split(".")[0];
   // supabase-js's default storage key; read only to decide whether to load it.
   const SESSION_KEY = "sb-" + PROJECT_REF + "-auth-token";
@@ -210,9 +213,9 @@
     const text = MESSAGES[code] || (error && error.status === 409 && error.message) || MESSAGES.fallback;
     const parts = [text];
     if (code === "subscription_exists") {
-      parts.push(" ", el("a", { href: accountHref(), text: "Go to your account" }));
+      parts.push(" ", el("a", { href: accountHref(), "data-cta-id": ctaId("go_to_account"), text: "Go to your account" }));
     } else if (code === "subscription_missing" && document.body.getAttribute("data-billing-page") !== "pricing") {
-      parts.push(" ", el("a", { href: pricingHref(), text: "See plans" }));
+      parts.push(" ", el("a", { href: pricingHref(), "data-cta-id": ctaId("error_see_plans"), text: "See plans" }));
     }
     say(parts, "error");
   }
@@ -393,10 +396,10 @@
       box.hidden = true;
       return;
     }
-    const out = el("button", { type: "button", class: "link-button", "data-action": "sign_out", text: "Sign out" });
+    const out = el("button", { type: "button", class: "link-button", "data-action": "sign_out", "data-cta-id": ctaId("sign_out"), text: "Sign out" });
     const parts = ["Signed in as ", el("strong", { text: emailOf(session) }), " · "];
     if (document.body.getAttribute("data-billing-page") !== "account") {
-      parts.push(el("a", { href: accountHref(), text: "Your account" }), " · ");
+      parts.push(el("a", { href: accountHref(), "data-cta-id": ctaId("your_account"), text: "Your account" }), " · ");
     }
     parts.push(out);
     box.appendChild(el("p", {}, parts));
@@ -524,7 +527,7 @@
           showWho(null);
           rememberPending(planId);
           say(
-            [MESSAGES.unauthorized + " ", el("button", { type: "button", class: "link-button", "data-action": "sign_in", text: "Sign in with Google" })],
+            [MESSAGES.unauthorized + " ", el("button", { type: "button", class: "link-button", "data-action": "sign_in", "data-cta-id": ctaId("sign_in_again"), text: "Sign in with Google" })],
             "error"
           );
           return;
@@ -670,7 +673,7 @@
     }
 
     function payLink(url, text) {
-      return el("a", { class: "btn btn-secondary", href: url, rel: "noopener", text: text });
+      return el("a", { class: "btn btn-secondary", href: url, rel: "noopener", "data-cta-id": ctaId("pay_invoice"), "data-cta-private": "", text: text });
     }
 
     function render() {
@@ -699,7 +702,7 @@
         planBox.appendChild(
           el("p", {}, [
             "Pro adds 6 h of meetings a month in cloud quality and keeps your full history. ",
-            el("a", { href: pricingHref(), text: "See plans" }),
+            el("a", { href: pricingHref(), "data-cta-id": ctaId("see_plans"), text: "See plans" }),
           ])
         );
         manage.className = "btn btn-secondary";
@@ -881,7 +884,7 @@
         }
         if (sub && sub.status === "incomplete" && sub.pending_payment_url) {
           show("Confirm your payment", "Your bank asks you to confirm the payment. ", [
-            el("a", { href: sub.pending_payment_url, rel: "noopener", text: "Confirm the payment" }),
+            el("a", { href: sub.pending_payment_url, rel: "noopener", "data-cta-id": ctaId("confirm_payment"), "data-cta-private": "", text: "Confirm the payment" }),
           ]);
           return;
         }

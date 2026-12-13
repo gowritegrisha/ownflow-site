@@ -8,31 +8,44 @@
 //
 // The pages are served from 127.0.0.1. /off/ is the repo with the key emptied. /on/
 // is a temporary copy with a test key, and PostHog's API host pointed at /ph/
-// on the same server, so nothing leaves the Mac. /ph/static/array.js is a fake
-// PostHog that records every call in window.__ph. Set POSTHOG_ARRAY_JS to the
-// path of posthog-js's dist/array.js to run the last test against the real
-// library; its events then arrive at /ph/ and are decoded here.
+// on the same server, so nothing leaves the Mac. /host/ is the same copy for the
+// name ownflow.test, which Chrome resolves to 127.0.0.1: the library records no
+// network traffic on localhost, so a check run there would prove nothing.
+// The library's path in those copies serves a fake PostHog that records every
+// call in window.__ph. The "real PostHog" tests serve the library the site
+// ships instead; what it sends arrives at /ph/ and is decoded here. Set
+// POSTHOG_ARRAY_JS to another array.full.js to try it before shipping it.
 
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
+import { removeProfile } from "./chrome.mjs";
 
 let offRoot;
 const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-const REAL_POSTHOG = process.env.POSTHOG_ARRAY_JS || "";
+const ANALYTICS_SOURCE = fs.readFileSync(path.join(SITE, "analytics.js"), "utf8");
+// The library the site serves, and the hash analytics.js asks the browser for.
+const LIBRARY = /const POSTHOG_SCRIPT = "([^"]+)";/.exec(ANALYTICS_SOURCE)[1];
+const LIBRARY_INTEGRITY = /const POSTHOG_SCRIPT_INTEGRITY = "([^"]+)";/.exec(ANALYTICS_SOURCE)[1];
+const REAL_POSTHOG = process.env.POSTHOG_ARRAY_JS || path.join(SITE, LIBRARY);
+const isLibrary = (address) => address.endsWith(`/${LIBRARY}`);
+const sha384 = (data) => `sha384-${createHash("sha384").update(data).digest("base64")}`;
 const HAVE_CHROME = fs.existsSync(CHROME);
+// True only while a "real PostHog" test runs; every other test gets the fake.
+let serveReal = false;
+// True while a test serves a library that does not match either hash.
+let serveTampered = false;
 const KEY = "phc_test_key";
 // The consent version analytics.js writes today, so a bump doesn't need a test edit.
-const CONSENT_VERSION = Number(
-  /const CONSENT_VERSION = (\d+);/.exec(fs.readFileSync(path.join(SITE, "analytics.js"), "utf8"))[1]
-);
+const CONSENT_VERSION = Number(/const CONSENT_VERSION = (\d+);/.exec(ANALYTICS_SOURCE)[1]);
 const PAGES = [
   "index.html",
   "meetings.html",
@@ -64,13 +77,18 @@ window.posthog = {
   init(key, config) {
     const plain = {};
     for (const name in config) if (typeof config[name] !== "function") plain[name] = config[name];
-    window.__ph.calls.push(["init", key, plain]);
+    window.__ph.config = config;
+    window.__ph.calls.push(["init", key, JSON.parse(JSON.stringify(plain))]);
     this.__loaded = true;
     try { localStorage.setItem("ph_" + key + "_posthog", "{}"); } catch (e) {}
     if (config.loaded) config.loaded(this);
     if (config.capture_pageview) setTimeout(() => this.capture("$pageview", {}), 1);
   },
-  capture(name, properties, options) { window.__ph.calls.push(["capture", name, properties || {}, options || {}]); },
+  capture(name, properties, options) {
+    const event = window.__ph.config.before_send({ event: name, properties: { ...(properties || {}) } });
+    if (event) window.__ph.calls.push(["capture", name, event.properties, options || {}]);
+  },
+  stopSessionRecording() { window.__ph.calls.push(["stopSessionRecording"]); },
   register_for_session(properties) { window.__ph.calls.push(["register_for_session", properties]); },
   opt_out_capturing() { window.__ph.calls.push(["opt_out_capturing"]); },
   set_config(config) { window.__ph.calls.push(["set_config", config]); },
@@ -90,7 +108,7 @@ const SIGN_IN_NAMES = ["code", "state", "error", "error_code", "error_descriptio
 const CODE = "secretcode123";
 const STATE = "secretstate456";
 // Runs before the page's own scripts. __script_asks holds the page's address
-// each time a script from the PostHog host is added to the page, which is the
+// each time PostHog's library is added to the page, which is the
 // moment the browser requests it. __history_start is the history length before
 // any page script ran. __history_calls lists every pushState and replaceState
 // call, because Chrome stops growing history.length at 50 entries.
@@ -107,11 +125,12 @@ const WATCH_SCRIPTS = `(() => {
   }
   const add = Node.prototype.appendChild;
   Node.prototype.appendChild = function (node) {
-    if (node && node.tagName === "SCRIPT" && /\\/ph\\/static\\//.test(node.src)) window.__script_asks.push(location.href);
+    if (node && node.tagName === "SCRIPT" && node.src.endsWith(${JSON.stringify(`/${LIBRARY}`)})) window.__script_asks.push(location.href);
     return add.call(this, node);
   };
 })()`;
 const GPC_ON = "Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { get: () => true })";
+const DNT_ON = "Object.defineProperty(Navigator.prototype, 'doNotTrack', { get: () => '1' })";
 
 // ---- site copy and server ------------------------------------------------
 
@@ -134,13 +153,18 @@ function switchOff(root) {
   fs.writeFileSync(file, text.replace(key, 'posthog_key: "",'));
 }
 
-function switchOn(root, port) {
+function switchOn(root, port, host = "127.0.0.1") {
   const file = path.join(root, "analytics.js");
   let text = fs.readFileSync(file, "utf8");
   const swaps = [
     // The key may be empty (tracking off) or the live project key.
     [/posthog_key: "[^"]*",/g, `posthog_key: "${KEY}",`],
-    [/posthog_api_host: "https:\/\/eu\.i\.posthog\.com",/g, `posthog_api_host: "http://127.0.0.1:${port}/ph",`],
+    [/posthog_api_host: "https:\/\/eu\.i\.posthog\.com",/g, `posthog_api_host: "http://${host}:${port}/ph",`],
+    // The copy may serve the fake, so the browser is given its hash as well.
+    [
+      /POSTHOG_SCRIPT_INTEGRITY = "sha384-[^"]*";/g,
+      `POSTHOG_SCRIPT_INTEGRITY = "${sha384(fs.readFileSync(REAL_POSTHOG))} ${sha384(FAKE_POSTHOG)}";`,
+    ],
   ];
   for (const [from, to] of swaps) {
     assert.equal((text.match(from) || []).length, 1, `analytics.js: expected one ${from}`);
@@ -166,7 +190,51 @@ function decodeBatch(body) {
   }
 }
 
-function startServer(onRoot) {
+// Every switch a project's own settings can turn on. The site's settings have to
+// win over each of them.
+const REMOTE_CONFIG = {
+  supportedCompression: ["gzip", "gzip-js"],
+  hasFeatureFlags: true,
+  autocaptureExceptions: true,
+  autocapture_opt_out: false,
+  captureDeadClicks: true,
+  capturePerformance: { network_timing: true, web_vitals: true, web_vitals_allowed_metrics: null },
+  heatmaps: true,
+  sessionRecording: {
+    endpoint: "/s/",
+    consoleLogRecordingEnabled: true,
+    networkPayloadCapture: { recordHeaders: true, recordBody: true, capturePerformance: true },
+    masking: { maskAllInputs: false },
+    recordCanvas: true,
+    canvasFps: 4,
+    canvasQuality: "0.4",
+    recorderVersion: "v2",
+  },
+  logs: { captureConsoleLogs: true },
+  surveys: true,
+  conversations: true,
+  productTours: true,
+  errorTracking: { autocaptureExceptions: true, suppressionRules: [] },
+  siteApps: [],
+  defaultIdentifiedOnly: true,
+  analytics: { endpoint: "/i/v0/e/" },
+  elementsChainAsString: true,
+};
+
+// rrweb gzips the large parts of a snapshot into latin1 strings inside the JSON.
+function unpack(value) {
+  if (typeof value === "string") {
+    if (value.charCodeAt(0) !== 0x1f || value.charCodeAt(1) !== 0x8b) return value;
+    return unpack(JSON.parse(zlib.gunzipSync(Buffer.from(value, "latin1")).toString("utf8")));
+  }
+  if (Array.isArray(value)) return value.map(unpack);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, unpack(v)]));
+  }
+  return value;
+}
+
+function startServer(onRoot, hostRoot) {
   const log = [];
   const events = [];
   const server = http.createServer((req, res) => {
@@ -174,11 +242,16 @@ function startServer(onRoot) {
     req.on("data", (c) => chunks.push(c));
     req.on("end", () => {
       const url = new URL(req.url, "http://x");
-      log.push({ method: req.method, path: url.pathname, referer: req.headers.referer || "" });
+      log.push({ method: req.method, path: url.pathname, query: url.search, referer: req.headers.referer || "" });
+      if (isLibrary(url.pathname)) {
+        res.writeHead(200, { "content-type": TYPES[".js"] });
+        res.end(serveTampered ? `${FAKE_POSTHOG} ` : serveReal ? fs.readFileSync(REAL_POSTHOG) : FAKE_POSTHOG);
+        return;
+      }
       if (url.pathname.startsWith("/ph/")) {
-        if (url.pathname === "/ph/static/array.js") {
-          res.writeHead(200, { "content-type": TYPES[".js"], "access-control-allow-origin": "*" });
-          res.end(REAL_POSTHOG ? fs.readFileSync(REAL_POSTHOG) : FAKE_POSTHOG);
+        if (url.pathname === `/ph/array/${KEY}/config`) {
+          res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" });
+          res.end(JSON.stringify(REMOTE_CONFIG));
           return;
         }
         if (req.method === "POST") events.push(...decodeBatch(Buffer.concat(chunks)));
@@ -187,8 +260,10 @@ function startServer(onRoot) {
         return;
       }
       const [, scope, ...rest] = url.pathname.split("/");
-      const root = scope === "off" ? offRoot : scope === "on" ? onRoot() : null;
-      const file = root && path.join(root, rest.join("/") || "index.html");
+      const root = scope === "off" ? offRoot : scope === "on" ? onRoot() : scope === "host" ? hostRoot() : null;
+      let file = root && path.join(root, decodeURIComponent(rest.join("/")) || "index.html");
+      // As GitHub Pages does, /pricing serves pricing.html.
+      if (file && !fs.existsSync(file) && fs.existsSync(`${file}.html`)) file = `${file}.html`;
       if (!file || !file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
         res.writeHead(404);
         res.end();
@@ -294,6 +369,7 @@ async function launchChrome() {
       "--no-first-run",
       "--no-default-browser-check",
       "--remote-debugging-port=0",
+      "--host-resolver-rules=MAP ownflow.test 127.0.0.1",
       `--user-data-dir=${profile}`,
       "about:blank",
     ],
@@ -306,25 +382,38 @@ async function launchChrome() {
     await new Promise((r) => setTimeout(r, 100));
   }
   const port = fs.readFileSync(portFile, "utf8").split("\n")[0].trim();
-  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  const target = targets.find((t) => t.type === "page");
-  const ws = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((resolve, reject) => {
-    ws.addEventListener("open", resolve, { once: true });
-    ws.addEventListener("error", reject, { once: true });
-  });
-  const page = new Page(ws);
-  await page.send("Page.enable");
-  await page.send("Runtime.enable");
-  await page.send("Log.enable");
+  const devtools = async (address, init) => (await fetch(`http://127.0.0.1:${port}/json/${address}`, init)).text();
+  const attach = async (target) => {
+    const ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      ws.addEventListener("open", resolve, { once: true });
+      ws.addEventListener("error", reject, { once: true });
+    });
+    const page = new Page(ws);
+    await page.send("Page.enable");
+    await page.send("Runtime.enable");
+    await page.send("Log.enable");
+    return page;
+  };
+  const page = await attach(JSON.parse(await devtools("list")).find((t) => t.type === "page"));
   return {
     page,
+    // A tab of its own, as a visitor opens a second one.
+    async newTab() {
+      const target = JSON.parse(await devtools("new?about:blank", { method: "PUT" }));
+      const tab = await attach(target);
+      tab.close = async () => {
+        tab.ws.close();
+        await devtools(`close/${target.id}`);
+      };
+      return tab;
+    },
     async close() {
-      ws.close();
+      page.ws.close();
       const exited = new Promise((resolve) => proc.once("exit", resolve));
       proc.kill();
       await exited;
-      fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      await removeProfile(profile);
     },
   };
 }
@@ -336,7 +425,9 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
   let page;
   let srv;
   let onRoot;
+  let hostRoot;
   let base;
+  let hostBase;
 
   before(async () => {
     offRoot = fs.mkdtempSync(path.join(os.tmpdir(), "ownflow-analytics-off-"));
@@ -344,9 +435,13 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     switchOff(offRoot);
     onRoot = fs.mkdtempSync(path.join(os.tmpdir(), "ownflow-analytics-site-"));
     copySite(onRoot);
-    srv = await startServer(() => onRoot);
+    hostRoot = fs.mkdtempSync(path.join(os.tmpdir(), "ownflow-analytics-host-"));
+    copySite(hostRoot);
+    srv = await startServer(() => onRoot, () => hostRoot);
     switchOn(onRoot, srv.port);
+    switchOn(hostRoot, srv.port, "ownflow.test");
     base = `http://127.0.0.1:${srv.port}`;
+    hostBase = `http://ownflow.test:${srv.port}`;
     chrome = await launchChrome();
     page = chrome.page;
   });
@@ -356,7 +451,37 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     srv?.server.close();
     if (onRoot) fs.rmSync(onRoot, { recursive: true, force: true });
     if (offRoot) fs.rmSync(offRoot, { recursive: true, force: true });
+    if (hostRoot) fs.rmSync(hostRoot, { recursive: true, force: true });
   });
+
+  // Each real-library test has a tab of its own, closed afterwards, so nothing
+  // an earlier page still sends or restores reaches the next test.
+  function realTest(name, body) {
+    test(name, async () => {
+      const shared = page;
+      const tab = await chrome.newTab();
+      page = tab;
+      serveReal = true;
+      try {
+        await body();
+      } finally {
+        await tab.close();
+        page = shared;
+        await quiet();
+        serveReal = false;
+      }
+    });
+  }
+
+  // Until no request has arrived for a second: what a closed page still had
+  // queued lands here.
+  async function quiet() {
+    let seen = -1;
+    while (seen !== srv.log.length) {
+      seen = srv.log.length;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+  }
 
   async function fresh() {
     await page.open("about:blank");
@@ -366,7 +491,8 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     page.problems.length = 0;
   }
 
-  const posthogRequests = () => srv.log.filter((r) => r.path.startsWith("/ph/"));
+  // Everything PostHog's: its library, from this site, and its host.
+  const posthogRequests = () => srv.log.filter((r) => r.path.startsWith("/ph/") || isLibrary(r.path));
   const storage = () =>
     page.js("({ local: Object.keys(localStorage), session: Object.keys(sessionStorage), cookie: document.cookie })");
   const calls = async (kind) => (await page.js(CALLS)).filter((c) => c[0] === kind);
@@ -383,9 +509,9 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
 
   async function allowOn(url) {
     await page.open(url);
-    assert.ok(await page.until(BANNER), "banner shown");
+    assert.ok(await page.until(BANNER), `banner shown: ${url}`);
     await page.js(`${ALLOW}.click()`);
-    assert.ok(await page.until(`${CALLS}.some((c) => c[0] === "init")`), "PostHog initialised");
+    assert.ok(await page.until(`${CALLS}.some((c) => c[0] === "init")`), `PostHog initialised: ${url}`);
   }
 
   test("off: with no key the pages load nothing, store nothing and show no banner", async () => {
@@ -458,19 +584,29 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
       person_profiles: "identified_only",
       capture_pageview: true,
       autocapture: false,
-      disable_session_recording: true,
+      capture_heatmaps: true,
+      disable_session_recording: false,
+      enable_recording_console_log: false,
       disable_surveys: true,
       disable_external_dependency_loading: true,
-      advanced_disable_flags: true,
+      advanced_disable_flags: false,
+      advanced_disable_feature_flags: true,
       mask_personal_data_properties: true,
       respect_dnt: true,
     })) {
       assert.equal(config[name], value, name);
     }
+    assert.deepEqual(config.session_recording, {
+      maskAllInputs: true,
+      recordHeaders: false,
+      recordBody: false,
+      captureCanvas: { recordCanvas: false },
+    });
+    assert.deepEqual(config.capture_performance, { web_vitals: true, network_timing: false, web_vitals_attribution: false });
     assert.ok(await page.until(`${CALLS}.some((c) => c[1] === "$pageview")`), "pageview");
     assert.deepEqual(
       posthogRequests().map((r) => r.path),
-      ["/ph/static/array.js"]
+      [`/on/${LIBRARY}`]
     );
     await page.open(`${base}/on/pricing.html`);
     assert.ok(await page.until(`${CALLS}.some((c) => c[0] === "init")`), "loads on the next page without asking");
@@ -502,6 +638,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
         [
           "outbound_click",
           {
+            cta_id: "download-release_notes_link",
             link_url: "https://github.com/gowritegrisha/ownflow-releases/releases/latest",
             link_host: "github.com",
           },
@@ -510,6 +647,11 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
         [
           "cta_click",
           { cta_id: "download-header_download", link_url: `${base}/on/download.html` },
+          { send_instantly: true },
+        ],
+        [
+          "cta_click",
+          { cta_id: "download-footer_terms", link_url: `${base}/on/terms.html` },
           { send_instantly: true },
         ],
       ]
@@ -550,29 +692,303 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     assert.deepEqual(await captured("made_up_event"), []);
   });
 
-  test("events: the CTA ids on the home page and the support mail button", async () => {
+  test("events: the funnel's CTA ids on the home page and the support mail button", async () => {
     await fresh();
     await allowOn(`${base}/on/index.html`);
     await page.js(NO_NAVIGATION);
-    const ids = await page.js("[...document.querySelectorAll('[data-cta-id]')].map((el) => el.dataset.ctaId)");
-    assert.deepEqual(ids, [
+    const funnel = [
       "home-header_download",
       "home-hero_download",
       "home-meetings_link",
       "home-connect_ai_link",
       "home-close_download",
       "home-pricing_link",
-    ]);
-    await page.js("document.querySelectorAll('[data-cta-id]').forEach((el) => el.click())");
-    assert.deepEqual(
-      (await captured("cta_click")).map((c) => c[2].cta_id),
-      ids
-    );
+    ];
+    const ids = await page.js("[...document.querySelectorAll('[data-cta-id]')].map((el) => el.dataset.ctaId)");
+    assert.deepEqual(ids.filter((id) => funnel.includes(id)), funnel, "the six keep their names and order");
+    await page.js(`${JSON.stringify(funnel)}.forEach((id) => document.querySelector('[data-cta-id=' + id + ']').click())`);
+    assert.deepEqual((await captured("cta_click")).map((c) => c[2].cta_id), funnel);
     await page.open(`${base}/on/support.html`);
     assert.ok(await page.until(`${CALLS}.some((c) => c[0] === "init")`));
     await page.js(NO_NAVIGATION);
     await page.js("document.querySelector('[data-cta-id=support-email]').click()");
     assert.deepEqual((await captured("cta_click")).map((c) => c[2]), [{ cta_id: "support-email" }], "no mail address sent");
+  });
+
+  const ELEMENTS = "a[href], a[data-subject], button, summary, [role=button]";
+
+  test("every link and button on every page has its own <page>-<slot> id", async () => {
+    const pageNames = {
+      "index.html": "home",
+      "connect-ai.html": "connect_ai",
+      "billing/done.html": "billing_done",
+    };
+    for (const name of [...PAGES, "account.html", "billing/done.html", "bot.html"]) {
+      await fresh();
+      await page.open(`${base}/on/${name}`);
+      assert.ok(await page.until(BANNER), `${name}: banner shown`);
+      const found = await page.js(
+        `[...document.querySelectorAll(${JSON.stringify(ELEMENTS)})].map((el) => [el.dataset.ctaId || "", el.outerHTML.slice(0, 120)])`
+      );
+      const pageName = pageNames[name] || name.replace(".html", "");
+      assert.ok(found.length > 10, `${name}: elements found`);
+      for (const [id, html] of found) {
+        assert.match(id, new RegExp(`^${pageName}-[a-z0-9_]+$`), `${name}: ${html}`);
+      }
+      const ids = found.map((f) => f[0]);
+      assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), [], `${name}: no id twice`);
+    }
+  });
+
+  test("every link and button that a script writes has an id", () => {
+    // billing.js builds them with el(); home.js writes them as text.
+    const billing = fs.readFileSync(path.join(SITE, "billing.js"), "utf8");
+    const made = billing.split("\n").flatMap((line, i, lines) =>
+      /\bel\("(a|button)",/.test(line) ? [lines.slice(i, i + 8).join(" ").split("})")[0]] : []
+    );
+    assert.ok(made.length >= 9, `${made.length} found`);
+    for (const call of made) assert.match(call, /"data-cta-id"/, call.slice(0, 100));
+    for (const name of ["_src/home/v3.js", "_src/home/core.js", "home.js"]) {
+      for (const [tag] of fs.readFileSync(path.join(SITE, name), "utf8").matchAll(/<(a|button)[ >][^']*'?[^>]*>/g)) {
+        assert.match(tag, /data-cta-id=/, `${name}: ${tag}`);
+      }
+    }
+    assert.match(fs.readFileSync(path.join(SITE, "legal.js"), "utf8"), /setAttribute\("data-cta-id"/);
+  });
+
+  test("one click on any link or button sends exactly one event, named by what it is", async () => {
+    await page.send("Network.enable");
+    await page.send("Network.setBlockedURLs", { urls: ["*cdn.jsdelivr.net*", "*supabase.co*"] });
+    try {
+      for (const name of [...PAGES, "account.html", "billing/done.html", "bot.html"]) {
+        await fresh();
+        await allowOn(`${base}/on/${name}`);
+        await page.js(NO_NAVIGATION);
+        const wrong = await page.js(`(() => {
+          const out = [];
+          const ours = ["download_click", "outbound_click", "cta_click"];
+          const sent = () => window.__ph.calls.filter((c) => c[0] === "capture" && ours.includes(c[1]));
+          for (const el of document.querySelectorAll(${JSON.stringify(ELEMENTS)})) {
+            // A demo replaces some of its buttons once one is clicked; a removed one can't be clicked.
+            if (!el.isConnected || el.disabled || el.closest("[data-analytics-banner]")) continue;
+            if (el.tagName === "A" && !el.getAttribute("href")) continue;
+            const id = el.dataset.ctaId;
+            const before = sent().length;
+            el.click();
+            const got = sent().slice(before);
+            const url = el.tagName === "A" ? new URL(el.getAttribute("href"), location.href) : null;
+            const web = url && /^https?:$/.test(url.protocol);
+            const want = web && /\\/releases\\/latest\\/download\\//.test(url.pathname) ? "download_click"
+              : web && url.hostname !== location.hostname ? "outbound_click" : "cta_click";
+            if (got.length !== 1 || got[0][1] !== want || got[0][2].cta_id !== id) {
+              out.push([id, want, got.map((c) => c[1])]);
+            }
+          }
+          return out;
+        })()`);
+        assert.deepEqual(wrong, [], name);
+      }
+    } finally {
+      await page.send("Network.setBlockedURLs", { urls: [] });
+      await page.send("Network.disable");
+    }
+  });
+
+  test("a middle click counts on a link and not on a button", async () => {
+    await fresh();
+    await allowOn(`${base}/on/pricing.html`);
+    const middle = (id) =>
+      `document.querySelector('[data-cta-id=${id}]').dispatchEvent(new MouseEvent('auxclick', { bubbles: true, button: 1 }))`;
+    await page.js(middle("pricing-header_download"));
+    await page.js(middle("pricing-currency_usd"));
+    assert.deepEqual((await captured("cta_click")).map((c) => c[2].cta_id), ["pricing-header_download"]);
+  });
+
+  test("an invoice link sends its host and never its address", async () => {
+    await fresh();
+    await allowOn(`${base}/on/account.html`);
+    await page.js(NO_NAVIGATION);
+    await page.js(`document.body.insertAdjacentHTML("beforeend",
+      '<a href="https://invoice.stripe.com/i/acct_1/secretinvoice" data-cta-id="account-a">a</a>' +
+      '<a href="https://pay.example.com/i/secretinvoice" data-cta-id="account-b" data-cta-private>b</a>')`);
+    await page.js("document.querySelectorAll('[data-cta-id=account-a], [data-cta-id=account-b]').forEach((a) => a.click())");
+    assert.deepEqual(
+      (await captured("outbound_click")).map((c) => c[2]),
+      [
+        { cta_id: "account-a", link_host: "invoice.stripe.com" },
+        { cta_id: "account-b", link_host: "pay.example.com" },
+      ]
+    );
+    assert.doesNotMatch(JSON.stringify(await page.js(CALLS)), /secretinvoice/);
+  });
+
+  test("section_view: each home section is reported once, when it comes into view", async () => {
+    await fresh();
+    await allowOn(`${base}/on/index.html`);
+    const ids = await page.js("[...document.querySelectorAll('main section')].map((s) => s.id)");
+    assert.ok(ids.every(Boolean), "every section has an id");
+    assert.ok(await page.until(`${CALLS}.some((c) => c[1] === "section_view")`), "the first section");
+    const seen = async () => (await captured("section_view")).map((c) => c[2].section_id);
+    assert.deepEqual(await seen(), ["top"], "nothing below the first screen yet");
+    for (const id of ids) {
+      await page.js(`document.getElementById(${JSON.stringify(id)}).scrollIntoView({ behavior: "instant" })`);
+      await page.wait(150);
+    }
+    await page.js("window.scrollTo(0, 0)");
+    await page.wait(150);
+    assert.deepEqual((await seen()).sort(), [...ids].sort(), "each once");
+  });
+
+  test("recording and heatmaps are off on the pricing, account and checkout pages, however they are addressed", async () => {
+    for (const address of [
+      "pricing",
+      "pricing.html",
+      "pricing?plan=pro",
+      "pric%69ng",
+      "account",
+      "account.html#x",
+      "billing/done",
+      "billing/done.html",
+    ]) {
+      await fresh();
+      await allowOn(`${base}/on/${address}`);
+      const [init] = await calls("init");
+      assert.equal(init[2].disable_session_recording, true, `${address}: recording`);
+      assert.equal(init[2].capture_heatmaps, false, `${address}: heatmaps`);
+    }
+    for (const address of ["", "index.html", "download.html", "privacy.html#site-analytics", "meetings.html"]) {
+      await fresh();
+      await allowOn(`${base}/on/${address}`);
+      const [init] = await calls("init");
+      assert.equal(init[2].disable_session_recording, false, `${address}: recording`);
+      assert.equal(init[2].capture_heatmaps, true, `${address}: heatmaps`);
+    }
+  });
+
+  test("an address changed in the page to an excluded one stops recording and drops what names it", async () => {
+    const filter = (event) => `window.__ph.config.before_send(${JSON.stringify(event)})`;
+    const heatmap = (urls) => ({ event: "$$heatmap", properties: { $heatmap_data: Object.fromEntries(urls.map((u) => [u, []])) } });
+    for (const change of [
+      "history.pushState({}, '', 'pricing')",
+      "history.replaceState({}, '', 'billing/done')",
+      "history.pushState({}, '', 'account'); history.pushState({}, '', 'index.html')",
+    ]) {
+      await fresh();
+      await allowOn(`${base}/on/index.html`);
+      assert.notEqual(await page.js(filter({ event: "$snapshot", properties: {} })), null);
+      assert.deepEqual(await calls("stopSessionRecording"), []);
+      await page.js(change);
+      assert.ok((await calls("stopSessionRecording")).length >= 1, change);
+      assert.ok((await calls("set_config")).some((c) => c[1].capture_heatmaps === false), change);
+      assert.equal(await page.js(filter({ event: "$snapshot", properties: {} })), null, `${change}: no snapshot`);
+    }
+    await fresh();
+    await allowOn(`${base}/on/index.html`);
+    const kept = await page.js(filter(heatmap([`${base}/on/index.html`, `${base}/on/pricing`])));
+    assert.deepEqual(Object.keys(kept.properties.$heatmap_data), [`${base}/on/index.html`]);
+    assert.equal(await page.js(filter(heatmap([`${base}/on/account.html`]))), null);
+    // Back to the page it came from by the Back button: still off.
+    await page.js("history.pushState({}, '', 'pricing')");
+    await page.js("history.back()");
+    await page.wait(150);
+    assert.equal(await page.js(filter({ event: "$snapshot", properties: {} })), null, "stays off for this page");
+  });
+
+  test("first touch: the first campaign tags and referring site go with downloads and checkouts, for 90 days", async () => {
+    const stored = () => page.js("JSON.parse(localStorage.getItem('ownflow_first_touch'))");
+    const openFrom = async (url, referrer) => {
+      const loaded = page.next("Page.loadEventFired");
+      await page.send("Page.navigate", { url, referrer, referrerPolicy: "unsafeUrl" });
+      await loaded;
+      await page.wait(150);
+    };
+    const download = async () => {
+      await page.js(NO_NAVIGATION);
+      await page.js("document.querySelector('[data-cta-id=download-dmg]').click()");
+      return (await captured("download_click")).at(-1)[2];
+    };
+    await fresh();
+    await openFrom(`${base}/on/download.html?utm_source=hacker_news&utm_campaign=launch-2026-12`, "https://news.ycombinator.com/");
+    assert.equal(await stored(), null, "nothing kept before an answer");
+    await page.js(`${ALLOW}.click()`);
+    assert.ok(await posthogStarted());
+    const first = await stored();
+    assert.deepEqual(first.utm, { utm_source: "hacker_news", utm_campaign: "launch-2026-12" });
+    assert.equal(first.referrer_host, "news.ycombinator.com");
+
+    // A later visit with other tags keeps the first ones.
+    await openFrom(`${base}/on/download.html?utm_source=linkedin`, "https://www.linkedin.com/");
+    assert.ok(await posthogStarted());
+    assert.deepEqual(await stored(), first);
+    const sent = await download();
+    assert.equal(sent.first_utm_source, "hacker_news");
+    assert.equal(sent.first_utm_campaign, "launch-2026-12");
+    assert.equal(sent.first_referrer_host, "news.ycombinator.com");
+    await page.js("window.ownflowAnalytics.capture('checkout_started', { plan_id: 'pro' })");
+    assert.equal((await captured("checkout_started"))[0][2].first_utm_source, "hacker_news");
+    await page.js("window.ownflowAnalytics.capture('checkout_done', { plan_id: 'pro' })");
+    assert.equal((await captured("checkout_done"))[0][2].first_utm_source, undefined);
+    await page.js("document.querySelector('[data-cta-id=download-header_download]').click()");
+    assert.equal((await captured("cta_click"))[0][2].first_utm_source, undefined, "other clicks go without it");
+
+    // Older than 90 days: dropped, and the next source is kept in its place.
+    await page.js(
+      `localStorage.setItem('ownflow_first_touch', JSON.stringify({ utm: { utm_source: 'old' }, referrer_host: '', saved_at: new Date(Date.now() - 91 * 86400000).toISOString() }))`
+    );
+    await openFrom(`${base}/on/download.html?utm_source=reddit`, "");
+    assert.ok(await posthogStarted());
+    assert.equal((await stored()).utm.utm_source, "reddit");
+
+    // Withdrawal removes it.
+    await page.js(`${FOOTER_BUTTON}.click()`);
+    const reloaded = page.next("Page.loadEventFired");
+    await page.js(`${DENY}.click()`);
+    await reloaded;
+    await page.wait(150);
+    assert.equal(await stored(), null);
+  });
+
+  test("first touch: a payment or sign-in host is not a source, and a direct visit stores nothing", async () => {
+    for (const referrer of ["https://checkout.stripe.com/", "https://accounts.google.com/", "https://abc.supabase.co/", ""]) {
+      await fresh();
+      await storeChoice("granted");
+      const loaded = page.next("Page.loadEventFired");
+      await page.send("Page.navigate", { url: `${base}/on/download.html`, referrer, referrerPolicy: "unsafeUrl" });
+      await loaded;
+      assert.ok(await posthogStarted());
+      assert.equal(await page.js("localStorage.getItem('ownflow_first_touch')"), null, referrer);
+    }
+  });
+
+  test("our own visits: ?ownflow_internal=1 marks every event, only after Allow", async () => {
+    await fresh();
+    await page.open(`${base}/on/index.html?ownflow_internal=1`);
+    assert.ok(await page.until(BANNER));
+    assert.deepEqual((await storage()).local, [], "nothing kept before an answer");
+    await page.js(`${ALLOW}.click()`);
+    assert.ok(await page.until(`${CALLS}.some((c) => c[1] === "$pageview")`));
+    await page.open(`${base}/on/download.html`);
+    assert.ok(await page.until(`${CALLS}.some((c) => c[1] === "$pageview")`));
+    await page.js(NO_NAVIGATION);
+    await page.js("document.querySelector('[data-cta-id=download-dmg]').click()");
+    const events = await calls("capture");
+    assert.ok(events.length >= 2);
+    for (const event of events) assert.equal(event[2].internal_visitor, true, event[1]);
+
+    await fresh();
+    await allowOn(`${base}/on/index.html`);
+    assert.ok(await page.until(`${CALLS}.some((c) => c[1] === "$pageview")`));
+    for (const event of await calls("capture")) assert.equal(event[2].internal_visitor, undefined, event[1]);
+  });
+
+  test("personal values leave the address: email, session id, invite and token, and any email address", async () => {
+    await fresh();
+    await page.open(
+      `${base}/on/support.html?email=a%40b.com&utm_source=a&session_id=cs_test_1&invite=xyz&token=t1&plan=someone@example.org&utm_term=me%40x.io&utm_medium=keep`
+    );
+    assert.equal(await page.js("location.search"), "?utm_source=a&utm_medium=keep");
+    await page.open(`${base}/on/support.html#someone@example.org`);
+    assert.equal(await page.js("location.hash"), "");
   });
 
   test("utm: parameters on the page where the visitor allows tag the session before the first pageview", async () => {
@@ -627,14 +1043,415 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     assert.ok(await page.until(BANNER));
     assert.match(await page.js(`${BANNER}.textContent`), /Your choice now: allowed\./);
     assert.equal(await page.js(`document.activeElement === ${ALLOW}`), true, "focus moves into the banner");
+    // PostHog hands over what its recorder holds while it stops. The name of
+    // the window carries what became of it over the reload.
+    await page.js(`(() => {
+      window.posthog.stopSessionRecording = () => {
+        window.posthog.capture('handed_over', {});
+        window.name = window.__ph.calls.some((c) => c[1] === 'handed_over') ? 'sent' : 'dropped';
+      };
+    })()`);
     const reloaded = page.next("Page.loadEventFired");
     srv.log.length = 0;
     await page.js(`${DENY}.click()`);
     await reloaded;
     await page.wait(250);
+    assert.equal(await page.js("window.name"), "dropped", "nothing is captured once stopping");
     assert.deepEqual((await storage()).local, ["ownflow_analytics_consent"]);
     assert.equal(await page.js("typeof window.posthog"), "undefined");
     assert.deepEqual(posthogRequests(), []);
+  });
+
+  // ---- the real library ------------------------------------------------------
+
+  const COOKIE_WRITES = `(() => {
+    window.__cookie_writes = [];
+    const cookie = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
+    Object.defineProperty(Document.prototype, 'cookie', {
+      get() { return cookie.get.call(this); },
+      set(value) { window.__cookie_writes.push(value); cookie.set.call(this, value); },
+    });
+  })()`;
+  // PostHog drops events from bots: a HeadlessChrome user agent, or
+  // navigator.webdriver. The page says so itself as well, because Chrome drops
+  // the DevTools override while a page unloads, which is when $pageleave is sent.
+  const NOT_A_BOT = `(() => {
+    const agent = navigator.userAgent.replace("HeadlessChrome", "Chrome");
+    for (const [name, value] of [["userAgent", agent], ["userAgentData", undefined], ["webdriver", false]]) {
+      Object.defineProperty(Navigator.prototype, name, { get: () => value });
+    }
+  })()`;
+
+  async function asAVisitor() {
+    const { userAgent } = await page.send("Browser.getVersion");
+    await page.send("Emulation.setUserAgentOverride", { userAgent: userAgent.replace("HeadlessChrome", "Chrome") });
+    await page.send("Page.addScriptToEvaluateOnNewDocument", { source: NOT_A_BOT });
+  }
+
+  // Sent by the library, decoded. Snapshots are also unpacked.
+  const snapshots = () => srv.events.filter((e) => e.event === "$snapshot");
+  const recorded = () => JSON.stringify(unpack(snapshots().map((e) => e.properties.$snapshot_data)));
+  const rrweb = () => unpack(snapshots().flatMap((e) => [e.properties.$snapshot_data].flat()));
+  const heatmapAddresses = () => srv.events.flatMap((e) => Object.keys(e.properties.$heatmap_data || {}));
+
+  async function realBrowser(body) {
+    await asAVisitor();
+    await withSignal(COOKIE_WRITES, body);
+  }
+
+  async function freshHost() {
+    await fresh();
+    await page.send("Storage.clearDataForOrigin", { origin: hostBase, storageTypes: "all" });
+  }
+
+  async function eventually(check, timeout = 12000) {
+    const end = Date.now() + timeout;
+    while (Date.now() < end && !check()) await page.wait(100);
+    return check();
+  }
+
+  // Real pointer and key input, so the library sees what a visitor does. It
+  // uploads no recording until the visitor has done something on the page.
+  async function visit() {
+    await page.js(NO_NAVIGATION);
+    for (const [x, y] of [[120, 200], [300, 260], [420, 320], [200, 380]]) {
+      await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+      await page.wait(120);
+    }
+    await page.send("Input.dispatchMouseEvent", { type: "mousePressed", x: 200, y: 380, button: "left", clickCount: 1 });
+    await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 200, y: 380, button: "left", clickCount: 1 });
+    await page.js("window.scrollTo(0, 600)");
+    await page.wait(200);
+  }
+
+  const noCookie = async (label) => {
+    assert.equal(await page.js("document.cookie"), "", `${label}: no cookie`);
+    assert.deepEqual(await page.js("window.__cookie_writes"), [], `${label}: no cookie was written`);
+    const { cookies } = await page.send("Network.getAllCookies");
+    assert.deepEqual(cookies.map((c) => c.name), [], `${label}: the browser holds none`);
+  };
+
+
+  realTest("real PostHog: the home page is recorded with inputs masked, and only events and the recording are sent", async () => {
+    await freshHost();
+    await realBrowser(async () => {
+      await page.open(`${hostBase}/host/index.html`);
+      assert.ok(await page.until(BANNER));
+      await page.js(`${ALLOW}.click()`);
+      assert.ok(await page.until("window.posthog && window.posthog.sessionRecordingStarted()", 8000), "recording started");
+      await visit();
+      assert.ok(await eventually(() => snapshots().length > 0), `a recording was sent; ${posthogRequests().map((r) => r.path)}`);
+      // The site has no field today. One is added, so masking is proved for the day it does.
+      await page.js(`document.body.insertAdjacentHTML("afterbegin",
+        '<input id="probe" style="position:fixed;top:0;left:0;z-index:99"><textarea id="probe2" style="position:fixed;top:40px;left:0;z-index:99"></textarea>')`);
+      for (const [id, text] of [["probe", "typedsecretinput"], ["probe2", "typedsecretarea"]]) {
+        await page.js(`document.getElementById('${id}').focus()`);
+        for (const char of text) await page.send("Input.insertText", { text: char });
+      }
+      await page.js(`console.log("consolesecret"); console.error("consolesecreterror")`);
+      // A canvas that keeps changing: input masking would not cover it.
+      await page.js(`(() => {
+        document.body.insertAdjacentHTML("afterbegin", '<canvas id="probe3" width="80" height="40" style="position:fixed;top:80px;left:0;z-index:99"></canvas>');
+        const draw = document.getElementById("probe3").getContext("2d");
+        let n = 0;
+        setInterval(() => { draw.fillStyle = n % 2 ? "red" : "blue"; draw.fillRect(0, 0, 40 + (n++ % 40), 40); }, 100);
+      })()`);
+      await page.js(`fetch("support.json?probe=networksecret", { headers: { "x-probe": "headersecret" } }).then((r) => r.text())`);
+      await visit();
+      page.problems.length = 0;
+      await eventually(() => heatmapAddresses().length > 0 && recorded().includes("probe2"));
+      // Leaving the page sends what is buffered, page speed included.
+      await page.open(`${hostBase}/host/support.html`);
+      await eventually(() => srv.events.some((e) => e.event === "$web_vitals"));
+
+      // Errors, and a click that changes nothing, on a page that stands still.
+      // The project's settings ask for both to be reported.
+      // A box that holds no text: a click that moves the caret counts as answered.
+      await page.js(`document.body.insertAdjacentHTML("afterbegin",
+        '<div style="position:fixed;top:300px;left:0;width:60px;height:40px;user-select:none;z-index:99"></div>'); 0`);
+      const still = { x: 20, y: 320 };
+      // Twice: the first click in a new page also gives it the focus, which
+      // counts as an answer too. More than a second apart, or they are one.
+      for (const pause of [1500, 0]) {
+        await page.send("Input.dispatchMouseEvent", { type: "mousePressed", ...still, button: "left", clickCount: 1 });
+        await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...still, button: "left", clickCount: 1 });
+        await page.wait(pause);
+      }
+      await page.js(`setTimeout(() => { throw new Error("thrownsecret"); }); Promise.reject(new Error("rejectedsecret")); 0`);
+      // Past the dead-click wait and the library's send interval.
+      await page.wait(8000);
+      page.problems.length = 0;
+
+      const data = recorded();
+      assert.match(data, /Download for Mac/, "the page's text is in the recording");
+      for (const secret of ["typedsecretinput", "typedsecretarea", "consolesecret", "networksecret", "headersecret"]) {
+        assert.ok(!data.includes(secret), `the recording holds ${secret}`);
+        assert.ok(!JSON.stringify(srv.events).includes(secret), `an event holds ${secret}`);
+      }
+      assert.match(data, /\*{10}/, "typed text is masked");
+      // rrweb source 9 is a canvas frame.
+      assert.equal(rrweb().filter((e) => e.type === 3 && e.data?.source === 9).length, 0, "canvas frames");
+      assert.ok(!data.includes("rr_dataURL"), "a canvas picture is in the recording");
+      // rrweb type 6 is a plugin event: the console and network recorders.
+      assert.deepEqual(rrweb().filter((e) => e.type === 6).map((e) => e.data?.plugin), []);
+      assert.ok(heatmapAddresses().some((u) => u.startsWith(`${hostBase}/host/index.html`)), "heatmap of the home page");
+      assert.ok(srv.events.some((e) => e.event === "$web_vitals"), "page speed");
+      const vitals = srv.events.find((e) => e.event === "$web_vitals").properties;
+      assert.ok(Object.keys(vitals).some((k) => /^\$web_vitals_(LCP|FCP|CLS|INP)_value$/.test(k)), Object.keys(vitals).join());
+      assert.ok(srv.events.some((e) => e.event === "section_view"), "section_view");
+
+      // Only these: the library, the project's settings, events and the recording.
+      // No feature flags, surveys, logs or script loaded later.
+      const paths = [...new Set(posthogRequests().map((r) => r.path))].sort();
+      assert.deepEqual(
+        paths.filter((p) => !["/ph/i/v0/e/", "/ph/e/", "/ph/s/"].includes(p)),
+        [`/host/${LIBRARY}`, `/ph/array/${KEY}/config`],
+        paths.join(", ")
+      );
+      const names = [...new Set(srv.events.map((e) => e.event))].sort();
+      assert.deepEqual(
+        names.filter((n) => !["$pageview", "$pageleave", "$snapshot", "$$heatmap", "$web_vitals", "section_view", "cta_click", "outbound_click"].includes(n)),
+        [],
+        names.join(", ")
+      );
+      // The masked address names (token among them) leave the project key alone.
+      assert.deepEqual([...new Set(srv.events.map((e) => e.properties.token))], [KEY]);
+      await noCookie("recording");
+      console.log("real PostHog paths:", paths.join(", "));
+      console.log("real PostHog events:", names.join(", "));
+
+      // Withdrawal: nothing more is sent and only the answer stays.
+      await page.js(`${FOOTER_BUTTON}.click()`);
+      const reloaded = page.next("Page.loadEventFired");
+      await page.js(`${DENY}.click()`);
+      await reloaded;
+      await page.wait(1000);
+      srv.log.length = 0;
+      await visit();
+      await page.wait(6000);
+      assert.deepEqual(await storage(), { local: ["ownflow_analytics_consent"], session: [], cookie: "" });
+      assert.deepEqual(posthogRequests(), []);
+    });
+  });
+
+  realTest("real PostHog: no script is fetched from PostHog, whatever the project's settings ask for", async () => {
+    await freshHost();
+    await realBrowser(async () => {
+      await page.send("Network.enable");
+      const scripts = [];
+      page.listeners.add((msg) => {
+        if (msg.method === "Network.requestWillBeSent" && msg.params.type === "Script") scripts.push(msg.params.request.url);
+      });
+      await page.open(`${hostBase}/host/index.html`);
+      assert.ok(await page.until(BANNER));
+      await page.js(`${ALLOW}.click()`);
+      assert.ok(await page.until("window.posthog && window.posthog.sessionRecordingStarted()", 8000), "recording started");
+      await visit();
+      // The recorder and the page speed code came inside the library: both work.
+      assert.ok(await eventually(() => snapshots().length > 0), "a recording was sent");
+      await page.open(`${hostBase}/host/support.html`);
+      assert.ok(await eventually(() => srv.events.some((e) => e.event === "$web_vitals")), "page speed");
+      // Past the library's own waits, when it would fetch an extension.
+      await page.wait(4000);
+      assert.ok(scripts.includes(`${hostBase}/host/${LIBRARY}`), scripts.join(", "));
+      assert.deepEqual(scripts.filter((url) => !url.startsWith(`${hostBase}/host/`)), [], "scripts from elsewhere");
+      assert.deepEqual(srv.log.filter((r) => r.path.startsWith("/ph/") && r.path.endsWith(".js")).map((r) => r.path), []);
+    });
+  });
+
+  realTest("real PostHog: leaving a scrolled pricing page sends no scroll or content depth", async () => {
+    await freshHost();
+    await realBrowser(async () => {
+      const depth = /"\$prev_pageview_(last|max)_(scroll|content)/;
+      const left = (path) => () =>
+        srv.events.find((e) => e.event === "$pageleave" && e.properties.$current_url === `${hostBase}/host/${path}`);
+      const scroll = async () => {
+        for (let i = 0; i < 4; i++) {
+          await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: 200, y: 300, deltaX: 0, deltaY: 300 });
+          await page.wait(200);
+        }
+        assert.ok(await page.js("window.scrollY > 0"), "the page scrolled");
+      };
+      await page.open(`${hostBase}/host/support.html`);
+      assert.ok(await page.until(BANNER));
+      await page.js(`${ALLOW}.click()`);
+      assert.ok(await page.until("window.posthog && window.posthog.__loaded"), "PostHog loaded");
+      // Elsewhere the depth is sent, so this test would see it.
+      await scroll();
+      await page.open(`${hostBase}/host/pricing.html`);
+      assert.ok(await eventually(left("support.html")), "support was left");
+      assert.match(JSON.stringify(left("support.html")()), depth);
+
+      srv.events.length = 0;
+      await page.wait(1000);
+      await scroll();
+      await page.open(`${hostBase}/host/terms.html`);
+      assert.ok(await eventually(left("pricing.html")), `pricing was left; ${srv.events.map((e) => e.event)}`);
+      await page.wait(4000);
+      assert.doesNotMatch(JSON.stringify(srv.events), depth);
+      assert.deepEqual(heatmapAddresses().filter((u) => u.includes("/pricing")), []);
+    });
+  });
+
+  realTest("real PostHog: no recording and no heatmap of the pricing, account and checkout pages", async () => {
+    for (const address of ["pricing", "account.html", "billing/done"]) {
+      await freshHost();
+      await realBrowser(async () => {
+        // Arrive from a recorded page, so a session is already running.
+        await page.open(`${hostBase}/host/index.html`);
+        assert.ok(await page.until(BANNER));
+        await page.js(`${ALLOW}.click()`);
+        assert.ok(await page.until("window.posthog && window.posthog.sessionRecordingStarted()", 8000), `${address}: started`);
+        await visit();
+        assert.ok(await eventually(() => snapshots().length > 0), `${address}: the home page records`);
+        await page.open(`${hostBase}/host/${address}`);
+        await page.wait(500);
+        srv.events.length = 0;
+        srv.log.length = 0;
+        await page.js(`document.body.insertAdjacentHTML("afterbegin", "<p>visitor@example.org pagesecret</p>")`);
+        await visit();
+        // Longer than the recorder's and the heatmap's send intervals.
+        await page.wait(7000);
+        await page.open(`${hostBase}/host/terms.html`);
+        await page.wait(1500);
+        assert.ok(!recorded().includes("pagesecret"), `${address}: recorded`);
+        const bad = heatmapAddresses().filter((u) => u.includes(`/host/${address.split(".")[0]}`));
+        assert.deepEqual(bad, [], `${address}: heatmap`);
+        assert.ok(!snapshots().some((e) => String(e.properties.$current_url || "").includes(address.split(".")[0])), address);
+        assert.ok(!JSON.stringify(srv.events).includes("pagesecret"), `${address}: in an event`);
+        await noCookie(address);
+      });
+    }
+  });
+
+  realTest("real PostHog: an address changed in the page to /pricing ends the recording", async () => {
+    for (const change of ["history.pushState({}, '', 'pricing')", "history.replaceState({}, '', 'billing/done')"]) {
+      await freshHost();
+      await realBrowser(async () => {
+        await page.open(`${hostBase}/host/index.html`);
+        assert.ok(await page.until(BANNER));
+        await page.js(`${ALLOW}.click()`);
+        assert.ok(await page.until("window.posthog && window.posthog.sessionRecordingStarted()", 8000), `${change}: started`);
+        await visit();
+        assert.ok(await eventually(() => snapshots().length > 0), `${change}: recording`);
+        await page.js(change);
+        await page.wait(500);
+        srv.events.length = 0;
+        await page.js(`document.body.insertAdjacentHTML("afterbegin", "<p>aftersecret</p>")`);
+        await visit();
+        await page.wait(7000);
+        assert.ok(!recorded().includes("aftersecret"), `${change}: recorded after the change`);
+        assert.deepEqual(heatmapAddresses().filter((u) => /pricing|billing/.test(u)), [], `${change}: heatmap`);
+      });
+    }
+  });
+
+  // Allows on the home page and waits until a recording is going out.
+  async function recordHomePage() {
+    await page.open(`${hostBase}/host/index.html`);
+    assert.ok(await page.until(BANNER));
+    await page.js(`${ALLOW}.click()`);
+    assert.ok(await page.until("window.posthog && window.posthog.sessionRecordingStarted()", 8000), "recording started");
+    await visit();
+    assert.ok(await eventually(() => snapshots().length > 0), "a recording was sent");
+  }
+
+  async function deny() {
+    await page.js(`${FOOTER_BUTTON}.click()`);
+    const reloaded = page.next("Page.loadEventFired");
+    await page.js(`${DENY}.click()`);
+    await reloaded;
+  }
+
+  realTest("real PostHog: a page restored by Back after Don't allow sends nothing and keeps nothing", async () => {
+    await freshHost();
+    await realBrowser(async () => {
+      await recordHomePage();
+      await page.open(`${hostBase}/host/terms.html`);
+      await deny();
+      await page.wait(1000);
+      srv.log.length = 0;
+      srv.events.length = 0;
+      const navigations = [];
+      page.listeners.add((m) => {
+        if (m.method === "Page.frameNavigated") navigations.push(m.params.type);
+      });
+      await page.js("history.back()");
+      await page.wait(2000);
+      assert.ok(navigations.includes("BackForwardCacheRestore"), `the home page came from the cache: ${navigations}`);
+      await visit();
+      // Longer than the recorder's and the heatmap's send intervals.
+      await page.wait(7000);
+      assert.deepEqual(srv.events.map((e) => e.event), []);
+      assert.deepEqual(posthogRequests().map((r) => r.path), []);
+      assert.deepEqual(await storage(), { local: ["ownflow_analytics_consent"], session: [], cookie: "" });
+    });
+  });
+
+  realTest("real PostHog: Don't allow in another tab stops this one, and nothing queued is sent", async () => {
+    await freshHost();
+    const first = page;
+    let second;
+    try {
+      await realBrowser(async () => {
+        await recordHomePage();
+      });
+      second = await chrome.newTab();
+      page = second;
+      await realBrowser(async () => {
+        await page.open(`${hostBase}/host/terms.html`);
+        assert.ok(await page.until("window.posthog && window.posthog.sessionRecordingStarted()", 8000), "second tab records");
+        await visit();
+        // The banner is opened in the first tab, what both tabs had to send goes
+        // out, then one event is left in the second tab's queue.
+        page = first;
+        await page.js(`${FOOTER_BUTTON}.click()`);
+        await page.wait(6000);
+        await second.js("window.posthog.capture('queued_before_deny'); 0");
+        srv.log.length = 0;
+        srv.events.length = 0;
+        const reloaded = page.next("Page.loadEventFired");
+        await page.js(`${DENY}.click()`);
+        await reloaded;
+        page = second;
+        await page.wait(1500);
+        await visit();
+        await page.wait(7000);
+        assert.deepEqual(srv.events.map((e) => e.event), []);
+        assert.deepEqual(posthogRequests().map((r) => r.path), []);
+        assert.deepEqual(await storage(), { local: ["ownflow_analytics_consent"], session: [], cookie: "" });
+      });
+    } finally {
+      page = first;
+      await second?.close();
+    }
+  });
+
+  realTest("real PostHog: a reader's id and click ids reach neither PostHog nor its storage", async () => {
+    await freshHost();
+    await realBrowser(async () => {
+      const loaded = page.next("Page.loadEventFired");
+      await page.send("Page.navigate", {
+        url: `${hostBase}/host/download.html?utm_source=a&gclid=junkclick&fbclid=junkfb&mc_eid=junkreader&ref=junkref#junkpair=1`,
+        referrer: "https://news.example.com/read?mc_eid=junkreferrer",
+        referrerPolicy: "unsafeUrl",
+      });
+      await loaded;
+      assert.ok(await page.until(BANNER));
+      await page.js(`${ALLOW}.click()`);
+      assert.ok(await page.until("window.posthog && window.posthog.__loaded"), "PostHog loaded");
+      await visit();
+      assert.ok(await eventually(() => heatmapAddresses().some((u) => u.includes("download.html"))), "a heatmap was sent");
+      const stored = await page.js("JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)])");
+      assert.match(stored, /news\.example\.com\/read/, "PostHog stored the referrer to check");
+      for (const [label, text] of [
+        ["events", JSON.stringify(srv.events) + recorded()],
+        ["storage", stored],
+        ["requests", posthogRequests().map((r) => `${r.path} ${r.referer}`).join("\n")],
+      ]) {
+        assert.ok(!/junk/.test(text), `${label}: ${text.match(/.{0,60}junk.{0,20}/)?.[0]}`);
+      }
+    });
   });
 
   test("consent: a choice older than a year, or from another version, asks again and drops PostHog's old ID", async () => {
@@ -682,7 +1499,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
         assert.deepEqual(await page.js("window.__script_asks"), [clean], `${name}: address when the script was requested`);
         assert.equal(await page.js(ADDRESS), clean, `${name}: address now`);
         assert.deepEqual((await calls("register_for_session"))[0][1], { utm_source: "a" }, `${name}: utm_source registered`);
-        const asked = srv.log.filter((r) => r.path === "/ph/static/array.js");
+        const asked = srv.log.filter((r) => r.path === `/on/${LIBRARY}`);
         assert.equal(asked.length, 1, `${name}: one request for the script`);
         assertNoSignInValues(asked[0].referer, `${name}: Referer of the script request`);
         assertNoSignInValues(JSON.stringify(await page.js(CALLS)), `${name}: PostHog calls`);
@@ -736,7 +1553,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
   });
 
   test("sign-in: a plain anchor stays, and so does a fragment that only looks like a token or an error", async () => {
-    for (const fragment of ["#site-analytics", "#top", "#my-error-section", "#a=b", "#access_token_notes", "#retention"]) {
+    for (const fragment of ["#site-analytics", "#top", "#my-error-section", "#access_token_notes", "#retention"]) {
       await fresh();
       await storeChoice("granted");
       await withSignal(WATCH_SCRIPTS, async () => {
@@ -771,16 +1588,245 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     }
   });
 
-  test("sign-in: every other query name stays, byte for byte, in its order", async () => {
+  test("sign-in: the names that stay keep their spelling and order, and every other name goes", async () => {
     await fresh();
     await page.open(
-      `${base}/on/support.html?utm_source=a&ref=b%20c&c%6Fde=${CODE}&q=a+b&code=${CODE}&state=${STATE}&utm_term=x%2By&flag&type=magiclink`
+      `${base}/on/support.html?utm_source=a&ref=b%20c&c%6Fde=${CODE}&utm_content=a+b&code=${CODE}&state=${STATE}&utm_term=x%2By&flag&type=magiclink`
     );
-    assert.equal(await page.js("location.search"), "?utm_source=a&ref=b%20c&q=a+b&utm_term=x%2By&flag");
+    assert.equal(await page.js("location.search"), "?utm_source=a&utm_content=a+b&utm_term=x%2By");
     assert.equal(await page.js("location.pathname"), "/on/support.html");
     await page.open(`${base}/on/support.html?code=${CODE}&code=${STATE}`);
     assert.equal(await page.js("location.search"), "", "all copies of a name go, and the empty query leaves no ?");
     assert.equal(await page.js(ADDRESS), `${base}/on/support.html`);
+  });
+
+  test("address: a reader's id, click ids and pairs in the fragment go; what the site reads stays", async () => {
+    await fresh();
+    await page.open(
+      `${base}/on/support.html?utm_source=a&gclid=g1&fbclid=f1&msclkid=m1&mc_eid=r1&_hsenc=h1&mkt_tok=t1&ref=r2&plan=pro&src=cleanup_try&currency=eur&still=1&utm_id=7&ownflow_internal=1`
+    );
+    assert.equal(await page.js("location.search"), "?utm_source=a&plan=pro&src=cleanup_try&currency=eur&still=1&utm_id=7&ownflow_internal=1");
+    for (const [fragment, kept] of [["#mc_eid=r1", ""], ["#a=b", ""], ["#/reader/1", ""], ["#retention", "#retention"]]) {
+      await fresh();
+      await page.open(`${base}/on/privacy.html${fragment}`);
+      assert.equal(await page.js("location.hash"), kept, fragment);
+    }
+  });
+
+  test("address: src stays only as a short snake_case id, as the Mac app's upgrade link sends it", async () => {
+    await fresh();
+    for (const value of ["cleanup_try", "welcome_hour_used", "a".repeat(40)]) {
+      await page.open(`${base}/on/support.html?plan=pro&src=${value}`);
+      assert.equal(await page.js("location.search"), `?plan=pro&src=${value}`);
+    }
+    for (const pair of [
+      `src=${"a".repeat(41)}`,
+      "src=Paywall",
+      "src=a-b",
+      "src=a.b",
+      "src=john%40example.com",
+      "src=%6a%6f",
+      "src=a+b",
+      "src=a=b",
+      "src=",
+      "src",
+      "Src=cleanup_try",
+    ]) {
+      await page.open(`${base}/on/support.html?plan=pro&${pair}`);
+      assert.equal(await page.js("location.search"), "?plan=pro", pair);
+    }
+    // It reaches PostHog with the page address.
+    await allowOn(`${base}/on/support.html?plan=pro&src=cleanup_try`);
+    await page.js("window.posthog.capture('probe', { $current_url: location.href })");
+    assert.equal((await captured("probe"))[0][2].$current_url, `${base}/on/support.html?plan=pro&src=cleanup_try`);
+  });
+
+  test("no scroll depth leaves for a pricing page, carried onto a later event included", async () => {
+    await fresh();
+    await allowOn(`${base}/on/support.html`);
+    const depth = {
+      $prev_pageview_max_scroll: 900,
+      $prev_pageview_max_scroll_percentage: 0.9,
+      $prev_pageview_last_scroll: 900,
+      $prev_pageview_last_scroll_percentage: 0.9,
+      $prev_pageview_max_content: 1500,
+      $prev_pageview_max_content_percentage: 1,
+      $prev_pageview_last_content: 1500,
+      $prev_pageview_last_content_percentage: 1,
+      $prev_pageview_duration: 4,
+    };
+    const sent = async (name, previous) => {
+      await page.js(`window.posthog.capture('${name}', ${JSON.stringify({ ...depth, $prev_pageview_pathname: previous })})`);
+      return Object.keys((await captured(name))[0][2]).filter((k) => k.startsWith("$prev_pageview_"));
+    };
+    assert.equal((await sent("from_support", "/on/support.html")).length, 10, "kept elsewhere");
+    assert.deepEqual(await sent("from_pricing", "/on/pricing.html"), ["$prev_pageview_duration", "$prev_pageview_pathname"]);
+    await page.js("history.pushState(null, '', '/on/pricing')");
+    assert.deepEqual(await sent("on_pricing", "/on/support.html"), ["$prev_pageview_duration", "$prev_pageview_pathname"]);
+  });
+
+  test("a library that does not match the hash does not run", async () => {
+    await fresh();
+    serveTampered = true;
+    try {
+      await page.open(`${base}/on/download.html`);
+      assert.ok(await page.until(BANNER));
+      await page.js(`${ALLOW}.click()`);
+      assert.ok(await eventually(() => posthogRequests().length > 0), "the library was requested");
+      await page.wait(500);
+      assert.equal(await page.js("typeof window.posthog"), "undefined");
+    } finally {
+      serveTampered = false;
+    }
+  });
+
+  test("banner: says the choice can be changed later, and on a small phone leaves Download free", async () => {
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 375, height: 667, deviceScaleFactor: 1, mobile: true });
+    try {
+      await fresh();
+      await page.open(`${base}/on/index.html`);
+      assert.ok(await page.until(BANNER));
+      await page.js("document.fonts.ready.then(() => 0)");
+      assert.match(await page.js(`${BANNER}.textContent`), /Change it later under Analytics\./);
+      // The sentence names the footer's button.
+      assert.equal(await page.js(`${FOOTER_BUTTON}.textContent`), "Analytics");
+      const { button, banner } = await page.js(`({
+        button: document.querySelector('[data-cta-id=home-hero_download]').getBoundingClientRect().bottom,
+        banner: ${BANNER}.getBoundingClientRect().top,
+      })`);
+      assert.ok(button > 0 && button <= banner, `Download ends at ${button}, the banner starts at ${banner}`);
+    } finally {
+      await page.send("Emulation.clearDeviceMetricsOverride");
+    }
+  });
+
+  test("address: every name a script of the site reads is one that stays", () => {
+    const source = fs.readFileSync(path.join(SITE, "analytics.js"), "utf8");
+    const kept = JSON.parse(source.match(/const KEPT_QUERY_NAMES = (\[[^\]]*\]);/)[1]);
+    // billing.js reads these before analytics.js takes them out of the address.
+    const signIn = ["code", "error", "error_description"];
+    const read = new Set();
+    for (const name of ["analytics.js", "billing.js", "site.js", "contact.js", "legal.js", "_src/home/v3.js", "_src/home/core.js"]) {
+      const script = fs.readFileSync(path.join(SITE, name), "utf8");
+      for (const [, param] of script.matchAll(/(?:searchParams\.get|URLSearchParams\([^)]*\)\.get|OF\.param)\(\s*["']([^"']+)["']/g)) {
+        read.add(param);
+      }
+    }
+    assert.ok(read.has("plan") && read.has("still") && read.has("ownflow_internal"), [...read].join(", "));
+    for (const param of read) assert.ok(signIn.includes(param) || kept.includes(param), `${param} is read and does not stay`);
+  });
+
+  test("an address inside an event is cleaned too, such as page speed's record of the navigation", async () => {
+    await fresh();
+    await allowOn(`${base}/on/download.html`);
+    const opened = `${base}/on/download.html?utm_source=a&code=${CODE}&mc_eid=r1#pair=1`;
+    const clean = `${base}/on/download.html?utm_source=a`;
+    await page.js(`window.posthog.capture('$web_vitals', {
+      $current_url: '${opened}',
+      $web_vitals_LCP_event: { navigationURL: '${opened}', $current_url: '${opened}', value: 3 },
+      entries: ['${opened}', 'https://news.example.com/a?b=1'],
+      $heatmap_data: { '${opened}': [{ x: 1 }] },
+    })`);
+    const [sent] = await captured("$web_vitals");
+    assert.deepEqual(sent[2], {
+      $current_url: clean,
+      $web_vitals_LCP_event: { navigationURL: clean, $current_url: clean, value: 3 },
+      entries: [clean, "https://news.example.com/a?b=1"],
+      $heatmap_data: { [clean]: [{ x: 1 }] },
+    });
+  });
+
+  test("the referring address loses its query before PostHog can read it", async () => {
+    for (const [referrer, expected] of [
+      ["https://news.example.com/item?id=1&mc_eid=r1", "https://news.example.com/item"],
+      [`${base}/on/support.html?utm_source=a&mc_eid=r1`, `${base}/on/support.html?utm_source=a`],
+    ]) {
+      await fresh();
+      await storeChoice("granted");
+      const loaded = page.next("Page.loadEventFired");
+      await page.send("Page.navigate", { url: `${base}/on/download.html`, referrer, referrerPolicy: "unsafeUrl" });
+      await loaded;
+      assert.ok(await posthogStarted());
+      assert.equal(await page.js("document.referrer"), expected);
+    }
+  });
+
+  // Chrome also tells a restored page about the storage change. A browser may
+  // not, so the restore has a listener of its own. A change made by the page
+  // itself raises no storage event, which leaves only that one.
+  test("a page shown again from the back/forward cache reads the choice again", async () => {
+    await fresh();
+    await allowOn(`${base}/on/index.html`);
+    const shown = (persisted) => page.js(`window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: ${persisted} })); 0`);
+    await page.js("window.name = ''; localStorage.removeItem('ownflow_analytics_consent')");
+    await shown(false);
+    await page.wait(300);
+    assert.equal(await page.js("typeof window.posthog"), "object", "a first show is left alone");
+    let reloaded = false;
+    page.next("Page.loadEventFired").then(() => (reloaded = true));
+    await shown(true);
+    await eventually(() => reloaded, 4000);
+    assert.ok(reloaded, "the page reloads");
+    await page.wait(150);
+    assert.equal(await page.js("typeof window.posthog"), "undefined");
+    assert.deepEqual((await storage()).local, []);
+    assert.ok(await page.until(BANNER), "asked again");
+  });
+
+  test("Do Not Track or Global Privacy Control turned on after Allow deletes what was stored", async () => {
+    for (const source of [GPC_ON, DNT_ON]) {
+      await fresh();
+      await storeChoice("granted");
+      await page.js(
+        `localStorage.setItem('ph_${KEY}_posthog', '{}'); localStorage.setItem('ownflow_first_touch', '{}');
+         localStorage.setItem('ownflow_internal', '1'); sessionStorage.setItem('ph_${KEY}_window_id', '1')`
+      );
+      srv.log.length = 0;
+      await withSignal(source, async () => {
+        await page.open(`${base}/on/index.html`);
+        assert.deepEqual(await storage(), { local: ["ownflow_analytics_consent"], session: [], cookie: "" }, source);
+        assert.deepEqual(posthogRequests(), [], source);
+      });
+    }
+  });
+
+  test("the home page demo's sentence control sends one event, by pointer and by keyboard", async () => {
+    await fresh();
+    await allowOn(`${base}/on/index.html`);
+    await page.js(NO_NAVIGATION);
+    await page.js("document.querySelector('.rw-sel').click()");
+    await page.js("document.querySelector('.rw-sel').focus()");
+    const key = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 };
+    await page.send("Input.dispatchKeyEvent", { type: "keyDown", ...key });
+    await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+    const sent = (await captured("cta_click")).map((c) => c[2].cta_id);
+    assert.deepEqual(sent, ["home-rewrite_demo_select", "home-rewrite_demo_select"]);
+  });
+
+  test("the banner and both legal pages say the same about what the browser keeps, and recordings have their row", () => {
+    const read = (name) => fs.readFileSync(path.join(SITE, name), "utf8");
+    const phrase = "random IDs and details of your visit (the page you arrived on, the site that sent you and campaign tags)";
+    for (const name of ["analytics.js", "privacy.html", "legal.html"]) assert.ok(read(name).includes(phrase), name);
+    assert.ok(
+      read("legal.html").includes(
+        "identificadores aleatorios y datos de tu visita (la página a la que llegaste, el sitio que te envió y las etiquetas de campaña)"
+      ),
+      "legal.html in Spanish"
+    );
+    assert.match(
+      read("privacy.html"),
+      /Site recordings, if you allowed them<\/span><\/th>\s*<td><span class="cell-label">Kept for<\/span><span class="cell-value">30 days\.</
+    );
+  });
+
+  test("a Chrome profile still being written to is removed on a later try", async (t) => {
+    let tries = 0;
+    t.mock.method(fs, "rmSync", () => {
+      tries += 1;
+      if (tries < 3) throw Object.assign(new Error("directory not empty"), { code: "ENOTEMPTY" });
+    });
+    await removeProfile("/nowhere/profile");
+    assert.equal(tries, 3);
   });
 
   test("sign-in: every visitor gets a clean address, and Don't allow and Global Privacy Control still load nothing", async () => {
@@ -845,13 +1891,9 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     assert.equal(await page.js("document.referrer"), `${base}/on/`);
   });
 
-  test("real PostHog: a page that opened with sign-in values sends none of them and stores none", { skip: REAL_POSTHOG ? false : "set POSTHOG_ARRAY_JS" }, async () => {
+  realTest("real PostHog: a page that opened with sign-in values sends none of them and stores none", async () => {
     await fresh();
-    const { userAgent } = await page.send("Browser.getVersion");
-    await page.send("Emulation.setUserAgentOverride", { userAgent: userAgent.replace("HeadlessChrome", "Chrome") });
-    await page.send("Page.addScriptToEvaluateOnNewDocument", {
-      source: "Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })",
-    });
+    await asAVisitor();
     await page.open(`${base}/on/download.html?code=${CODE}&state=${STATE}&utm_source=a`);
     assert.ok(await page.until(BANNER));
     await page.js(`${ALLOW}.click()`);
@@ -877,18 +1919,29 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     assert.ok(phKeys.length > 0, "PostHog stored something to check");
     assertNoSignInValues(JSON.stringify(stored), `storage (${phKeys.join(", ")})`);
     assert.equal(await page.js("document.cookie"), "", "no cookie");
+    // Leaving the page sends what is still held, page speed among it. That takes
+    // the address from the browser's record of the navigation, which has the code.
+    await page.send("Input.dispatchMouseEvent", { type: "mousePressed", x: 5, y: 300, button: "left", clickCount: 1 });
+    await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 5, y: 300, button: "left", clickCount: 1 });
+    await page.wait(300);
+    await page.open(`${base}/on/support.html`);
+    const vitals = () =>
+      srv.events.some((e) => e.event === "$web_vitals" && JSON.stringify(e.properties).includes("/download.html"));
+    assert.ok(await eventually(vitals), `page speed of the first page; events ${srv.events.map((e) => e.event)}`);
+    assert.ok(await eventually(() => srv.events.some((e) => e.event === "$pageleave")), "the first page was left");
+    await page.wait(1000);
+    assertNoSignInValues(JSON.stringify(srv.events), "every event, after leaving the page");
+    assertNoSignInValues(
+      posthogRequests().map((r) => `${r.path} ${r.query} ${r.referer}`).join("\n"),
+      "requests to PostHog after leaving the page"
+    );
     console.log("real PostHog pageview address:", pageview.properties.$current_url);
     console.log("real PostHog storage keys checked:", Object.keys(stored).join(", "));
   });
 
-  test("real PostHog: events reach the API host, nothing else is contacted",{ skip: REAL_POSTHOG ? false : "set POSTHOG_ARRAY_JS" }, async () => {
+  realTest("real PostHog: events reach the API host, nothing else is contacted", async () => {
     await fresh();
-    // PostHog drops events from bots: a HeadlessChrome user agent, or navigator.webdriver.
-    const { userAgent } = await page.send("Browser.getVersion");
-    await page.send("Emulation.setUserAgentOverride", { userAgent: userAgent.replace("HeadlessChrome", "Chrome") });
-    await page.send("Page.addScriptToEvaluateOnNewDocument", {
-      source: "Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })",
-    });
+    await asAVisitor();
     await page.open(`${base}/on/download.html?utm_source=linkedin&utm_medium=social&utm_campaign=public_launch-2026-12`);
     assert.ok(await page.until(BANNER));
     await page.js(`${ALLOW}.click()`);
@@ -930,6 +1983,20 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     assert.deepEqual(posthogRequests(), []);
     assert.deepEqual(page.problems, []);
   });
+});
+
+// Needs no Chrome. A change to the file without the hash, or the other way
+// round, would leave the live site with no analytics and nothing to show it.
+test("the library is this site's own copy of one release, with its licence and a matching hash", () => {
+  const file = fs.readFileSync(path.join(SITE, LIBRARY));
+  assert.equal(LIBRARY_INTEGRITY, sha384(file));
+  const version = /posthog-js-(\d+\.\d+\.\d+)\//.exec(LIBRARY)[1];
+  assert.ok(file.includes(`LIB_VERSION="${version}"`), `${LIBRARY} is not version ${version}`);
+  const licence = fs.readFileSync(path.join(SITE, path.dirname(LIBRARY), "LICENSE"), "utf8");
+  assert.match(licence, /Apache License/);
+  assert.match(licence, /MIT License/);
+  // Jekyll does not publish folders that start with "_" or ".".
+  assert.deepEqual(LIBRARY.split("/").filter((part) => /^[_.]/.test(part)), []);
 });
 
 // Needs no Chrome. The rule of ticket 3.78 is written down where the next person edits a page.

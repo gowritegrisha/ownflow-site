@@ -953,7 +953,7 @@ var OF = (function () {
     function cancel() { var had = !panel.hidden; close(); if (had) { S.announce('Closed. The sentence is as it was.'); if (S.manual) sel.focus({ preventScroll: true }); } }
     function restore() { close(); select(false); setSentence(OF.LONG, false); }
     sel.addEventListener('click', function () { S.take(); select(!selected); });
-    sel.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); S.take(); select(!selected); } });
+    sel.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); sel.click(); } });
     chip.addEventListener('click', function () { S.take(); open(); modes[0].focus({ preventScroll: true }); });
     modes.forEach(function (b) { b.addEventListener('click', function () { S.take(); choose(b.getAttribute('data-mode')); }); });
     ok.addEventListener('click', function () { S.take(); replace(); });
@@ -1338,7 +1338,7 @@ var OF = (function () {
       { t: '“Ship the new onboarding on the 15th” was decided in Design review, and nobody owns it. Give it to Priya?', fr: 'From “Design review”, today at 10:30', a: 'Give it to Priya', ok: 'Priya has it in her next steps.' }
     ];
     function sgHTML(s, k) {
-      return '<div class="sg" data-k="' + k + '"><span>' + esc(s.t) + '</span><span class="fr">' + esc(s.fr) + '</span><span class="acts"><button type="button" class="fill" data-a="yes">' + esc(s.a) + '</button><button type="button" data-a="no">Dismiss</button></span></div>';
+      return '<div class="sg" data-k="' + k + '"><span>' + esc(s.t) + '</span><span class="fr">' + esc(s.fr) + '</span><span class="acts"><button type="button" class="fill" data-a="yes" data-cta-id="home-team_demo_accept_' + k + '">' + esc(s.a) + '</button><button type="button" data-a="no" data-cta-id="home-team_demo_dismiss_' + k + '">Dismiss</button></span></div>';
     }
     // "18 h 40" is drawn as 18, a small h, then 40, so the value reads as one number
     function setNums(h, m, n, t, pmW, phT) { hrs.innerHTML = esc(h).replace(' h ', '<small class="u">h</small>'); hm.style.width = m; mt.textContent = n; nt.textContent = t; pm.style.width = pmW; ph.textContent = phT; }

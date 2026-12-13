@@ -26,33 +26,33 @@
   <link rel="stylesheet" href="site.css">
 </head>
 <body data-billing-page="pricing">
-  <a class="skip" href="#content">Skip to content</a>
+  <a class="skip" href="#content" data-cta-id="pricing-skip_link">Skip to content</a>
   <header class="site-header">
     <div class="nav-pill">
-      <a class="mark" href="index.html"><img src="lockup-paper.svg" alt="Ownflow" width="120" height="18"></a>
+      <a class="mark" href="index.html" data-cta-id="pricing-header_logo"><img src="lockup-paper.svg" alt="Ownflow" width="120" height="18"></a>
       <nav class="nav-bar" aria-label="Pages">
         <ul>
-          <li><a href="index.html#dictation">Dictation</a></li>
-          <li><a href="meetings.html">Meetings</a></li>
-          <li><a href="pricing.html" aria-current="page">Pricing</a></li>
-          <li><a href="privacy.html">Privacy</a></li>
+          <li><a href="index.html#dictation" data-cta-id="pricing-header_dictation">Dictation</a></li>
+          <li><a href="meetings.html" data-cta-id="pricing-header_meetings">Meetings</a></li>
+          <li><a href="pricing.html" aria-current="page" data-cta-id="pricing-header_pricing">Pricing</a></li>
+          <li><a href="privacy.html" data-cta-id="pricing-header_privacy">Privacy</a></li>
         </ul>
       </nav>
       <a class="btn" href="download.html" data-cta-id="pricing-header_download">Download for free</a>
       <details class="nav-menu">
-        <summary aria-label="Menu">
+        <summary aria-label="Menu" data-cta-id="pricing-menu_toggle">
           <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
             <path d="M2 4.5h14M2 9h14M2 13.5h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
           </svg>
         </summary>
         <nav aria-label="Menu">
           <ul>
-            <li><a href="index.html#dictation">Dictation</a></li>
-            <li><a href="meetings.html">Meetings</a></li>
-            <li><a href="pricing.html" aria-current="page">Pricing</a></li>
-            <li><a href="privacy.html">Privacy</a></li>
-            <li><a href="connect-ai.html">Connect your AI</a></li>
-            <li><a href="support.html">Support</a></li>
+            <li><a href="index.html#dictation" data-cta-id="pricing-menu_dictation">Dictation</a></li>
+            <li><a href="meetings.html" data-cta-id="pricing-menu_meetings">Meetings</a></li>
+            <li><a href="pricing.html" aria-current="page" data-cta-id="pricing-menu_pricing">Pricing</a></li>
+            <li><a href="privacy.html" data-cta-id="pricing-menu_privacy">Privacy</a></li>
+            <li><a href="connect-ai.html" data-cta-id="pricing-menu_connect_your_ai">Connect your AI</a></li>
+            <li><a href="support.html" data-cta-id="pricing-menu_support">Support</a></li>
           </ul>
         </nav>
       </details>
@@ -65,8 +65,8 @@
       <!-- billing.js drives the currency switch, the sign-in line, the message
            box and the "Already on Ownflow?" row below. -->
       <div class="currency-switch" role="group" aria-label="Currency">
-        <button type="button" data-currency="eur" aria-pressed="true">Euro €</button>
-        <button type="button" data-currency="usd" aria-pressed="false">US dollar $</button>
+        <button type="button" data-currency="eur" aria-pressed="true" data-cta-id="pricing-currency_eur">Euro €</button>
+        <button type="button" data-currency="usd" aria-pressed="false" data-cta-id="pricing-currency_usd">US dollar $</button>
       </div>
       <div class="billing-who" data-billing-who hidden></div>
       <div class="billing-message" data-billing-message role="status" aria-live="polite" hidden></div>
@@ -134,33 +134,33 @@
           </tbody>
         </table>
       </div>
-      <p class="fine">Euro prices include VAT. Dollar prices are plus US sales tax where it applies. We sell in the EU and the US. You can cancel any time and keep the plan to the end of the paid month. The first payment is refunded in full if you ask within 14 days. Details are in the <a href="terms.html">terms</a>; what each feature stores, and for how long, is in the <a href="privacy.html">privacy notice</a>.</p>
+      <p class="fine">Euro prices include VAT. Dollar prices are plus US sales tax where it applies. We sell in the EU and the US. You can cancel any time and keep the plan to the end of the paid month. The first payment is refunded in full if you ask within 14 days. Details are in the <a href="terms.html" data-cta-id="pricing-terms_link">terms</a>; what each feature stores, and for how long, is in the <a href="privacy.html" data-cta-id="pricing-privacy_link">privacy notice</a>.</p>
     </section>
 
     <section class="band wide faq" id="faq" aria-labelledby="faq-title">
       <h2 id="faq-title">Questions</h2>
       <details open>
-        <summary>What happens at the limit?</summary>
+        <summary data-cta-id="pricing-faq_limit">What happens at the limit?</summary>
         <p>We never stop a meeting part-way. If a call runs past your hours, it finishes and you still get the notes. If Pro's 6 hours run out before the month ends, new hours come with the next month. Dictation has no limit on any plan.</p>
       </details>
       <details>
-        <summary>What happens to my notes after 30 days on Free?</summary>
+        <summary data-cta-id="pricing-faq_old_notes">What happens to my notes after 30 days on Free?</summary>
         <p>The app shows your last 30 days on Free. Pro keeps your full history for as long as you're subscribed.</p>
       </details>
       <details>
-        <summary>How do I buy Pro?</summary>
+        <summary data-cta-id="pricing-faq_buy_pro">How do I buy Pro?</summary>
         <p>Download Ownflow and start in the Mac app. Buying Pro signs you in with Google: use the same Google account as in the Mac app, so Pro lands on your account. Payment runs through Stripe.</p>
       </details>
       <details>
-        <summary>Can I cancel? Do you refund?</summary>
+        <summary data-cta-id="pricing-faq_cancel">Can I cancel? Do you refund?</summary>
         <p>Cancel any time. You keep the plan to the end of the paid month. The first payment is refunded in full if you ask within 14 days.</p>
       </details>
       <details>
-        <summary>Does a bot join my calls? What leaves my Mac?</summary>
-        <p>No bot joins. Dictation audio never leaves your Mac. For meetings, the audio is sent to be transcribed and isn't stored as a file, and the transcript and notes are stored with your account. The details are in the <a href="privacy.html">privacy notice</a>.</p>
+        <summary data-cta-id="pricing-faq_bot">Does a bot join my calls? What leaves my Mac?</summary>
+        <p>No bot joins. Dictation audio never leaves your Mac. For meetings, the audio is sent to be transcribed and isn't stored as a file, and the transcript and notes are stored with your account. The details are in the <a href="privacy.html" data-cta-id="pricing-privacy_link_2">privacy notice</a>.</p>
       </details>
       <details>
-        <summary>Is there an iPhone app?</summary>
+        <summary data-cta-id="pricing-faq_iphone">Is there an iPhone app?</summary>
         <p>Not yet. iPhone is coming soon.</p>
       </details>
     </section>
@@ -172,15 +172,15 @@
     </div>
     <nav aria-label="Footer">
       <ul>
-        <li><a href="meetings.html">Meetings</a></li>
-        <li><a href="pricing.html" aria-current="page">Pricing</a></li>
-        <li><a href="connect-ai.html">Connect your AI</a></li>
-        <li><a href="download.html">Download</a></li>
-        <li><a href="support.html">Support</a></li>
-        <li><a href="https://github.com/gowritegrisha/ownflow-releases/releases/latest">Release notes</a></li>
-        <li><a href="privacy.html">Privacy</a></li>
-        <li><a href="terms.html">Terms</a></li>
-        <li><a href="legal.html">Legal</a></li>
+        <li><a href="meetings.html" data-cta-id="pricing-footer_meetings">Meetings</a></li>
+        <li><a href="pricing.html" aria-current="page" data-cta-id="pricing-footer_pricing">Pricing</a></li>
+        <li><a href="connect-ai.html" data-cta-id="pricing-footer_connect_your_ai">Connect your AI</a></li>
+        <li><a href="download.html" data-cta-id="pricing-footer_download">Download</a></li>
+        <li><a href="support.html" data-cta-id="pricing-footer_support">Support</a></li>
+        <li><a href="https://github.com/gowritegrisha/ownflow-releases/releases/latest" data-cta-id="pricing-footer_release_notes">Release notes</a></li>
+        <li><a href="privacy.html" data-cta-id="pricing-footer_privacy">Privacy</a></li>
+        <li><a href="terms.html" data-cta-id="pricing-footer_terms">Terms</a></li>
+        <li><a href="legal.html" data-cta-id="pricing-footer_legal">Legal</a></li>
       </ul>
     </nav>
   </footer>
