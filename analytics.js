@@ -46,17 +46,22 @@
   // ---- sign-in and personal values leave the address first -----------------
   // A sign-in code, token or Auth error can reach any page: Supabase falls
   // back to the Site URL, and its implicit flow puts tokens in the fragment.
-  // They leave the address before anything else in this script runs, so
-  // before the key check, the privacy signals and the choice: every visitor's
-  // address bar, copied link and bookmark is clean, and PostHog, if it loads
-  // later, can't see them in the page view, its storage or the next referrer.
-  // billing.js reads its own sign-in code first on the pages where it runs.
-  const SIGN_IN_QUERY_NAMES = ["code", "state", "error", "error_code", "error_description", "token_hash", "type"];
-  // The token names the app's own callback treats as tokens (callback.rs).
-  const TOKEN_FRAGMENT_NAMES = ["access_token", "refresh_token", "provider_token", "provider_refresh_token", "id_token"];
-  // Personal values no page of this site reads from its address. billing.js
-  // takes Stripe's session_id out on the billing pages; this covers the rest.
-  const PERSONAL_NAMES = ["email", "session_id", "token", "invite"];
+  // A link from elsewhere can carry an email address, a newsletter's reader id
+  // or an ad click id. They leave the address before anything else in this
+  // script runs, so before the key check, the privacy signals and the choice:
+  // every visitor's address bar, copied link and bookmark is clean, and
+  // PostHog, if it loads later, can't see them in the page view, its storage or
+  // the next referrer.
+  //
+  // The only query names that stay are campaign tags (utm_*) and what a script
+  // of this site reads: billing.js reads plan and currency, the home page demo
+  // reads still, this script reads ownflow_internal. billing.js reads its own
+  // sign-in code first on the pages where it runs. A new name has to be added
+  // here, or the page never sees it.
+  const KEPT_QUERY_NAMES = ["plan", "currency", "still", "ownflow_internal"];
+  const CAMPAIGN_NAME = /^utm_[a-z0-9_]+$/;
+  // A fragment stays only when it is shaped like an anchor on a page.
+  const PLAIN_ANCHOR = /^#[A-Za-z][A-Za-z0-9_-]*$/;
   const EMAIL_LIKE = /[^\s@\/?#=&]+@[^\s@\/?#=&]+\.[^\s@\/?#=&]+/;
 
   function decoded(text) {
@@ -72,37 +77,35 @@
     return decoded(pair.split("=")[0]);
   }
 
-  function isPersonalPair(pair) {
-    return PERSONAL_NAMES.indexOf(pairName(pair).toLowerCase()) >= 0 || EMAIL_LIKE.test(decoded(pair));
+  function isKeptPair(pair) {
+    const name = pairName(pair);
+    return (KEPT_QUERY_NAMES.indexOf(name) >= 0 || CAMPAIGN_NAME.test(name)) && !EMAIL_LIKE.test(decoded(pair));
+  }
+
+  // Changes url in place and says whether it did.
+  function stripAddress(url) {
+    let changed = false;
+    if (url.search) {
+      // Filter the raw pairs, so every kept one keeps its exact spelling.
+      const all = url.search.slice(1).split("&");
+      const kept = all.filter(isKeptPair);
+      if (kept.length !== all.length) {
+        url.search = kept.join("&");
+        changed = true;
+      }
+    }
+    if (url.hash && !PLAIN_ANCHOR.test(url.hash)) {
+      url.hash = "";
+      changed = true;
+    }
+    return changed;
   }
 
   (function cleanAddress() {
     try {
       const url = new URL(window.location.href);
-      let changed = false;
-      if (url.search) {
-        // Filter the raw pairs, so every other name keeps its exact spelling.
-        const all = url.search.slice(1).split("&");
-        const kept = all.filter((pair) => SIGN_IN_QUERY_NAMES.indexOf(pairName(pair)) < 0 && !isPersonalPair(pair));
-        if (kept.length !== all.length) {
-          url.search = kept.join("&");
-          changed = true;
-        }
-      }
-      if (url.hash.length > 1) {
-        const pairs = url.hash.slice(1).split("&");
-        const names = pairs.map(pairName);
-        // A plain anchor (#site-analytics) names none of these and stays.
-        if (
-          names.some((name) => SIGN_IN_QUERY_NAMES.indexOf(name) >= 0 || TOKEN_FRAGMENT_NAMES.indexOf(name) >= 0) ||
-          pairs.some(isPersonalPair)
-        ) {
-          url.hash = "";
-          changed = true;
-        }
-      }
       // Replaces the current history entry; the Back button gains nothing.
-      if (changed) window.history.replaceState(window.history.state, "", url.href);
+      if (stripAddress(url)) window.history.replaceState(window.history.state, "", url.href);
     } catch (e) {
       // Old browsers: the page still works.
     }
@@ -128,7 +131,6 @@
     }
   })();
   if (!config.posthog_key) return;
-  if (privacySignalOn()) return;
 
   const CONSENT_KEY = "ownflow_analytics_consent";
   const CONSENT_VERSION = 3;
@@ -148,7 +150,15 @@
   let started = false;
   let internalVisitor = false;
   let recordingBlocked = false;
+  let withdrawn = false;
   const pending = [];
+
+  // Never asked and never counted. A signal turned on after an "Allow" also
+  // deletes what was stored then.
+  if (privacySignalOn()) {
+    clearAnalyticsStorage();
+    return;
+  }
 
   function privacySignalOn() {
     const nav = window.navigator || {};
@@ -264,9 +274,31 @@
     window.addEventListener("hashchange", stopRecordingIfNotAllowedHere);
   }
 
+  // PostHog takes some addresses from the browser's record of the navigation
+  // (page speed does), which still holds the address as the page was opened.
+  // Every address of this site in an event goes through the same list again.
+  function cleanValue(value) {
+    if (typeof value === "string") {
+      if (value.indexOf(window.location.origin + "/") !== 0) return value;
+      const url = new URL(value);
+      return stripAddress(url) ? url.href : value;
+    }
+    if (Array.isArray(value)) return value.map(cleanValue);
+    if (!value || Object.prototype.toString.call(value) !== "[object Object]") return value;
+    const clean = {};
+    // Heatmap data has addresses as its keys. The recording is left as it is:
+    // it takes its address from the page, which is already clean.
+    Object.keys(value).forEach((key) => {
+      clean[cleanValue(key)] = key === "$snapshot_data" ? value[key] : cleanValue(value[key]);
+    });
+    return clean;
+  }
+
   // Every event passes here before PostHog sends it.
   function beforeSend(event) {
-    if (!event) return event;
+    // After "Don't allow" nothing goes. PostHog hands over what the recorder
+    // still holds while it stops.
+    if (!event || withdrawn) return null;
     // A second guard behind the config: nothing replayed or mapped from a page
     // where recording is off.
     if (event.event === "$snapshot" && noRecordingHere()) return null;
@@ -282,11 +314,31 @@
       else delete properties.$heatmap_data;
     }
     if (internalVisitor) properties.internal_visitor = true;
-    event.properties = properties;
+    event.properties = cleanValue(properties);
+    if (event.$set) event.$set = cleanValue(event.$set);
+    if (event.$set_once) event.$set_once = cleanValue(event.$set_once);
     return event;
   }
 
   // ---- first source and our own visits --------------------------------------
+
+  // The referring address can carry another page's query. PostHog reads
+  // document.referrer itself, so it is cut down before PostHog loads: another
+  // host's query goes whole, ours goes through the same list as the address.
+  function cleanReferrer() {
+    try {
+      const url = new URL(document.referrer);
+      if (url.protocol !== "https:" && url.protocol !== "http:") return;
+      if (url.hostname === window.location.hostname) stripAddress(url);
+      else url.search = url.hash = "";
+      const clean = url.href;
+      if (clean !== document.referrer) {
+        Object.defineProperty(document, "referrer", { configurable: true, get: () => clean });
+      }
+    } catch (e) {
+      // No referrer.
+    }
+  }
 
   function referringHost() {
     try {
@@ -385,7 +437,8 @@
   function onClick(event) {
     // A middle click follows a link; it does nothing to a button.
     if (event.type === "auxclick" && event.button !== 1) return;
-    const el = event.target instanceof Element ? event.target.closest("a[href], button, summary, [data-cta-id]") : null;
+    const el =
+      event.target instanceof Element ? event.target.closest("a[href], button, summary, [role=button], [data-cta-id]") : null;
     if (!el || el.closest("[data-analytics-banner]")) return;
     if (event.type === "auxclick" && el.tagName !== "A") return;
     const ctaId = el.getAttribute("data-cta-id");
@@ -439,6 +492,8 @@
     document.addEventListener("click", onClick);
     document.addEventListener("auxclick", onClick);
     watchAddress();
+    watchChoice();
+    cleanReferrer();
     const utm = landingUtm();
     keepFirstTouch(utm);
     markInternalVisitor();
@@ -451,7 +506,7 @@
     script.src = assetsHost(config.posthog_api_host) + "/static/array.full.js";
     script.onload = () => {
       const posthog = window.posthog;
-      if (!posthog || typeof posthog.init !== "function") return;
+      if (withdrawn || !posthog || typeof posthog.init !== "function") return;
       const noRecording = noRecordingHere();
       posthog.init(config.posthog_key, {
         api_host: config.posthog_api_host,
@@ -471,7 +526,14 @@
         capture_performance: { web_vitals: true, network_timing: false, web_vitals_attribution: false },
         disable_session_recording: noRecording,
         enable_recording_console_log: false,
-        session_recording: { maskAllInputs: true, recordHeaders: false, recordBody: false },
+        // recordCanvas has to be false here, not left out: PostHog otherwise
+        // follows the project's own setting, and masking does not cover a canvas.
+        session_recording: {
+          maskAllInputs: true,
+          recordHeaders: false,
+          recordBody: false,
+          captureCanvas: { recordCanvas: false },
+        },
         // PostHog's separate console log product, which the project's settings
         // could switch on. disable_external_dependency_loading below also keeps
         // it from starting.
@@ -486,7 +548,6 @@
         advanced_disable_flags: false,
         advanced_disable_feature_flags: true,
         mask_personal_data_properties: true,
-        custom_personal_data_properties: PERSONAL_NAMES,
         respect_dnt: true,
         before_send: beforeSend,
         // Runs before PostHog captures the first pageview.
@@ -500,19 +561,39 @@
     document.head.appendChild(script);
   }
 
+  // Stops PostHog, deletes what was stored for analytics and reloads.
   function withdraw() {
+    withdrawn = true;
     const posthog = window.posthog;
     try {
       if (posthog && posthog.__loaded) {
-        posthog.stopSessionRecording();
         posthog.opt_out_capturing();
+        posthog.stopSessionRecording();
         posthog.set_config({ disable_persistence: true });
+        // What PostHog has queued would still be sent as the page unloads.
+        // Its send function does nothing for an instance that is not loaded.
+        posthog.__loaded = false;
       }
     } catch (e) {
       // Reloading below stops it anyway.
     }
     clearAnalyticsStorage();
     window.location.reload();
+  }
+
+  // "Don't allow" can be chosen in another tab, or on a later page while this
+  // one waits in the back/forward cache with PostHog still in it.
+  function stopIfNoLongerAllowed() {
+    if (!withdrawn && readChoice() !== "granted") withdraw();
+  }
+
+  function watchChoice() {
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted) stopIfNoLongerAllowed();
+    });
+    window.addEventListener("storage", (event) => {
+      if (event.key === CONSENT_KEY || event.key === null) stopIfNoLongerAllowed();
+    });
   }
 
   const STYLE = `
@@ -651,7 +732,7 @@
 
     const text = document.createElement("p");
     text.textContent =
-      "Can we count this visit? If you allow it, PostHog in the EU gets your pages and clicks, page speed, heatmaps and a recording kept 30 days, with typed text hidden (no heatmaps or recording on pricing, account and checkout pages). This browser keeps a random ID and, for 90 days, how you first found us. Nothing is sent until you choose. ";
+      "Can we count this visit? If you allow it, PostHog in the EU gets your pages and clicks, page speed, heatmaps and a recording kept 30 days, with typed text hidden. This browser keeps random IDs and details of your visit (the page you arrived on, the site that sent you and campaign tags), and for 90 days how you first found us. ";
     const more = document.createElement("a");
     more.href = SITE_ROOT + "privacy.html#site-analytics";
     more.textContent = "Privacy";

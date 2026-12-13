@@ -26,6 +26,7 @@ import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
+import { removeProfile } from "./chrome.mjs";
 
 let offRoot;
 const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -123,6 +124,7 @@ const WATCH_SCRIPTS = `(() => {
   };
 })()`;
 const GPC_ON = "Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { get: () => true })";
+const DNT_ON = "Object.defineProperty(Navigator.prototype, 'doNotTrack', { get: () => '1' })";
 
 // ---- site copy and server ------------------------------------------------
 
@@ -192,6 +194,9 @@ const REMOTE_CONFIG = {
     consoleLogRecordingEnabled: true,
     networkPayloadCapture: { recordHeaders: true, recordBody: true, capturePerformance: true },
     masking: { maskAllInputs: false },
+    recordCanvas: true,
+    canvasFps: 4,
+    canvasQuality: "0.4",
     recorderVersion: "v2",
   },
   logs: { captureConsoleLogs: true },
@@ -366,25 +371,38 @@ async function launchChrome() {
     await new Promise((r) => setTimeout(r, 100));
   }
   const port = fs.readFileSync(portFile, "utf8").split("\n")[0].trim();
-  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  const target = targets.find((t) => t.type === "page");
-  const ws = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((resolve, reject) => {
-    ws.addEventListener("open", resolve, { once: true });
-    ws.addEventListener("error", reject, { once: true });
-  });
-  const page = new Page(ws);
-  await page.send("Page.enable");
-  await page.send("Runtime.enable");
-  await page.send("Log.enable");
+  const devtools = async (address, init) => (await fetch(`http://127.0.0.1:${port}/json/${address}`, init)).text();
+  const attach = async (target) => {
+    const ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      ws.addEventListener("open", resolve, { once: true });
+      ws.addEventListener("error", reject, { once: true });
+    });
+    const page = new Page(ws);
+    await page.send("Page.enable");
+    await page.send("Runtime.enable");
+    await page.send("Log.enable");
+    return page;
+  };
+  const page = await attach(JSON.parse(await devtools("list")).find((t) => t.type === "page"));
   return {
     page,
+    // A tab of its own, as a visitor opens a second one.
+    async newTab() {
+      const target = JSON.parse(await devtools("new?about:blank", { method: "PUT" }));
+      const tab = await attach(target);
+      tab.close = async () => {
+        tab.ws.close();
+        await devtools(`close/${target.id}`);
+      };
+      return tab;
+    },
     async close() {
-      ws.close();
+      page.ws.close();
       const exited = new Promise((resolve) => proc.once("exit", resolve));
       proc.kill();
       await exited;
-      fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      await removeProfile(profile);
     },
   };
 }
@@ -425,15 +443,33 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     if (hostRoot) fs.rmSync(hostRoot, { recursive: true, force: true });
   });
 
+  // Each real-library test has a tab of its own, closed afterwards, so nothing
+  // an earlier page still sends or restores reaches the next test.
   function realTest(name, body) {
     test(name, { skip: REAL_POSTHOG ? false : "set POSTHOG_ARRAY_JS" }, async () => {
+      const shared = page;
+      const tab = await chrome.newTab();
+      page = tab;
       serveReal = true;
       try {
         await body();
       } finally {
+        await tab.close();
+        page = shared;
+        await quiet();
         serveReal = false;
       }
     });
+  }
+
+  // Until no request has arrived for a second: what a closed page still had
+  // queued lands here.
+  async function quiet() {
+    let seen = -1;
+    while (seen !== srv.log.length) {
+      seen = srv.log.length;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
   }
 
   async function fresh() {
@@ -548,7 +584,12 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     })) {
       assert.equal(config[name], value, name);
     }
-    assert.deepEqual(config.session_recording, { maskAllInputs: true, recordHeaders: false, recordBody: false });
+    assert.deepEqual(config.session_recording, {
+      maskAllInputs: true,
+      recordHeaders: false,
+      recordBody: false,
+      captureCanvas: { recordCanvas: false },
+    });
     assert.deepEqual(config.capture_performance, { web_vitals: true, network_timing: false, web_vitals_attribution: false });
     assert.ok(await page.until(`${CALLS}.some((c) => c[1] === "$pageview")`), "pageview");
     assert.deepEqual(
@@ -662,7 +703,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     assert.deepEqual((await captured("cta_click")).map((c) => c[2]), [{ cta_id: "support-email" }], "no mail address sent");
   });
 
-  const ELEMENTS = "a[href], a[data-subject], button, summary";
+  const ELEMENTS = "a[href], a[data-subject], button, summary, [role=button]";
 
   test("every link and button on every page has its own <page>-<slot> id", async () => {
     const pageNames = {
@@ -931,9 +972,9 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
   test("personal values leave the address: email, session id, invite and token, and any email address", async () => {
     await fresh();
     await page.open(
-      `${base}/on/support.html?email=a%40b.com&utm_source=a&session_id=cs_test_1&invite=xyz&token=t1&ref=someone@example.org&utm_term=me%40x.io&q=keep`
+      `${base}/on/support.html?email=a%40b.com&utm_source=a&session_id=cs_test_1&invite=xyz&token=t1&plan=someone@example.org&utm_term=me%40x.io&utm_medium=keep`
     );
-    assert.equal(await page.js("location.search"), "?utm_source=a&q=keep");
+    assert.equal(await page.js("location.search"), "?utm_source=a&utm_medium=keep");
     await page.open(`${base}/on/support.html#someone@example.org`);
     assert.equal(await page.js("location.hash"), "");
   });
@@ -990,11 +1031,20 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     assert.ok(await page.until(BANNER));
     assert.match(await page.js(`${BANNER}.textContent`), /Your choice now: allowed\./);
     assert.equal(await page.js(`document.activeElement === ${ALLOW}`), true, "focus moves into the banner");
+    // PostHog hands over what its recorder holds while it stops. The name of
+    // the window carries what became of it over the reload.
+    await page.js(`(() => {
+      window.posthog.stopSessionRecording = () => {
+        window.posthog.capture('handed_over', {});
+        window.name = window.__ph.calls.some((c) => c[1] === 'handed_over') ? 'sent' : 'dropped';
+      };
+    })()`);
     const reloaded = page.next("Page.loadEventFired");
     srv.log.length = 0;
     await page.js(`${DENY}.click()`);
     await reloaded;
     await page.wait(250);
+    assert.equal(await page.js("window.name"), "dropped", "nothing is captured once stopping");
     assert.deepEqual((await storage()).local, ["ownflow_analytics_consent"]);
     assert.equal(await page.js("typeof window.posthog"), "undefined");
     assert.deepEqual(posthogRequests(), []);
@@ -1075,6 +1125,13 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
         for (const char of text) await page.send("Input.insertText", { text: char });
       }
       await page.js(`console.log("consolesecret"); console.error("consolesecreterror")`);
+      // A canvas that keeps changing: input masking would not cover it.
+      await page.js(`(() => {
+        document.body.insertAdjacentHTML("afterbegin", '<canvas id="probe3" width="80" height="40" style="position:fixed;top:80px;left:0;z-index:99"></canvas>');
+        const draw = document.getElementById("probe3").getContext("2d");
+        let n = 0;
+        setInterval(() => { draw.fillStyle = n % 2 ? "red" : "blue"; draw.fillRect(0, 0, 40 + (n++ % 40), 40); }, 100);
+      })()`);
       await page.js(`fetch("support.json?probe=networksecret", { headers: { "x-probe": "headersecret" } }).then((r) => r.text())`);
       await visit();
       page.problems.length = 0;
@@ -1083,6 +1140,24 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
       await page.open(`${hostBase}/host/support.html`);
       await eventually(() => srv.events.some((e) => e.event === "$web_vitals"));
 
+      // Errors, and a click that changes nothing, on a page that stands still.
+      // The project's settings ask for both to be reported.
+      // A box that holds no text: a click that moves the caret counts as answered.
+      await page.js(`document.body.insertAdjacentHTML("afterbegin",
+        '<div style="position:fixed;top:300px;left:0;width:60px;height:40px;user-select:none;z-index:99"></div>'); 0`);
+      const still = { x: 20, y: 320 };
+      // Twice: the first click in a new page also gives it the focus, which
+      // counts as an answer too. More than a second apart, or they are one.
+      for (const pause of [1500, 0]) {
+        await page.send("Input.dispatchMouseEvent", { type: "mousePressed", ...still, button: "left", clickCount: 1 });
+        await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...still, button: "left", clickCount: 1 });
+        await page.wait(pause);
+      }
+      await page.js(`setTimeout(() => { throw new Error("thrownsecret"); }); Promise.reject(new Error("rejectedsecret")); 0`);
+      // Past the dead-click wait and the library's send interval.
+      await page.wait(8000);
+      page.problems.length = 0;
+
       const data = recorded();
       assert.match(data, /Download for Mac/, "the page's text is in the recording");
       for (const secret of ["typedsecretinput", "typedsecretarea", "consolesecret", "networksecret", "headersecret"]) {
@@ -1090,6 +1165,9 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
         assert.ok(!JSON.stringify(srv.events).includes(secret), `an event holds ${secret}`);
       }
       assert.match(data, /\*{10}/, "typed text is masked");
+      // rrweb source 9 is a canvas frame.
+      assert.equal(rrweb().filter((e) => e.type === 3 && e.data?.source === 9).length, 0, "canvas frames");
+      assert.ok(!data.includes("rr_dataURL"), "a canvas picture is in the recording");
       // rrweb type 6 is a plugin event: the console and network recorders.
       assert.deepEqual(rrweb().filter((e) => e.type === 6).map((e) => e.data?.plugin), []);
       assert.ok(heatmapAddresses().some((u) => u.startsWith(`${hostBase}/host/index.html`)), "heatmap of the home page");
@@ -1183,6 +1261,114 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
         assert.deepEqual(heatmapAddresses().filter((u) => /pricing|billing/.test(u)), [], `${change}: heatmap`);
       });
     }
+  });
+
+  // Allows on the home page and waits until a recording is going out.
+  async function recordHomePage() {
+    await page.open(`${hostBase}/host/index.html`);
+    assert.ok(await page.until(BANNER));
+    await page.js(`${ALLOW}.click()`);
+    assert.ok(await page.until("window.posthog && window.posthog.sessionRecordingStarted()", 8000), "recording started");
+    await visit();
+    assert.ok(await eventually(() => snapshots().length > 0), "a recording was sent");
+  }
+
+  async function deny() {
+    await page.js(`${FOOTER_BUTTON}.click()`);
+    const reloaded = page.next("Page.loadEventFired");
+    await page.js(`${DENY}.click()`);
+    await reloaded;
+  }
+
+  realTest("real PostHog: a page restored by Back after Don't allow sends nothing and keeps nothing", async () => {
+    await freshHost();
+    await realBrowser(async () => {
+      await recordHomePage();
+      await page.open(`${hostBase}/host/terms.html`);
+      await deny();
+      await page.wait(1000);
+      srv.log.length = 0;
+      srv.events.length = 0;
+      const navigations = [];
+      page.listeners.add((m) => {
+        if (m.method === "Page.frameNavigated") navigations.push(m.params.type);
+      });
+      await page.js("history.back()");
+      await page.wait(2000);
+      assert.ok(navigations.includes("BackForwardCacheRestore"), `the home page came from the cache: ${navigations}`);
+      await visit();
+      // Longer than the recorder's and the heatmap's send intervals.
+      await page.wait(7000);
+      assert.deepEqual(srv.events.map((e) => e.event), []);
+      assert.deepEqual(posthogRequests().map((r) => r.path), []);
+      assert.deepEqual(await storage(), { local: ["ownflow_analytics_consent"], session: [], cookie: "" });
+    });
+  });
+
+  realTest("real PostHog: Don't allow in another tab stops this one, and nothing queued is sent", async () => {
+    await freshHost();
+    const first = page;
+    let second;
+    try {
+      await realBrowser(async () => {
+        await recordHomePage();
+      });
+      second = await chrome.newTab();
+      page = second;
+      await realBrowser(async () => {
+        await page.open(`${hostBase}/host/terms.html`);
+        assert.ok(await page.until("window.posthog && window.posthog.sessionRecordingStarted()", 8000), "second tab records");
+        await visit();
+        // The banner is opened in the first tab, what both tabs had to send goes
+        // out, then one event is left in the second tab's queue.
+        page = first;
+        await page.js(`${FOOTER_BUTTON}.click()`);
+        await page.wait(6000);
+        await second.js("window.posthog.capture('queued_before_deny'); 0");
+        srv.log.length = 0;
+        srv.events.length = 0;
+        const reloaded = page.next("Page.loadEventFired");
+        await page.js(`${DENY}.click()`);
+        await reloaded;
+        page = second;
+        await page.wait(1500);
+        await visit();
+        await page.wait(7000);
+        assert.deepEqual(srv.events.map((e) => e.event), []);
+        assert.deepEqual(posthogRequests().map((r) => r.path), []);
+        assert.deepEqual(await storage(), { local: ["ownflow_analytics_consent"], session: [], cookie: "" });
+      });
+    } finally {
+      page = first;
+      await second?.close();
+    }
+  });
+
+  realTest("real PostHog: a reader's id and click ids reach neither PostHog nor its storage", async () => {
+    await freshHost();
+    await realBrowser(async () => {
+      const loaded = page.next("Page.loadEventFired");
+      await page.send("Page.navigate", {
+        url: `${hostBase}/host/download.html?utm_source=a&gclid=junkclick&fbclid=junkfb&mc_eid=junkreader&ref=junkref#junkpair=1`,
+        referrer: "https://news.example.com/read?mc_eid=junkreferrer",
+        referrerPolicy: "unsafeUrl",
+      });
+      await loaded;
+      assert.ok(await page.until(BANNER));
+      await page.js(`${ALLOW}.click()`);
+      assert.ok(await page.until("window.posthog && window.posthog.__loaded"), "PostHog loaded");
+      await visit();
+      assert.ok(await eventually(() => heatmapAddresses().some((u) => u.includes("download.html"))), "a heatmap was sent");
+      const stored = await page.js("JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)])");
+      assert.match(stored, /news\.example\.com\/read/, "PostHog stored the referrer to check");
+      for (const [label, text] of [
+        ["events", JSON.stringify(srv.events) + recorded()],
+        ["storage", stored],
+        ["requests", posthogRequests().map((r) => `${r.path} ${r.referer}`).join("\n")],
+      ]) {
+        assert.ok(!/junk/.test(text), `${label}: ${text.match(/.{0,60}junk.{0,20}/)?.[0]}`);
+      }
+    });
   });
 
   test("consent: a choice older than a year, or from another version, asks again and drops PostHog's old ID", async () => {
@@ -1284,7 +1470,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
   });
 
   test("sign-in: a plain anchor stays, and so does a fragment that only looks like a token or an error", async () => {
-    for (const fragment of ["#site-analytics", "#top", "#my-error-section", "#a=b", "#access_token_notes", "#retention"]) {
+    for (const fragment of ["#site-analytics", "#top", "#my-error-section", "#access_token_notes", "#retention"]) {
       await fresh();
       await storeChoice("granted");
       await withSignal(WATCH_SCRIPTS, async () => {
@@ -1319,16 +1505,158 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     }
   });
 
-  test("sign-in: every other query name stays, byte for byte, in its order", async () => {
+  test("sign-in: the names that stay keep their spelling and order, and every other name goes", async () => {
     await fresh();
     await page.open(
-      `${base}/on/support.html?utm_source=a&ref=b%20c&c%6Fde=${CODE}&q=a+b&code=${CODE}&state=${STATE}&utm_term=x%2By&flag&type=magiclink`
+      `${base}/on/support.html?utm_source=a&ref=b%20c&c%6Fde=${CODE}&utm_content=a+b&code=${CODE}&state=${STATE}&utm_term=x%2By&flag&type=magiclink`
     );
-    assert.equal(await page.js("location.search"), "?utm_source=a&ref=b%20c&q=a+b&utm_term=x%2By&flag");
+    assert.equal(await page.js("location.search"), "?utm_source=a&utm_content=a+b&utm_term=x%2By");
     assert.equal(await page.js("location.pathname"), "/on/support.html");
     await page.open(`${base}/on/support.html?code=${CODE}&code=${STATE}`);
     assert.equal(await page.js("location.search"), "", "all copies of a name go, and the empty query leaves no ?");
     assert.equal(await page.js(ADDRESS), `${base}/on/support.html`);
+  });
+
+  test("address: a reader's id, click ids and pairs in the fragment go; what the site reads stays", async () => {
+    await fresh();
+    await page.open(
+      `${base}/on/support.html?utm_source=a&gclid=g1&fbclid=f1&msclkid=m1&mc_eid=r1&_hsenc=h1&mkt_tok=t1&ref=r2&plan=pro&currency=eur&still=1&utm_id=7&ownflow_internal=1`
+    );
+    assert.equal(await page.js("location.search"), "?utm_source=a&plan=pro&currency=eur&still=1&utm_id=7&ownflow_internal=1");
+    for (const [fragment, kept] of [["#mc_eid=r1", ""], ["#a=b", ""], ["#/reader/1", ""], ["#retention", "#retention"]]) {
+      await fresh();
+      await page.open(`${base}/on/privacy.html${fragment}`);
+      assert.equal(await page.js("location.hash"), kept, fragment);
+    }
+  });
+
+  test("address: every name a script of the site reads is one that stays", () => {
+    const source = fs.readFileSync(path.join(SITE, "analytics.js"), "utf8");
+    const kept = JSON.parse(source.match(/const KEPT_QUERY_NAMES = (\[[^\]]*\]);/)[1]);
+    // billing.js reads these before analytics.js takes them out of the address.
+    const signIn = ["code", "error", "error_description"];
+    const read = new Set();
+    for (const name of ["analytics.js", "billing.js", "site.js", "contact.js", "legal.js", "_src/home/v3.js", "_src/home/core.js"]) {
+      const script = fs.readFileSync(path.join(SITE, name), "utf8");
+      for (const [, param] of script.matchAll(/(?:searchParams\.get|URLSearchParams\([^)]*\)\.get|OF\.param)\(\s*["']([^"']+)["']/g)) {
+        read.add(param);
+      }
+    }
+    assert.ok(read.has("plan") && read.has("still") && read.has("ownflow_internal"), [...read].join(", "));
+    for (const param of read) assert.ok(signIn.includes(param) || kept.includes(param), `${param} is read and does not stay`);
+  });
+
+  test("an address inside an event is cleaned too, such as page speed's record of the navigation", async () => {
+    await fresh();
+    await allowOn(`${base}/on/download.html`);
+    const opened = `${base}/on/download.html?utm_source=a&code=${CODE}&mc_eid=r1#pair=1`;
+    const clean = `${base}/on/download.html?utm_source=a`;
+    await page.js(`window.posthog.capture('$web_vitals', {
+      $current_url: '${opened}',
+      $web_vitals_LCP_event: { navigationURL: '${opened}', $current_url: '${opened}', value: 3 },
+      entries: ['${opened}', 'https://news.example.com/a?b=1'],
+      $heatmap_data: { '${opened}': [{ x: 1 }] },
+    })`);
+    const [sent] = await captured("$web_vitals");
+    assert.deepEqual(sent[2], {
+      $current_url: clean,
+      $web_vitals_LCP_event: { navigationURL: clean, $current_url: clean, value: 3 },
+      entries: [clean, "https://news.example.com/a?b=1"],
+      $heatmap_data: { [clean]: [{ x: 1 }] },
+    });
+  });
+
+  test("the referring address loses its query before PostHog can read it", async () => {
+    for (const [referrer, expected] of [
+      ["https://news.example.com/item?id=1&mc_eid=r1", "https://news.example.com/item"],
+      [`${base}/on/support.html?utm_source=a&mc_eid=r1`, `${base}/on/support.html?utm_source=a`],
+    ]) {
+      await fresh();
+      await storeChoice("granted");
+      const loaded = page.next("Page.loadEventFired");
+      await page.send("Page.navigate", { url: `${base}/on/download.html`, referrer, referrerPolicy: "unsafeUrl" });
+      await loaded;
+      assert.ok(await posthogStarted());
+      assert.equal(await page.js("document.referrer"), expected);
+    }
+  });
+
+  // Chrome also tells a restored page about the storage change. A browser may
+  // not, so the restore has a listener of its own. A change made by the page
+  // itself raises no storage event, which leaves only that one.
+  test("a page shown again from the back/forward cache reads the choice again", async () => {
+    await fresh();
+    await allowOn(`${base}/on/index.html`);
+    const shown = (persisted) => page.js(`window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: ${persisted} })); 0`);
+    await page.js("window.name = ''; localStorage.removeItem('ownflow_analytics_consent')");
+    await shown(false);
+    await page.wait(300);
+    assert.equal(await page.js("typeof window.posthog"), "object", "a first show is left alone");
+    let reloaded = false;
+    page.next("Page.loadEventFired").then(() => (reloaded = true));
+    await shown(true);
+    await eventually(() => reloaded, 4000);
+    assert.ok(reloaded, "the page reloads");
+    await page.wait(150);
+    assert.equal(await page.js("typeof window.posthog"), "undefined");
+    assert.deepEqual((await storage()).local, []);
+    assert.ok(await page.until(BANNER), "asked again");
+  });
+
+  test("Do Not Track or Global Privacy Control turned on after Allow deletes what was stored", async () => {
+    for (const source of [GPC_ON, DNT_ON]) {
+      await fresh();
+      await storeChoice("granted");
+      await page.js(
+        `localStorage.setItem('ph_${KEY}_posthog', '{}'); localStorage.setItem('ownflow_first_touch', '{}');
+         localStorage.setItem('ownflow_internal', '1'); sessionStorage.setItem('ph_${KEY}_window_id', '1')`
+      );
+      srv.log.length = 0;
+      await withSignal(source, async () => {
+        await page.open(`${base}/on/index.html`);
+        assert.deepEqual(await storage(), { local: ["ownflow_analytics_consent"], session: [], cookie: "" }, source);
+        assert.deepEqual(posthogRequests(), [], source);
+      });
+    }
+  });
+
+  test("the home page demo's sentence control sends one event, by pointer and by keyboard", async () => {
+    await fresh();
+    await allowOn(`${base}/on/index.html`);
+    await page.js(NO_NAVIGATION);
+    await page.js("document.querySelector('.rw-sel').click()");
+    await page.js("document.querySelector('.rw-sel').focus()");
+    const key = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 };
+    await page.send("Input.dispatchKeyEvent", { type: "keyDown", ...key });
+    await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+    const sent = (await captured("cta_click")).map((c) => c[2].cta_id);
+    assert.deepEqual(sent, ["home-rewrite_demo_select", "home-rewrite_demo_select"]);
+  });
+
+  test("the banner and both legal pages say the same about what the browser keeps, and recordings have their row", () => {
+    const read = (name) => fs.readFileSync(path.join(SITE, name), "utf8");
+    const phrase = "random IDs and details of your visit (the page you arrived on, the site that sent you and campaign tags)";
+    for (const name of ["analytics.js", "privacy.html", "legal.html"]) assert.ok(read(name).includes(phrase), name);
+    assert.ok(
+      read("legal.html").includes(
+        "identificadores aleatorios y datos de tu visita (la página a la que llegaste, el sitio que te envió y las etiquetas de campaña)"
+      ),
+      "legal.html in Spanish"
+    );
+    assert.match(
+      read("privacy.html"),
+      /Site recordings, if you allowed them<\/span><\/th>\s*<td><span class="cell-label">Kept for<\/span><span class="cell-value">30 days\.</
+    );
+  });
+
+  test("a Chrome profile still being written to is removed on a later try", async (t) => {
+    let tries = 0;
+    t.mock.method(fs, "rmSync", () => {
+      tries += 1;
+      if (tries < 3) throw Object.assign(new Error("directory not empty"), { code: "ENOTEMPTY" });
+    });
+    await removeProfile("/nowhere/profile");
+    assert.equal(tries, 3);
   });
 
   test("sign-in: every visitor gets a clean address, and Don't allow and Global Privacy Control still load nothing", async () => {

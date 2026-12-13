@@ -93,7 +93,7 @@ describe("the home page's files", () => {
   });
 
   test("every link and button has a home-<slot> id, and the six funnel ids stay in order, each on its target", () => {
-    const controls = tags.filter((t) => ["a", "button", "summary"].includes(t.name));
+    const controls = tags.filter((t) => ["a", "button", "summary"].includes(t.name) || t.attrs.role === "button");
     assert.ok(controls.length > 50);
     for (const t of controls) assert.match(t.attrs["data-cta-id"] ?? "", /^home-[a-z0-9_]+$/, JSON.stringify(t.attrs));
     const ids = controls.map((t) => t.attrs["data-cta-id"]);

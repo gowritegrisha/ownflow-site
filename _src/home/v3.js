@@ -498,7 +498,7 @@
     function cancel() { var had = !panel.hidden; close(); if (had) { S.announce('Closed. The sentence is as it was.'); if (S.manual) sel.focus({ preventScroll: true }); } }
     function restore() { close(); select(false); setSentence(OF.LONG, false); }
     sel.addEventListener('click', function () { S.take(); select(!selected); });
-    sel.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); S.take(); select(!selected); } });
+    sel.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); sel.click(); } });
     chip.addEventListener('click', function () { S.take(); open(); modes[0].focus({ preventScroll: true }); });
     modes.forEach(function (b) { b.addEventListener('click', function () { S.take(); choose(b.getAttribute('data-mode')); }); });
     ok.addEventListener('click', function () { S.take(); replace(); });
