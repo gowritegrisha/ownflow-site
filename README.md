@@ -17,7 +17,7 @@ Ownflow website (ownflow.ai), served by GitHub Pages.
 
 ## Analytics (`analytics.js`)
 
-PostHog (EU), only after "Allow" in the banner. `privacy.html#site-analytics` is what visitors are told; keep the code and that paragraph in step, and raise `CONSENT_VERSION` when it changes.
+PostHog (EU), only after "Allow" in the banner. `privacy.html#site-analytics` is what visitors are told; keep the code and that paragraph in step, and raise `CONSENT_VERSION` when what is collected, who receives it or how long it is kept changes, not for a wording fix. Raising it asks every visitor again, those who said no included.
 
 - Every link and button carries `data-cta-id="<page>-<slot>"`, script-made ones included. One click sends one event: `download_click`, else `outbound_click`, else `cta_click`. Links that open an invoice carry `data-cta-private`, so only their host is sent. Home page sections carry `data-section-view` and report `section_view` once.
 - Heatmaps and session replay are on, with every input masked and no canvas recording, except on `/pricing`, `/account`, `/billing/done` and any page with `data-billing-page`, which print the signed-in email address. Those pages send no scroll or content depth either, which PostHog would turn into a scroll heatmap. A new page that shows anything personal has to be added to `NO_RECORDING_PATH`.
@@ -29,14 +29,15 @@ PostHog (EU), only after "Allow" in the banner. `privacy.html#site-analytics` is
 
 ### PostHog's script
 
-The site serves its own copy of one `posthog-js` release, `third-party/posthog-js-<version>/array.full.js`, with the package's `LICENSE` beside it. `analytics.js` names the file (`POSTHOG_SCRIPT`) and its hash (`POSTHOG_SCRIPT_INTEGRITY`), and the browser does not run a file that doesn't match. No script is fetched from PostHog, so the library changes only when this repo does. The tests run against that file.
+The site serves its own copy of one `posthog-js` release, `third-party/posthog-js-<version>/array.full.js`, with the package's `LICENSE` and `THIRD-PARTY-NOTICES` beside it. `analytics.js` names the file (`POSTHOG_SCRIPT`) and its hash (`POSTHOG_SCRIPT_INTEGRITY`), and the browser does not run a file that doesn't match. No script is fetched from PostHog, so the library changes only when this repo does. The tests run against that file.
 
 To update it:
 
 1. Take `dist/array.full.js` and `LICENSE` from the release's npm package, unchanged: `npm pack posthog-js@<version>`. Put them in `third-party/posthog-js-<version>/`.
 2. Set `POSTHOG_SCRIPT` to the new path and `POSTHOG_SCRIPT_INTEGRITY` to `sha384-` plus the output of `openssl dgst -sha384 -binary array.full.js | base64`.
-3. Run `node --test --test-force-exit --test-concurrency=1 _tests/analytics.test.mjs`. A test that goes red says the library behaves differently.
-4. Delete the old folder. A browser that still has the old `analytics.js` cached asks for the old file for a few more minutes, and that visit goes uncounted.
+3. Write `THIRD-PARTY-NOTICES` again. The minified file keeps no licence comments, so read what it bundles from the package's `dist/array.full.js.map`: every package under `node_modules`, and rrweb, which is built from the `posthog-js` repository. Copy each one's copyright line and licence text at that version.
+4. Run `node --test --test-force-exit --test-concurrency=1 _tests/analytics.test.mjs`. A test that goes red says the library behaves differently.
+5. Delete the old folder. A browser that still has the old `analytics.js` cached asks for the old file for a few more minutes, and that visit goes uncounted.
 
 ## Sign-in values in the address (`analytics.js`)
 

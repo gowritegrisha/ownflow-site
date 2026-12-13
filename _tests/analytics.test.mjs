@@ -855,6 +855,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
       const [init] = await calls("init");
       assert.equal(init[2].disable_session_recording, true, `${address}: recording`);
       assert.equal(init[2].capture_heatmaps, false, `${address}: heatmaps`);
+      assert.equal(init[2].disable_scroll_properties, true, `${address}: scroll depth`);
     }
     for (const address of ["", "index.html", "download.html", "privacy.html#site-analytics", "meetings.html"]) {
       await fresh();
@@ -862,6 +863,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
       const [init] = await calls("init");
       assert.equal(init[2].disable_session_recording, false, `${address}: recording`);
       assert.equal(init[2].capture_heatmaps, true, `${address}: heatmaps`);
+      assert.equal(init[2].disable_scroll_properties, false, `${address}: scroll depth`);
     }
   });
 
@@ -880,6 +882,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
       await page.js(change);
       assert.ok((await calls("stopSessionRecording")).length >= 1, change);
       assert.ok((await calls("set_config")).some((c) => c[1].capture_heatmaps === false), change);
+      assert.ok((await calls("set_config")).some((c) => c[1].disable_scroll_properties === true), `${change}: scroll depth`);
       assert.equal(await page.js(filter({ event: "$snapshot", properties: {} })), null, `${change}: no snapshot`);
     }
     await fresh();
@@ -1995,6 +1998,15 @@ test("the library is this site's own copy of one release, with its licence and a
   const licence = fs.readFileSync(path.join(SITE, path.dirname(LIBRARY), "LICENSE"), "utf8");
   assert.match(licence, /Apache License/);
   assert.match(licence, /MIT License/);
+  // The minified file keeps no notices of what it bundles, so they sit beside it.
+  const notices = fs.readFileSync(path.join(SITE, path.dirname(LIBRARY), "THIRD-PARTY-NOTICES"), "utf8");
+  assert.ok(notices.includes(`posthog-js ${version}`), "the notices are for another release");
+  for (const name of ["rrweb", "fflate", "preact", "base64-arraybuffer", "DOMPurify", "web-vitals"]) {
+    assert.match(notices, new RegExp(`^${name}\\b`, "m"), name);
+  }
+  for (const holder of ["SmartX", "Arjun Barrett", "Jason Miller", "Niklas von Hertzen", "Cure53", "Google LLC"]) {
+    assert.ok(notices.includes(holder), holder);
+  }
   // Jekyll does not publish folders that start with "_" or ".".
   assert.deepEqual(LIBRARY.split("/").filter((part) => /^[_.]/.test(part)), []);
 });
