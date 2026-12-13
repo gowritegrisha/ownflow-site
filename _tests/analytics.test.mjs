@@ -11,15 +11,15 @@
 // on the same server, so nothing leaves the Mac. /host/ is the same copy for the
 // name ownflow.test, which Chrome resolves to 127.0.0.1: the library records no
 // network traffic on localhost, so a check run there would prove nothing.
-// /ph/static/array.full.js is a fake PostHog that records every call in
-// window.__ph. Set POSTHOG_ARRAY_JS to the path of the array.full.js that
-// https://eu-assets.i.posthog.com/static/array.full.js serves (or posthog-js's
-// dist/array.full.js) to run the "real PostHog" tests against the real library;
-// what it sends then arrives at /ph/ and is decoded here.
+// The library's path in those copies serves a fake PostHog that records every
+// call in window.__ph. The "real PostHog" tests serve the library the site
+// ships instead; what it sends arrives at /ph/ and is decoded here. Set
+// POSTHOG_ARRAY_JS to another array.full.js to try it before shipping it.
 
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -31,15 +31,21 @@ import { removeProfile } from "./chrome.mjs";
 let offRoot;
 const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-const REAL_POSTHOG = process.env.POSTHOG_ARRAY_JS || "";
+const ANALYTICS_SOURCE = fs.readFileSync(path.join(SITE, "analytics.js"), "utf8");
+// The library the site serves, and the hash analytics.js asks the browser for.
+const LIBRARY = /const POSTHOG_SCRIPT = "([^"]+)";/.exec(ANALYTICS_SOURCE)[1];
+const LIBRARY_INTEGRITY = /const POSTHOG_SCRIPT_INTEGRITY = "([^"]+)";/.exec(ANALYTICS_SOURCE)[1];
+const REAL_POSTHOG = process.env.POSTHOG_ARRAY_JS || path.join(SITE, LIBRARY);
+const isLibrary = (address) => address.endsWith(`/${LIBRARY}`);
+const sha384 = (data) => `sha384-${createHash("sha384").update(data).digest("base64")}`;
 const HAVE_CHROME = fs.existsSync(CHROME);
 // True only while a "real PostHog" test runs; every other test gets the fake.
 let serveReal = false;
+// True while a test serves a library that does not match either hash.
+let serveTampered = false;
 const KEY = "phc_test_key";
 // The consent version analytics.js writes today, so a bump doesn't need a test edit.
-const CONSENT_VERSION = Number(
-  /const CONSENT_VERSION = (\d+);/.exec(fs.readFileSync(path.join(SITE, "analytics.js"), "utf8"))[1]
-);
+const CONSENT_VERSION = Number(/const CONSENT_VERSION = (\d+);/.exec(ANALYTICS_SOURCE)[1]);
 const PAGES = [
   "index.html",
   "meetings.html",
@@ -102,7 +108,7 @@ const SIGN_IN_NAMES = ["code", "state", "error", "error_code", "error_descriptio
 const CODE = "secretcode123";
 const STATE = "secretstate456";
 // Runs before the page's own scripts. __script_asks holds the page's address
-// each time a script from the PostHog host is added to the page, which is the
+// each time PostHog's library is added to the page, which is the
 // moment the browser requests it. __history_start is the history length before
 // any page script ran. __history_calls lists every pushState and replaceState
 // call, because Chrome stops growing history.length at 50 entries.
@@ -119,7 +125,7 @@ const WATCH_SCRIPTS = `(() => {
   }
   const add = Node.prototype.appendChild;
   Node.prototype.appendChild = function (node) {
-    if (node && node.tagName === "SCRIPT" && /\\/ph\\/static\\//.test(node.src)) window.__script_asks.push(location.href);
+    if (node && node.tagName === "SCRIPT" && node.src.endsWith(${JSON.stringify(`/${LIBRARY}`)})) window.__script_asks.push(location.href);
     return add.call(this, node);
   };
 })()`;
@@ -154,6 +160,11 @@ function switchOn(root, port, host = "127.0.0.1") {
     // The key may be empty (tracking off) or the live project key.
     [/posthog_key: "[^"]*",/g, `posthog_key: "${KEY}",`],
     [/posthog_api_host: "https:\/\/eu\.i\.posthog\.com",/g, `posthog_api_host: "http://${host}:${port}/ph",`],
+    // The copy may serve the fake, so the browser is given its hash as well.
+    [
+      /POSTHOG_SCRIPT_INTEGRITY = "sha384-[^"]*";/g,
+      `POSTHOG_SCRIPT_INTEGRITY = "${sha384(fs.readFileSync(REAL_POSTHOG))} ${sha384(FAKE_POSTHOG)}";`,
+    ],
   ];
   for (const [from, to] of swaps) {
     assert.equal((text.match(from) || []).length, 1, `analytics.js: expected one ${from}`);
@@ -231,16 +242,16 @@ function startServer(onRoot, hostRoot) {
     req.on("data", (c) => chunks.push(c));
     req.on("end", () => {
       const url = new URL(req.url, "http://x");
-      log.push({ method: req.method, path: url.pathname, referer: req.headers.referer || "" });
+      log.push({ method: req.method, path: url.pathname, query: url.search, referer: req.headers.referer || "" });
+      if (isLibrary(url.pathname)) {
+        res.writeHead(200, { "content-type": TYPES[".js"] });
+        res.end(serveTampered ? `${FAKE_POSTHOG} ` : serveReal ? fs.readFileSync(REAL_POSTHOG) : FAKE_POSTHOG);
+        return;
+      }
       if (url.pathname.startsWith("/ph/")) {
         if (url.pathname === `/ph/array/${KEY}/config`) {
           res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" });
           res.end(JSON.stringify(REMOTE_CONFIG));
-          return;
-        }
-        if (url.pathname === "/ph/static/array.full.js") {
-          res.writeHead(200, { "content-type": TYPES[".js"], "access-control-allow-origin": "*" });
-          res.end(serveReal ? fs.readFileSync(REAL_POSTHOG) : FAKE_POSTHOG);
           return;
         }
         if (req.method === "POST") events.push(...decodeBatch(Buffer.concat(chunks)));
@@ -446,7 +457,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
   // Each real-library test has a tab of its own, closed afterwards, so nothing
   // an earlier page still sends or restores reaches the next test.
   function realTest(name, body) {
-    test(name, { skip: REAL_POSTHOG ? false : "set POSTHOG_ARRAY_JS" }, async () => {
+    test(name, async () => {
       const shared = page;
       const tab = await chrome.newTab();
       page = tab;
@@ -480,7 +491,8 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     page.problems.length = 0;
   }
 
-  const posthogRequests = () => srv.log.filter((r) => r.path.startsWith("/ph/"));
+  // Everything PostHog's: its library, from this site, and its host.
+  const posthogRequests = () => srv.log.filter((r) => r.path.startsWith("/ph/") || isLibrary(r.path));
   const storage = () =>
     page.js("({ local: Object.keys(localStorage), session: Object.keys(sessionStorage), cookie: document.cookie })");
   const calls = async (kind) => (await page.js(CALLS)).filter((c) => c[0] === kind);
@@ -594,7 +606,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     assert.ok(await page.until(`${CALLS}.some((c) => c[1] === "$pageview")`), "pageview");
     assert.deepEqual(
       posthogRequests().map((r) => r.path),
-      ["/ph/static/array.full.js"]
+      [`/on/${LIBRARY}`]
     );
     await page.open(`${base}/on/pricing.html`);
     assert.ok(await page.until(`${CALLS}.some((c) => c[0] === "init")`), "loads on the next page without asking");
@@ -1060,7 +1072,21 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
       set(value) { window.__cookie_writes.push(value); cookie.set.call(this, value); },
     });
   })()`;
-  const NOT_A_BOT = "Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })";
+  // PostHog drops events from bots: a HeadlessChrome user agent, or
+  // navigator.webdriver. The page says so itself as well, because Chrome drops
+  // the DevTools override while a page unloads, which is when $pageleave is sent.
+  const NOT_A_BOT = `(() => {
+    const agent = navigator.userAgent.replace("HeadlessChrome", "Chrome");
+    for (const [name, value] of [["userAgent", agent], ["userAgentData", undefined], ["webdriver", false]]) {
+      Object.defineProperty(Navigator.prototype, name, { get: () => value });
+    }
+  })()`;
+
+  async function asAVisitor() {
+    const { userAgent } = await page.send("Browser.getVersion");
+    await page.send("Emulation.setUserAgentOverride", { userAgent: userAgent.replace("HeadlessChrome", "Chrome") });
+    await page.send("Page.addScriptToEvaluateOnNewDocument", { source: NOT_A_BOT });
+  }
 
   // Sent by the library, decoded. Snapshots are also unpacked.
   const snapshots = () => srv.events.filter((e) => e.event === "$snapshot");
@@ -1069,9 +1095,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
   const heatmapAddresses = () => srv.events.flatMap((e) => Object.keys(e.properties.$heatmap_data || {}));
 
   async function realBrowser(body) {
-    const { userAgent } = await page.send("Browser.getVersion");
-    await page.send("Emulation.setUserAgentOverride", { userAgent: userAgent.replace("HeadlessChrome", "Chrome") });
-    await page.send("Page.addScriptToEvaluateOnNewDocument", { source: NOT_A_BOT });
+    await asAVisitor();
     await withSignal(COOKIE_WRITES, body);
   }
 
@@ -1181,7 +1205,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
       const paths = [...new Set(posthogRequests().map((r) => r.path))].sort();
       assert.deepEqual(
         paths.filter((p) => !["/ph/i/v0/e/", "/ph/e/", "/ph/s/"].includes(p)),
-        [`/ph/array/${KEY}/config`, "/ph/static/array.full.js"],
+        [`/host/${LIBRARY}`, `/ph/array/${KEY}/config`],
         paths.join(", ")
       );
       const names = [...new Set(srv.events.map((e) => e.event))].sort();
@@ -1207,6 +1231,65 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
       await page.wait(6000);
       assert.deepEqual(await storage(), { local: ["ownflow_analytics_consent"], session: [], cookie: "" });
       assert.deepEqual(posthogRequests(), []);
+    });
+  });
+
+  realTest("real PostHog: no script is fetched from PostHog, whatever the project's settings ask for", async () => {
+    await freshHost();
+    await realBrowser(async () => {
+      await page.send("Network.enable");
+      const scripts = [];
+      page.listeners.add((msg) => {
+        if (msg.method === "Network.requestWillBeSent" && msg.params.type === "Script") scripts.push(msg.params.request.url);
+      });
+      await page.open(`${hostBase}/host/index.html`);
+      assert.ok(await page.until(BANNER));
+      await page.js(`${ALLOW}.click()`);
+      assert.ok(await page.until("window.posthog && window.posthog.sessionRecordingStarted()", 8000), "recording started");
+      await visit();
+      // The recorder and the page speed code came inside the library: both work.
+      assert.ok(await eventually(() => snapshots().length > 0), "a recording was sent");
+      await page.open(`${hostBase}/host/support.html`);
+      assert.ok(await eventually(() => srv.events.some((e) => e.event === "$web_vitals")), "page speed");
+      // Past the library's own waits, when it would fetch an extension.
+      await page.wait(4000);
+      assert.ok(scripts.includes(`${hostBase}/host/${LIBRARY}`), scripts.join(", "));
+      assert.deepEqual(scripts.filter((url) => !url.startsWith(`${hostBase}/host/`)), [], "scripts from elsewhere");
+      assert.deepEqual(srv.log.filter((r) => r.path.startsWith("/ph/") && r.path.endsWith(".js")).map((r) => r.path), []);
+    });
+  });
+
+  realTest("real PostHog: leaving a scrolled pricing page sends no scroll or content depth", async () => {
+    await freshHost();
+    await realBrowser(async () => {
+      const depth = /"\$prev_pageview_(last|max)_(scroll|content)/;
+      const left = (path) => () =>
+        srv.events.find((e) => e.event === "$pageleave" && e.properties.$current_url === `${hostBase}/host/${path}`);
+      const scroll = async () => {
+        for (let i = 0; i < 4; i++) {
+          await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: 200, y: 300, deltaX: 0, deltaY: 300 });
+          await page.wait(200);
+        }
+        assert.ok(await page.js("window.scrollY > 0"), "the page scrolled");
+      };
+      await page.open(`${hostBase}/host/support.html`);
+      assert.ok(await page.until(BANNER));
+      await page.js(`${ALLOW}.click()`);
+      assert.ok(await page.until("window.posthog && window.posthog.__loaded"), "PostHog loaded");
+      // Elsewhere the depth is sent, so this test would see it.
+      await scroll();
+      await page.open(`${hostBase}/host/pricing.html`);
+      assert.ok(await eventually(left("support.html")), "support was left");
+      assert.match(JSON.stringify(left("support.html")()), depth);
+
+      srv.events.length = 0;
+      await page.wait(1000);
+      await scroll();
+      await page.open(`${hostBase}/host/terms.html`);
+      assert.ok(await eventually(left("pricing.html")), `pricing was left; ${srv.events.map((e) => e.event)}`);
+      await page.wait(4000);
+      assert.doesNotMatch(JSON.stringify(srv.events), depth);
+      assert.deepEqual(heatmapAddresses().filter((u) => u.includes("/pricing")), []);
     });
   });
 
@@ -1416,7 +1499,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
         assert.deepEqual(await page.js("window.__script_asks"), [clean], `${name}: address when the script was requested`);
         assert.equal(await page.js(ADDRESS), clean, `${name}: address now`);
         assert.deepEqual((await calls("register_for_session"))[0][1], { utm_source: "a" }, `${name}: utm_source registered`);
-        const asked = srv.log.filter((r) => r.path === "/ph/static/array.full.js");
+        const asked = srv.log.filter((r) => r.path === `/on/${LIBRARY}`);
         assert.equal(asked.length, 1, `${name}: one request for the script`);
         assertNoSignInValues(asked[0].referer, `${name}: Referer of the script request`);
         assertNoSignInValues(JSON.stringify(await page.js(CALLS)), `${name}: PostHog calls`);
@@ -1520,13 +1603,100 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
   test("address: a reader's id, click ids and pairs in the fragment go; what the site reads stays", async () => {
     await fresh();
     await page.open(
-      `${base}/on/support.html?utm_source=a&gclid=g1&fbclid=f1&msclkid=m1&mc_eid=r1&_hsenc=h1&mkt_tok=t1&ref=r2&plan=pro&currency=eur&still=1&utm_id=7&ownflow_internal=1`
+      `${base}/on/support.html?utm_source=a&gclid=g1&fbclid=f1&msclkid=m1&mc_eid=r1&_hsenc=h1&mkt_tok=t1&ref=r2&plan=pro&src=cleanup_try&currency=eur&still=1&utm_id=7&ownflow_internal=1`
     );
-    assert.equal(await page.js("location.search"), "?utm_source=a&plan=pro&currency=eur&still=1&utm_id=7&ownflow_internal=1");
+    assert.equal(await page.js("location.search"), "?utm_source=a&plan=pro&src=cleanup_try&currency=eur&still=1&utm_id=7&ownflow_internal=1");
     for (const [fragment, kept] of [["#mc_eid=r1", ""], ["#a=b", ""], ["#/reader/1", ""], ["#retention", "#retention"]]) {
       await fresh();
       await page.open(`${base}/on/privacy.html${fragment}`);
       assert.equal(await page.js("location.hash"), kept, fragment);
+    }
+  });
+
+  test("address: src stays only as a short snake_case id, as the Mac app's upgrade link sends it", async () => {
+    await fresh();
+    for (const value of ["cleanup_try", "welcome_hour_used", "a".repeat(40)]) {
+      await page.open(`${base}/on/support.html?plan=pro&src=${value}`);
+      assert.equal(await page.js("location.search"), `?plan=pro&src=${value}`);
+    }
+    for (const pair of [
+      `src=${"a".repeat(41)}`,
+      "src=Paywall",
+      "src=a-b",
+      "src=a.b",
+      "src=john%40example.com",
+      "src=%6a%6f",
+      "src=a+b",
+      "src=a=b",
+      "src=",
+      "src",
+      "Src=cleanup_try",
+    ]) {
+      await page.open(`${base}/on/support.html?plan=pro&${pair}`);
+      assert.equal(await page.js("location.search"), "?plan=pro", pair);
+    }
+    // It reaches PostHog with the page address.
+    await allowOn(`${base}/on/support.html?plan=pro&src=cleanup_try`);
+    await page.js("window.posthog.capture('probe', { $current_url: location.href })");
+    assert.equal((await captured("probe"))[0][2].$current_url, `${base}/on/support.html?plan=pro&src=cleanup_try`);
+  });
+
+  test("no scroll depth leaves for a pricing page, carried onto a later event included", async () => {
+    await fresh();
+    await allowOn(`${base}/on/support.html`);
+    const depth = {
+      $prev_pageview_max_scroll: 900,
+      $prev_pageview_max_scroll_percentage: 0.9,
+      $prev_pageview_last_scroll: 900,
+      $prev_pageview_last_scroll_percentage: 0.9,
+      $prev_pageview_max_content: 1500,
+      $prev_pageview_max_content_percentage: 1,
+      $prev_pageview_last_content: 1500,
+      $prev_pageview_last_content_percentage: 1,
+      $prev_pageview_duration: 4,
+    };
+    const sent = async (name, previous) => {
+      await page.js(`window.posthog.capture('${name}', ${JSON.stringify({ ...depth, $prev_pageview_pathname: previous })})`);
+      return Object.keys((await captured(name))[0][2]).filter((k) => k.startsWith("$prev_pageview_"));
+    };
+    assert.equal((await sent("from_support", "/on/support.html")).length, 10, "kept elsewhere");
+    assert.deepEqual(await sent("from_pricing", "/on/pricing.html"), ["$prev_pageview_duration", "$prev_pageview_pathname"]);
+    await page.js("history.pushState(null, '', '/on/pricing')");
+    assert.deepEqual(await sent("on_pricing", "/on/support.html"), ["$prev_pageview_duration", "$prev_pageview_pathname"]);
+  });
+
+  test("a library that does not match the hash does not run", async () => {
+    await fresh();
+    serveTampered = true;
+    try {
+      await page.open(`${base}/on/download.html`);
+      assert.ok(await page.until(BANNER));
+      await page.js(`${ALLOW}.click()`);
+      assert.ok(await eventually(() => posthogRequests().length > 0), "the library was requested");
+      await page.wait(500);
+      assert.equal(await page.js("typeof window.posthog"), "undefined");
+    } finally {
+      serveTampered = false;
+    }
+  });
+
+  test("banner: says the choice can be changed later, and on a small phone leaves Download free", async () => {
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 375, height: 667, deviceScaleFactor: 1, mobile: true });
+    try {
+      await fresh();
+      await page.open(`${base}/on/index.html`);
+      assert.ok(await page.until(BANNER));
+      await page.js("document.fonts.ready.then(() => 0)");
+      assert.match(await page.js(`${BANNER}.textContent`), /Change it later under Analytics\./);
+      // The sentence names the footer's button.
+      assert.equal(await page.js(`${FOOTER_BUTTON}.textContent`), "Analytics");
+      const { button, banner } = await page.js(`({
+        button: document.querySelector('[data-cta-id=home-hero_download]').getBoundingClientRect().bottom,
+        banner: ${BANNER}.getBoundingClientRect().top,
+      })`);
+      assert.ok(button > 0 && button <= banner, `Download ends at ${button}, the banner starts at ${banner}`);
+    } finally {
+      await page.send("Emulation.clearDeviceMetricsOverride");
     }
   });
 
@@ -1723,11 +1893,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
 
   realTest("real PostHog: a page that opened with sign-in values sends none of them and stores none", async () => {
     await fresh();
-    const { userAgent } = await page.send("Browser.getVersion");
-    await page.send("Emulation.setUserAgentOverride", { userAgent: userAgent.replace("HeadlessChrome", "Chrome") });
-    await page.send("Page.addScriptToEvaluateOnNewDocument", {
-      source: "Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })",
-    });
+    await asAVisitor();
     await page.open(`${base}/on/download.html?code=${CODE}&state=${STATE}&utm_source=a`);
     assert.ok(await page.until(BANNER));
     await page.js(`${ALLOW}.click()`);
@@ -1753,18 +1919,29 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     assert.ok(phKeys.length > 0, "PostHog stored something to check");
     assertNoSignInValues(JSON.stringify(stored), `storage (${phKeys.join(", ")})`);
     assert.equal(await page.js("document.cookie"), "", "no cookie");
+    // Leaving the page sends what is still held, page speed among it. That takes
+    // the address from the browser's record of the navigation, which has the code.
+    await page.send("Input.dispatchMouseEvent", { type: "mousePressed", x: 5, y: 300, button: "left", clickCount: 1 });
+    await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 5, y: 300, button: "left", clickCount: 1 });
+    await page.wait(300);
+    await page.open(`${base}/on/support.html`);
+    const vitals = () =>
+      srv.events.some((e) => e.event === "$web_vitals" && JSON.stringify(e.properties).includes("/download.html"));
+    assert.ok(await eventually(vitals), `page speed of the first page; events ${srv.events.map((e) => e.event)}`);
+    assert.ok(await eventually(() => srv.events.some((e) => e.event === "$pageleave")), "the first page was left");
+    await page.wait(1000);
+    assertNoSignInValues(JSON.stringify(srv.events), "every event, after leaving the page");
+    assertNoSignInValues(
+      posthogRequests().map((r) => `${r.path} ${r.query} ${r.referer}`).join("\n"),
+      "requests to PostHog after leaving the page"
+    );
     console.log("real PostHog pageview address:", pageview.properties.$current_url);
     console.log("real PostHog storage keys checked:", Object.keys(stored).join(", "));
   });
 
   realTest("real PostHog: events reach the API host, nothing else is contacted", async () => {
     await fresh();
-    // PostHog drops events from bots: a HeadlessChrome user agent, or navigator.webdriver.
-    const { userAgent } = await page.send("Browser.getVersion");
-    await page.send("Emulation.setUserAgentOverride", { userAgent: userAgent.replace("HeadlessChrome", "Chrome") });
-    await page.send("Page.addScriptToEvaluateOnNewDocument", {
-      source: "Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })",
-    });
+    await asAVisitor();
     await page.open(`${base}/on/download.html?utm_source=linkedin&utm_medium=social&utm_campaign=public_launch-2026-12`);
     assert.ok(await page.until(BANNER));
     await page.js(`${ALLOW}.click()`);
@@ -1806,6 +1983,20 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     assert.deepEqual(posthogRequests(), []);
     assert.deepEqual(page.problems, []);
   });
+});
+
+// Needs no Chrome. A change to the file without the hash, or the other way
+// round, would leave the live site with no analytics and nothing to show it.
+test("the library is this site's own copy of one release, with its licence and a matching hash", () => {
+  const file = fs.readFileSync(path.join(SITE, LIBRARY));
+  assert.equal(LIBRARY_INTEGRITY, sha384(file));
+  const version = /posthog-js-(\d+\.\d+\.\d+)\//.exec(LIBRARY)[1];
+  assert.ok(file.includes(`LIB_VERSION="${version}"`), `${LIBRARY} is not version ${version}`);
+  const licence = fs.readFileSync(path.join(SITE, path.dirname(LIBRARY), "LICENSE"), "utf8");
+  assert.match(licence, /Apache License/);
+  assert.match(licence, /MIT License/);
+  // Jekyll does not publish folders that start with "_" or ".".
+  assert.deepEqual(LIBRARY.split("/").filter((part) => /^[_.]/.test(part)), []);
 });
 
 // Needs no Chrome. The rule of ticket 3.78 is written down where the next person edits a page.
