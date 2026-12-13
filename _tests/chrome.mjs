@@ -89,6 +89,20 @@ export class Page {
   }
 }
 
+// Chrome's helper processes can still be writing to the profile for a moment
+// after the browser has exited, so removing it is tried again.
+export async function removeProfile(profile) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      fs.rmSync(profile, { recursive: true, force: true });
+      return;
+    } catch (e) {
+      if (attempt >= 40) throw e;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+}
+
 export async function launchChrome(prefix = "ownflow-site-chrome-") {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   const proc = spawn(
@@ -129,7 +143,7 @@ export async function launchChrome(prefix = "ownflow-site-chrome-") {
       const exited = new Promise((resolve) => proc.once("exit", resolve));
       proc.kill();
       await exited;
-      fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      await removeProfile(profile);
     },
   };
 }

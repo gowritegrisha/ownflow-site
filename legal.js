@@ -37,7 +37,7 @@ function avisoValue(data, key) {
   return value;
 }
 
-function avisoRow(label, value, mail) {
+function avisoRow(label, value, mail, labelId) {
   const row = document.createElement("div");
   const dt = document.createElement("dt");
   const dd = document.createElement("dd");
@@ -46,6 +46,7 @@ function avisoRow(label, value, mail) {
     const a = document.createElement("a");
     a.href = `mailto:${value}`;
     a.textContent = value;
+    a.setAttribute("data-cta-id", `legal-${labelId}`);
     dd.appendChild(a);
   } else {
     dd.textContent = value;
@@ -66,7 +67,7 @@ function renderAviso() {
         if (field.required) missing = true;
         return;
       }
-      list.appendChild(avisoRow(field[target.labelKey], value, field.key === "correo"));
+      list.appendChild(avisoRow(field[target.labelKey], value, field.key === "correo", `${target.id}_email`));
     });
     if (missing) list.appendChild(avisoRow(target.missingLabel, target.missingValue, false));
   });

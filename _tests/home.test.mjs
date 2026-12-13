@@ -92,17 +92,24 @@ describe("the home page's files", () => {
     assert.match(css, /url\(fonts\/onest\.woff2\)/);
   });
 
-  test("the six CTA ids, in order, each on its target", () => {
+  test("every link and button has a home-<slot> id, and the six funnel ids stay in order, each on its target", () => {
+    const controls = tags.filter((t) => ["a", "button", "summary"].includes(t.name) || t.attrs.role === "button");
+    assert.ok(controls.length > 50);
+    for (const t of controls) assert.match(t.attrs["data-cta-id"] ?? "", /^home-[a-z0-9_]+$/, JSON.stringify(t.attrs));
+    const ids = controls.map((t) => t.attrs["data-cta-id"]);
+    assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), [], "no id twice");
+    const funnel = [
+      ["home-header_download", "download.html"],
+      ["home-hero_download", "download.html"],
+      ["home-meetings_link", "#meetings"],
+      ["home-connect_ai_link", "connect-ai.html"],
+      ["home-close_download", "download.html"],
+      ["home-pricing_link", "pricing.html"],
+    ];
+    const names = funnel.map(([id]) => id);
     assert.deepEqual(
-      tags.filter((t) => t.attrs["data-cta-id"] !== undefined).map((t) => [t.attrs["data-cta-id"], t.attrs.href]),
-      [
-        ["home-header_download", "download.html"],
-        ["home-hero_download", "download.html"],
-        ["home-meetings_link", "#meetings"],
-        ["home-connect_ai_link", "connect-ai.html"],
-        ["home-close_download", "download.html"],
-        ["home-pricing_link", "pricing.html"],
-      ]
+      controls.filter((t) => names.includes(t.attrs["data-cta-id"])).map((t) => [t.attrs["data-cta-id"], t.attrs.href]),
+      funnel
     );
   });
 
