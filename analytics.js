@@ -21,8 +21,9 @@
  *   "Don't allow" stops PostHog, deletes what it stored (and what this script
  *   stored for analytics), and reloads the page.
  * - A choice is kept for CONSENT_MAX_AGE_DAYS, or until CONSENT_VERSION
- *   changes (bump it when the analytics wording in privacy.html changes).
- *   Then the banner asks again, and PostHog's stored ID is deleted first.
+ *   changes. Raise it when what is collected, who receives it or how long it is
+ *   kept changes, not for a wording fix. Then the banner asks again, and
+ *   PostHog's stored ID is deleted first.
  * - The first campaign tags and referring site are kept in this browser for
  *   FIRST_TOUCH_DAYS and sent with a download or checkout click.
  * - A visit opened with ?ownflow_internal=1 marks this browser as ours, after
@@ -146,7 +147,7 @@
   const POSTHOG_SCRIPT_INTEGRITY = "sha384-hdnvFH8wvDVIvb6NtmEOESMEnpYrHkSGkMepdNZkjuWOGiCJcTOiRyXTnwd0RZIK";
 
   const CONSENT_KEY = "ownflow_analytics_consent";
-  const CONSENT_VERSION = 4;
+  const CONSENT_VERSION = 3;
   const CONSENT_MAX_AGE_DAYS = 365;
   const FIRST_TOUCH_KEY = "ownflow_first_touch";
   const FIRST_TOUCH_DAYS = 90;
@@ -271,7 +272,7 @@
     if (!noRecordingHere()) return;
     const posthog = window.posthog;
     if (posthog && posthog.__loaded) {
-      posthog.set_config({ capture_heatmaps: false });
+      posthog.set_config({ capture_heatmaps: false, disable_scroll_properties: true });
       posthog.stopSessionRecording();
     }
   }
@@ -542,6 +543,7 @@
         // own setting turns it on.
         capture_performance: { web_vitals: true, network_timing: false, web_vitals_attribution: false },
         disable_session_recording: noRecording,
+        disable_scroll_properties: noRecording,
         enable_recording_console_log: false,
         // recordCanvas has to be false here, not left out: PostHog otherwise
         // follows the project's own setting, and masking does not cover a canvas.
