@@ -90,7 +90,7 @@ describe("the bot page's file", () => {
 
 describe("what the bot page tells the people in the call", () => {
   test("who decides: the person who sent the bot, with Ownflow as their processor under the processor terms", () => {
-    assert.match(main, /sent the bot because they can't be in the call/);
+    assert.match(main, /invited the bot to this call\. They may be in the call or not\. They chose the bot for this call, and it never joins on its own/);
     assert.match(main, /The bot's name usually shows their first name/);
     assert.match(main, /The person who sent the bot decides the legal basis for taking notes/);
     assert.doesNotMatch(main, /consent/i, "one person's ok is not presented as consent for everyone");
@@ -193,7 +193,7 @@ describe("the bot page is findable", () => {
     assert.match(read("sitemap.xml"), /<loc>https:\/\/ownflow\.ai\/bot\.html<\/loc>/);
     const llms = read("llms.txt");
     assert.match(llms, /\(https:\/\/ownflow\.ai\/bot\.html\)/);
-    assert.doesNotMatch(llms, /without a bot(?! in the calls you join)|No bot joins the call/, "llms.txt doesn't say there is no bot at all");
+    assert.doesNotMatch(llms, /without a bot|No bot joins a call you're in/, "llms.txt doesn't say there is no bot at all");
   });
 });
 
