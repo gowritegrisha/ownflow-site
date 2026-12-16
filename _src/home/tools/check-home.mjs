@@ -78,7 +78,7 @@ const PLAYING = ['hero', 'dict', 'rw', 'meet', 'agent', 'phone', 'dash'];
 const SCALE = { 1440: [72, 48, 28, 20, 18, 15, 13, 12], 390: [38, 30, 22, 17, 16, 15, 14, 13, 12] };
 const STILL = 'Shown finished, because your device asks for less motion. Everything in it still works.';
 const PLAN = {
-  hello: "Hi, I'm Sam's AI notetaker from Ownflow. Sam invited me. If you agree, I'll transcribe it into notes for Sam. Reply 'ok' to start, or type 'Ownflow, leave'.",
+  hello: "Hi, I'm Sam's AI notetaker from Ownflow. Sam can't join. If you agree, I'll transcribe this call into notes for Sam. Reply 'ok' to start, or type 'Ownflow, leave'.",
   on: "Notes are on. Type 'Ownflow, leave' and I'll leave and delete what I noted.",
   fixed: "I can't answer for Sam. I've added your question to Sam's notes.",
   ask: 'Ownflow, can we fund both roles?'

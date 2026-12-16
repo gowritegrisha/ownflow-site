@@ -163,7 +163,7 @@
   // Someone in the call has to reply "ok" before it takes notes, it never answers for its owner, and nobody else gets the
   // notes. tools/check-home.mjs holds these words.
   var BOT_SAYS = {
-    hello: 'Hi, I’m Sam’s AI notetaker from Ownflow. Sam invited me. If you agree, I’ll transcribe it into notes for Sam. Reply ‘ok’ to start, or type ‘Ownflow, leave’.',
+    hello: 'Hi, I’m Sam’s AI notetaker from Ownflow. Sam can’t join. If you agree, I’ll transcribe this call into notes for Sam. Reply ‘ok’ to start, or type ‘Ownflow, leave’.',
     on: 'Notes are on. Type ‘Ownflow, leave’ and I’ll leave and delete what I noted.',
     fixed: 'I can’t answer for Sam. I’ve added your question to Sam’s notes.',
     ask: 'Ownflow, can we fund both roles?'
