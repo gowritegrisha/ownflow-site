@@ -221,7 +221,9 @@ describe("one paid plan, in the files", () => {
     // The ticket's second grep, on every published page, so a page that
     // merges later with Business in it fails here. \b leaves the
     // BusinessApplication category in index.html's structured data alone.
-    assert.deepEqual(publishedLinesMatching(/\bbusiness\b|€30|\$30/i), []);
+    // The one exception is the home page's <meta name="business-profile-verification">, which the ChatGPT business
+    // profile check needs; \b matches inside its hyphenated name, so lines holding that meta name are skipped.
+    assert.deepEqual(publishedLinesMatching(/^(?!.*name="business-profile-verification").*(\bbusiness\b|€30|\$30)/i), []);
   });
 
   test("billing.js sells Pro only and never calls change_plan", () => {

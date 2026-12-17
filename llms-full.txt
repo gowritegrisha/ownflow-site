@@ -22,7 +22,7 @@ Ownflow's speech models cover about 100 languages. Add names, products and jargo
 
 ## Meeting notes without a bot
 
-Ownflow records the call from your Mac. Nothing joins the call, so nobody sees a guest, and you tell the people on it that you're recording. Meetings need a Google sign-in.
+Ownflow records the call from your Mac. Nothing joins that call, so nobody sees a guest, and you tell the people on it that you're recording. Meetings need a Google sign-in.
 
 - With Calendar on, a card offers to record a minute before a call starts. Nothing starts until you click, and Ownflow never changes your calendar.
 - During the call, a small card shows the last lines and who said them. Ask it what to say next, for a recap or for follow-up questions. The answer stays on the card and is never pasted or sent.
@@ -133,7 +133,7 @@ Cancel any time. You keep the plan to the end of the paid month. The first payme
 
 ### Does a bot join my calls? What leaves my Mac?
 
-No bot joins. Dictation audio never leaves your Mac. For meetings, the audio is sent to be transcribed and isn't stored as a file, and the transcript and notes are stored with your account. The details are in the [privacy notice](https://ownflow.ai/privacy.html).
+Not unless you invite one. Recording from your Mac adds no bot to the call. Ownflow's own meeting bot, in testing for Google Meet, joins only when you invite it and choose it for that call, whether or not you attend the call. Dictation audio never leaves your Mac. For meetings recorded on your Mac, the audio is sent to be transcribed and isn't stored as a file, and the transcript and notes are stored with your account. The details are in the [privacy notice](https://ownflow.ai/privacy.html).
 
 ### Is there an iPhone app?
 
