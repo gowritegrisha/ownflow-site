@@ -60,7 +60,7 @@
   </header>
   <main id="content">
     <h1>Privacy</h1>
-    <p>Version 2026-12-13.1. This notice covers the Ownflow app for Mac, with or without an account, and this website. What changed: it is shorter, and the website analytics you can allow now include heatmaps and a recording of your visit. It replaces version 2026-12-10.3.</p>
+    <p>Version 2026-12-13.2. This notice covers the Ownflow app for Mac, with or without an account, and this website. What changed: the app can now write next steps after a meeting from its notes and your own lines, and list next steps during a call you record from what everyone on the call says. One switch, off until you turn it on, controls both, and Groq receives that text for both. Next steps after a meeting are stored with your account, with your rules and settings, and the retention table has two new rows. It replaces version 2026-12-13.1.</p>
 
     <nav class="toc" aria-label="On this page">
       <ol>
@@ -103,6 +103,8 @@
           <li>Clean up dictation text and rewrite selected text when you are online. The text is sent for that request and not stored. The saved dictation record holds timing, length, language and the receiving app, not the words.</li>
           <li>Record a call you start, transcribe it and draft notes. The audio is sent for transcription and not stored as a file. The transcript, notes, title, speaker names and typed notes are stored with your account.</li>
           <li>Help with a call from the meeting card: it sends the last 20 minutes of the transcript at most and, with "Include screen", a picture of the window in front.</li>
+          <li>Write next steps after a meeting, if you turn on "Suggest next steps after meetings". Groq gets the meeting's notes, your typed notes, your own transcript lines and your rules, and writes up to five steps. Your own lines can include other people's words that your microphone picked up. Any message it drafts, you send yourself. The steps, what you do with them, your rules and your settings are stored with your account.</li>
+          <li>List next steps during a call you record, while the same switch is on. This happens without you asking: at most every 90 seconds, Ownflow's server sends Groq the last 20 minutes of the transcript at most, from everyone on the call. The list stays in the app until the call ends, and Ownflow doesn't store it or the text it sent. Pausing stops it.</li>
           <li>Answer a question about a window on your screen. The app sends a screenshot of the front window you chose, never the whole display, with your question. Ownflow doesn't store or log them.</li>
           <li>Count usage, to keep each account within its limits. The basis is legitimate interests.</li>
           <li>Record a few product events, such as reaching an onboarding screen or starting a meeting, so the operator can see how far testers get. They never hold what you said or wrote, a meeting title or the app you were in. They are on by default once you accept this notice. The basis is legitimate interests, and you can turn them off in Settings, About, Privacy, "Product events".</li>
@@ -143,7 +145,7 @@
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://groq.com/privacy-policy" data-cta-id="privacy-processor_groq">Groq</a></span></th>
-              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Text for cleanup, rewrite, notes and call help without "Include screen". United States. Groq's data processing addendum includes the EU standard contractual clauses.</span></td>
+              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Text for cleanup, rewrite, notes, call help without "Include screen", and next steps. United States. Groq's data processing addendum includes the EU standard contractual clauses.</span></td>
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://www.anthropic.com/legal/privacy" data-cta-id="privacy-processor_anthropic">Anthropic</a></span></th>
@@ -204,6 +206,14 @@
             <tr>
               <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Generated notes</span></th>
               <td><span class="cell-label">Kept for</span><span class="cell-value">12 months.</span></td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Next steps</span></th>
+              <td><span class="cell-label">Kept for</span><span class="cell-value">12 months, like the notes, or sooner if you delete the meeting.</span></td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Next steps rules and rule suggestions</span></th>
+              <td><span class="cell-label">Kept for</span><span class="cell-value">Until you remove them or delete the account.</span></td>
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Typed notes and the meeting title</span></th>
