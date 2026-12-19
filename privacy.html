@@ -103,8 +103,8 @@
           <li>Clean up dictation text and rewrite selected text when you are online. The text is sent for that request and not stored. The saved dictation record holds timing, length, language and the receiving app, not the words.</li>
           <li>Record a call you start, transcribe it and draft notes. The audio is sent for transcription and not stored as a file. The transcript, notes, title, speaker names and typed notes are stored with your account.</li>
           <li>Help with a call from the meeting card: it sends the last 20 minutes of the transcript at most and, with "Include screen", a picture of the window in front.</li>
-          <li>Write next steps after a meeting, if you turn on "Suggest next steps after meetings". Groq gets the meeting's notes, your typed notes, your own transcript lines and your rules, and writes up to five steps. Your own lines can include other people's words that your microphone picked up. Any message it drafts, you send yourself. The steps, what you do with them, your rules and your settings are stored with your account.</li>
-          <li>List next steps during a call you record, while the same switch is on. This happens without you asking: at most every 90 seconds, Ownflow's server sends Groq the last 20 minutes of the transcript at most, from everyone on the call. The list stays in the app until the call ends, and Ownflow doesn't store it or the text it sent. Pausing stops it.</li>
+          <li>Write next steps after a meeting, if you turn on "Suggest next steps after meetings". Groq gets the meeting's notes, your typed notes, your own transcript lines and your rules, and writes up to five steps. Your own lines can include other people's words that your microphone picked up. The notes sum up the whole call, so they can include what others said. Any message it drafts, you send yourself. The steps, what you do with them, your rules and your settings are stored with your account.</li>
+          <li>List next steps during a call you record, while the same switch is on. This happens without you asking: at most every 90 seconds, and only after new speech has been saved, Ownflow's server sends Groq the last 20 minutes of the transcript at most, from everyone on the call, with the steps already on the list. The list is kept only in the app's memory and is gone when the call ends. Ownflow doesn't store it or the text it sent. Pausing stops it.</li>
           <li>Answer a question about a window on your screen. The app sends a screenshot of the front window you chose, never the whole display, with your question. Ownflow doesn't store or log them.</li>
           <li>Count usage, to keep each account within its limits. The basis is legitimate interests.</li>
           <li>Record a few product events, such as reaching an onboarding screen or starting a meeting, so the operator can see how far testers get. They never hold what you said or wrote, a meeting title or the app you were in. They are on by default once you accept this notice. The basis is legitimate interests, and you can turn them off in Settings, About, Privacy, "Product events".</li>
@@ -213,7 +213,7 @@
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Next steps rules and rule suggestions</span></th>
-              <td><span class="cell-label">Kept for</span><span class="cell-value">Until you remove them or delete the account.</span></td>
+              <td><span class="cell-label">Kept for</span><span class="cell-value">Rules: until you remove them or delete the account. Rule suggestions: until you delete the account.</span></td>
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Typed notes and the meeting title</span></th>
