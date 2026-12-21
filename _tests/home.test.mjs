@@ -16,10 +16,12 @@ import { CHROME, HAVE_CHROME, launchChrome } from "./chrome.mjs";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const read = (name) => fs.readFileSync(path.join(ROOT, name), "utf8");
-const BUILT = ["index.html", "home.css", "home.js"];
+const BUILT = ["index.html", "home-v4.css", "home-v4.js"];
+// the previous page's files, which stay for pages that visitors have cached and for a quick rollback
+const PREVIOUS = ["home.css", "home.js"];
 const html = read("index.html");
-const css = read("home.css");
-const js = read("home.js");
+const css = read("home-v4.css");
+const js = read("home-v4.js");
 const SOURCES = fs
   .readdirSync(path.join(ROOT, "_src/home"))
   .filter((name) => /\.(html|js)$/.test(name))
@@ -35,9 +37,11 @@ const tags = [...html.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<([a-z][a-z0-9-]
   })
 );
 const meta = (key, value) => tags.find((t) => t.name === "meta" && t.attrs[key] === value)?.attrs.content;
-// the links whose text is exactly this
+// the links whose text is exactly this, an icon inside the link not counted
 const linksSaying = (label) =>
-  [...html.matchAll(/<a\b[^>]*\bhref="([^"]*)"[^>]*>([^<]*)<\/a>/g)].filter((m) => m[2].trim() === label).map((m) => m[1]);
+  [...html.matchAll(/<a\b[^>]*\bhref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)]
+    .filter((m) => m[2].replace(/<[^>]*>/g, "").trim() === label)
+    .map((m) => m[1]);
 
 describe("the home page's files", () => {
   test("the committed files are what the sources build", () => {
@@ -48,6 +52,11 @@ describe("the home page's files", () => {
     } finally {
       fs.rmSync(out, { recursive: true, force: true });
     }
+  });
+
+  test("the previous home.css and home.js stay in place", () => {
+    for (const name of PREVIOUS) assert.ok(fs.statSync(path.join(ROOT, name)).size > 10000, name);
+    assert.doesNotMatch(html, /home\.(css|js)\b/, "the page uses the versioned files");
   });
 
   test("no draft mark, no logo tile and no Google Fonts", () => {
@@ -94,7 +103,8 @@ describe("the home page's files", () => {
 
   test("every link and button has a home-<slot> id, and the six funnel ids stay in order, each on its target", () => {
     const controls = tags.filter((t) => ["a", "button", "summary"].includes(t.name) || t.attrs.role === "button");
-    assert.ok(controls.length > 50);
+    // the page has 40 in its markup, and the script adds the six tabs; this only guards the pattern that finds them
+    assert.ok(controls.length > 30);
     for (const t of controls) assert.match(t.attrs["data-cta-id"] ?? "", /^home-[a-z0-9_]+$/, JSON.stringify(t.attrs));
     const ids = controls.map((t) => t.attrs["data-cta-id"]);
     assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), [], "no id twice");
@@ -115,19 +125,24 @@ describe("the home page's files", () => {
 
   test("download first: the buttons, Log in and the footer", () => {
     assert.deepEqual(linksSaying("Download for Mac"), ["download.html", "download.html", "download.html"]);
-    assert.deepEqual(linksSaying("Log in"), ["account.html", "account.html"]);
+    assert.deepEqual(linksSaying("Log in"), ["account.html"]);
+    assert.deepEqual(linksSaying("Create an account"), ["account.html"]);
+    assert.deepEqual(linksSaying("What an account adds"), ["pricing.html"]);
     for (const [label, target] of [
       ["Changelog", RELEASES],
       ["Support", "support.html"],
       ["Privacy", "privacy.html"],
       ["Terms", "terms.html"],
       ["Legal notice", "legal.html"],
-      ["privacy notice", "privacy.html"],
-      ["Set up your AI", "connect-ai.html"],
+      ["Connect your AI", "connect-ai.html"],
     ])
       assert.ok(linksSaying(label).includes(target), `${label} -> ${target}`);
     assert.deepEqual(linksSaying("Blog"), []);
-    assert.match(js, /https:\/\/ownflow\.ai\/download\.html/);
+    // "Send myself the Mac link" opens a mail with the download page's address, and collects nothing
+    assert.deepEqual(
+      linksSaying("Send myself the Mac link"),
+      Array(3).fill("mailto:?subject=Ownflow%20for%20Mac&body=https%3A%2F%2Fownflow.ai%2Fdownload.html")
+    );
   });
 
   test("the footer's only ul is the Legal list, where analytics.js adds its button", () => {
@@ -140,7 +155,7 @@ describe("the home page's files", () => {
 
   test("title, description, canonical and the share image", () => {
     const title = html.match(/<title>([^<]*)<\/title>/)[1];
-    assert.equal(title, "Ownflow: type by voice, and get notes from every call");
+    assert.equal(title, "Ownflow. Talk, and it’s written");
     const description = meta("name", "description");
     assert.ok(description.length > 60);
     assert.equal(tags.find((t) => t.name === "link" && t.attrs.rel === "canonical").attrs.href, SITE);
@@ -169,7 +184,7 @@ describe("the home page's files", () => {
   });
 });
 
-const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
+const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".webp": "image/webp" };
 
 describe("consent on the home page", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, () => {
   let server;
@@ -221,5 +236,44 @@ describe("consent on the home page", { skip: HAVE_CHROME ? false : `no Chrome at
     assert.ok(await page.until("document.querySelector('[data-analytics-banner]')"), "banner again");
     assert.deepEqual(foreign(), []);
     assert.deepEqual(page.problems, []);
+  });
+
+  // The two drawn windows are built by home-v4.js. Their last frames are also saved in the page, so a visitor
+  // without JavaScript sees them. _src/home/tools/prerender-frames.mjs writes the saved frames: run it again after a
+  // change to the scenes or to the shortcut.
+  test("without JavaScript both drawn windows show the last frame the script draws, and the tab strip is hidden", async () => {
+    const { page } = chrome;
+    const read = () =>
+      page.js(`({
+        app1: document.getElementById("app1").innerHTML,
+        app2: document.getElementById("app2").innerHTML,
+        v1: document.getElementById("app1").dataset.v,
+        v2: document.getElementById("app2").dataset.v,
+        tabs: getComputedStyle(document.getElementById("tabs")).display,
+        switch: getComputedStyle(document.getElementById("sw")).display,
+        scene: document.getElementById("scene_text").textContent,
+      })`);
+    await page.send("Emulation.setScriptExecutionDisabled", { value: true });
+    let plain;
+    try {
+      await page.open(`${base}/`);
+      plain = await read();
+    } finally {
+      await page.send("Emulation.setScriptExecutionDisabled", { value: false });
+    }
+    assert.equal(plain.tabs, "none", "the tab strip stays hidden");
+    assert.equal(plain.switch, "none", "so does the iPhone switch");
+    assert.match(plain.app1, /five teams before lunch today/);
+    assert.match(plain.app1, /read-only mode/);
+    assert.match(plain.app2, /Two things need you before lunch/);
+    assert.doesNotMatch(plain.app1 + plain.app2, /class="[^"]*\bptr\b/, "no pointer");
+    await page.open(`${base}/?still=1`);
+    assert.ok(await page.until("document.querySelector('#app2 .e8')"), "the script drew the day window");
+    const drawn = await read();
+    assert.equal(plain.app1, drawn.app1, "frame-app1.html is stale: run _src/home/tools/prerender-frames.mjs");
+    assert.equal(plain.app2, drawn.app2, "frame-app2.html is stale: run _src/home/tools/prerender-frames.mjs");
+    assert.equal([plain.v1, plain.v2].join(), [drawn.v1, drawn.v2].join(), "the pane the window ends on");
+    assert.equal(plain.scene, drawn.scene, "the description of the first scene");
+    assert.equal(drawn.tabs, "flex", "the script shows the tab strip");
   });
 });

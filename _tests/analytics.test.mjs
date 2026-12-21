@@ -748,7 +748,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     );
     assert.ok(made.length >= 9, `${made.length} found`);
     for (const call of made) assert.match(call, /"data-cta-id"/, call.slice(0, 100));
-    for (const name of ["_src/home/v3.js", "_src/home/core.js", "home.js"]) {
+    for (const name of ["_src/home/v4.js", "home-v4.js", "_src/home/v3.js", "_src/home/core.js", "home.js"]) {
       for (const [tag] of fs.readFileSync(path.join(SITE, name), "utf8").matchAll(/<(a|button)[ >][^']*'?[^>]*>/g)) {
         assert.match(tag, /data-cta-id=/, `${name}: ${tag}`);
       }
@@ -1693,8 +1693,10 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
       assert.match(await page.js(`${BANNER}.textContent`), /Change it later under Analytics\./);
       // The sentence names the footer's button.
       assert.equal(await page.js(`${FOOTER_BUTTON}.textContent`), "Analytics");
+      // On a phone the hero offers "Send myself the Mac link" in place of Download for Mac, which is hidden there.
       const { button, banner } = await page.js(`({
-        button: document.querySelector('[data-cta-id=home-hero_download]').getBoundingClientRect().bottom,
+        button: [...document.querySelectorAll('[data-cta-id=home-hero_download], [data-cta-id=home-hero_send_link]')]
+          .find((el) => el.offsetWidth).getBoundingClientRect().bottom,
         banner: ${BANNER}.getBoundingClientRect().top,
       })`);
       assert.ok(button > 0 && button <= banner, `Download ends at ${button}, the banner starts at ${banner}`);
@@ -1709,7 +1711,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     // billing.js reads these before analytics.js takes them out of the address.
     const signIn = ["code", "error", "error_description"];
     const read = new Set();
-    for (const name of ["analytics.js", "billing.js", "site.js", "contact.js", "legal.js", "_src/home/v3.js", "_src/home/core.js"]) {
+    for (const name of ["analytics.js", "billing.js", "site.js", "contact.js", "legal.js", "_src/home/v4.js", "_src/home/v3.js", "_src/home/core.js"]) {
       const script = fs.readFileSync(path.join(SITE, name), "utf8");
       for (const [, param] of script.matchAll(/(?:searchParams\.get|URLSearchParams\([^)]*\)\.get|OF\.param)\(\s*["']([^"']+)["']/g)) {
         read.add(param);
@@ -1793,17 +1795,18 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     }
   });
 
-  test("the home page demo's sentence control sends one event, by pointer and by keyboard", async () => {
+  test("the home page's tab strip sends one event for each choice, by pointer and by keyboard", async () => {
     await fresh();
     await allowOn(`${base}/on/index.html`);
     await page.js(NO_NAVIGATION);
-    await page.js("document.querySelector('.rw-sel').click()");
-    await page.js("document.querySelector('.rw-sel').focus()");
-    const key = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 };
+    assert.ok(await page.until("document.querySelectorAll('[role=tab]').length === 6"), "the script draws six tabs");
+    await page.js("document.querySelector('#tab2').click()");
+    await page.js("document.querySelector('#tab3').focus()");
+    const key = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" };
     await page.send("Input.dispatchKeyEvent", { type: "keyDown", ...key });
     await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
     const sent = (await captured("cta_click")).map((c) => c[2].cta_id);
-    assert.deepEqual(sent, ["home-rewrite_demo_select", "home-rewrite_demo_select"]);
+    assert.deepEqual(sent, ["home-app_demo_tab_local_cloud_bot", "home-app_demo_tab_next_steps"]);
   });
 
   test("the banner and both legal pages say the same about what the browser keeps, and recordings have their row", () => {
