@@ -696,13 +696,14 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     await fresh();
     await allowOn(`${base}/on/index.html`);
     await page.js(NO_NAVIGATION);
+    // in the order they have on the page: Calls and Download in the header, the hero, the close, then the footer
     const funnel = [
+      "home-meetings_link",
       "home-header_download",
       "home-hero_download",
-      "home-meetings_link",
-      "home-connect_ai_link",
       "home-close_download",
       "home-pricing_link",
+      "home-connect_ai_link",
     ];
     const ids = await page.js("[...document.querySelectorAll('[data-cta-id]')].map((el) => el.dataset.ctaId)");
     assert.deepEqual(ids.filter((id) => funnel.includes(id)), funnel, "the six keep their names and order");
@@ -1795,18 +1796,19 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     }
   });
 
-  test("the home page's tab strip sends one event for each choice, by pointer and by keyboard", async () => {
+  test("the home page's race button sends one event for each press, by pointer and by keyboard", async () => {
     await fresh();
     await allowOn(`${base}/on/index.html`);
     await page.js(NO_NAVIGATION);
-    assert.ok(await page.until("document.querySelectorAll('[role=tab]').length === 6"), "the script draws six tabs");
-    await page.js("document.querySelector('#tab2').click()");
-    await page.js("document.querySelector('#tab3').focus()");
+    assert.ok(await page.until("document.querySelector('#race')"), "the script adds the button");
+    // One button: pressed with the pointer it stops the race, and it then reads "Run it again".
+    await page.js("document.querySelector('#race').click()");
+    await page.js("document.querySelector('#race').focus()");
     const key = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" };
     await page.send("Input.dispatchKeyEvent", { type: "keyDown", ...key });
     await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
     const sent = (await captured("cta_click")).map((c) => c[2].cta_id);
-    assert.deepEqual(sent, ["home-app_demo_tab_local_cloud_bot", "home-app_demo_tab_next_steps"]);
+    assert.deepEqual(sent, ["home-race_skip", "home-race_again"]);
   });
 
   test("the banner and both legal pages say the same about what the browser keeps, and recordings have their row", () => {

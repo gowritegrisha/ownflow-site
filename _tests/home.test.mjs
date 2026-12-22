@@ -28,6 +28,8 @@ const SOURCES = fs
   .map((name) => `_src/home/${name}`);
 const SITE = "https://ownflow.ai/";
 const RELEASES = "https://github.com/gowritegrisha/ownflow-releases/releases/latest";
+// the seconds the race gives to speaking, set once in build.py
+const SAY_SECONDS = Number(read("_src/home/build.py").match(/^SAY_SECONDS = (\d+)$/m)[1]);
 
 // every start tag with its attributes, comments and scripts' text left out
 const tags = [...html.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<([a-z][a-z0-9-]*)\b((?:"[^"]*"|'[^']*'|[^<>"'])*)>/gi)].map(
@@ -103,18 +105,20 @@ describe("the home page's files", () => {
 
   test("every link and button has a home-<slot> id, and the six funnel ids stay in order, each on its target", () => {
     const controls = tags.filter((t) => ["a", "button", "summary"].includes(t.name) || t.attrs.role === "button");
-    // the page has 40 in its markup, and the script adds the six tabs; this only guards the pattern that finds them
-    assert.ok(controls.length > 30);
+    // the page has 25 in its markup, and the script adds one more (the race button); this only guards the pattern that finds them
+    assert.ok(controls.length > 20);
     for (const t of controls) assert.match(t.attrs["data-cta-id"] ?? "", /^home-[a-z0-9_]+$/, JSON.stringify(t.attrs));
     const ids = controls.map((t) => t.attrs["data-cta-id"]);
     assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), [], "no id twice");
+    // the order they have on this page: the header's Calls link, then Download in the header, the hero and the close,
+    // then Pricing and Connect your AI in the footer. The names and the targets are the ones every earlier page used.
     const funnel = [
+      ["home-meetings_link", "#meetings"],
       ["home-header_download", "download.html"],
       ["home-hero_download", "download.html"],
-      ["home-meetings_link", "#meetings"],
-      ["home-connect_ai_link", "connect-ai.html"],
       ["home-close_download", "download.html"],
       ["home-pricing_link", "pricing.html"],
+      ["home-connect_ai_link", "connect-ai.html"],
     ];
     const names = funnel.map(([id]) => id);
     assert.deepEqual(
@@ -124,12 +128,14 @@ describe("the home page's files", () => {
   });
 
   test("download first: the buttons, Log in and the footer", () => {
-    assert.deepEqual(linksSaying("Download for Mac"), ["download.html", "download.html", "download.html"]);
+    assert.deepEqual(linksSaying("Download"), ["download.html"]);
+    assert.deepEqual(linksSaying("Download for Mac, free"), ["download.html", "download.html"]);
+    assert.deepEqual(linksSaying("Download for Mac"), ["download.html"]);
     assert.deepEqual(linksSaying("Log in"), ["account.html"]);
-    assert.deepEqual(linksSaying("Create an account"), ["account.html"]);
-    assert.deepEqual(linksSaying("What an account adds"), ["pricing.html"]);
+    assert.deepEqual(linksSaying("See what’s in Pro"), ["pricing.html"]);
     for (const [label, target] of [
       ["Changelog", RELEASES],
+      ["Pricing", "pricing.html"],
       ["Support", "support.html"],
       ["Privacy", "privacy.html"],
       ["Terms", "terms.html"],
@@ -155,7 +161,7 @@ describe("the home page's files", () => {
 
   test("title, description, canonical and the share image", () => {
     const title = html.match(/<title>([^<]*)<\/title>/)[1];
-    assert.equal(title, "Ownflow. Talk, and it’s written");
+    assert.equal(title, "Ownflow. Write at the speed you talk");
     const description = meta("name", "description");
     assert.ok(description.length > 60);
     assert.equal(tags.find((t) => t.name === "link" && t.attrs.rel === "canonical").attrs.href, SITE);
@@ -176,6 +182,14 @@ describe("the home page's files", () => {
     assert.deepEqual(app.offers.map((o) => [o.name, o.price, o.priceCurrency]), [["Free", "0", "EUR"], ["Pro", "15", "EUR"]]);
     assert.match(app.downloadUrl, /\/releases\/latest\/download\/Ownflow-arm64\.dmg$/);
     assert.doesNotMatch(JSON.stringify(blocks), /Business"|trial|coming soon|\b30\b/i);
+  });
+
+  test("the seconds of speaking in the race come from one number in build.py", () => {
+    assert.match(html, new RegExp(`aria-label="Said out loud, it takes ${SAY_SECONDS} seconds\\."`));
+    assert.match(html, new RegExp(`<time id="t1">0:0${SAY_SECONDS}</time>`));
+    assert.match(html, new RegExp(`<time id="t2">0:0${SAY_SECONDS}</time>`));
+    assert.match(js, new RegExp(`FAST = ${SAY_SECONDS},`));
+    for (const name of ["landing-v4.src.html", "v4.js"]) assert.doesNotMatch(read(`_src/home/${name}`), /0:08|FAST = \d|Said out loud, it takes \d/, name);
   });
 
   test("the three files weigh 70,000 bytes or less, gzipped", () => {
@@ -238,20 +252,21 @@ describe("consent on the home page", { skip: HAVE_CHROME ? false : `no Chrome at
     assert.deepEqual(page.problems, []);
   });
 
-  // The two drawn windows are built by home-v4.js. Their last frames are also saved in the page, so a visitor
-  // without JavaScript sees them. _src/home/tools/prerender-frames.mjs writes the saved frames: run it again after a
-  // change to the scenes or to the shortcut.
-  test("without JavaScript both drawn windows show the last frame the script draws, and the tab strip is hidden", async () => {
+  // Without JavaScript, with reduced motion and with ?still=1 the page is its finished picture: the race stands at
+  // second 8, every scene shows its last frame, and nothing waits for the script to be revealed.
+  test("without JavaScript the page shows the finished picture, the same as ?still=1", async () => {
     const { page } = chrome;
     const read = () =>
       page.js(`({
-        app1: document.getElementById("app1").innerHTML,
-        app2: document.getElementById("app2").innerHTML,
-        v1: document.getElementById("app1").dataset.v,
-        v2: document.getElementById("app2").dataset.v,
-        tabs: getComputedStyle(document.getElementById("tabs")).display,
-        switch: getComputedStyle(document.getElementById("sw")).display,
-        scene: document.getElementById("scene_text").textContent,
+        js: document.documentElement.classList.contains("js"),
+        clocks: document.getElementById("t1").textContent + " " + document.getElementById("t2").textContent,
+        typed: document.getElementById("b1").textContent,
+        said: document.getElementById("b2").textContent,
+        status: document.getElementById("f2").textContent,
+        button: !!document.getElementById("race"),
+        hidden: [...document.querySelectorAll(".q")].filter((el) => getComputedStyle(el).opacity !== "1").length,
+        tongue: [...document.querySelectorAll("#s_lang p")].filter((el) => getComputedStyle(el).display !== "none").map((el) => el.textContent),
+        lanes: [...document.querySelectorAll(".lane svg")].map((el) => getComputedStyle(el).clipPath),
       })`);
     await page.send("Emulation.setScriptExecutionDisabled", { value: true });
     let plain;
@@ -261,19 +276,18 @@ describe("consent on the home page", { skip: HAVE_CHROME ? false : `no Chrome at
     } finally {
       await page.send("Emulation.setScriptExecutionDisabled", { value: false });
     }
-    assert.equal(plain.tabs, "none", "the tab strip stays hidden");
-    assert.equal(plain.switch, "none", "so does the iPhone switch");
-    assert.match(plain.app1, /five teams before lunch today/);
-    assert.match(plain.app1, /read-only mode/);
-    assert.match(plain.app2, /Two things need you before lunch/);
-    assert.doesNotMatch(plain.app1 + plain.app2, /class="[^"]*\bptr\b/, "no pointer");
+    assert.equal(plain.js, false);
+    assert.equal(plain.clocks, `0:0${SAY_SECONDS} 0:0${SAY_SECONDS}`, "the race at second 8");
+    assert.ok(plain.said.endsWith("check the numbers."), "the spoken email is finished");
+    assert.ok(plain.typed.length > 20 && plain.typed.length < plain.said.length && plain.said.startsWith(plain.typed.trim()), "the typed one is part way");
+    assert.equal(plain.status, "Ready to send");
+    assert.equal(plain.button, false, "no button that would do nothing");
+    assert.equal(plain.hidden, 0, "the call, the draft and the phone are all shown");
+    assert.deepEqual(plain.tongue, ["See you Thursday.English, in Gmail"], "the languages scene ends on English");
+    assert.ok(plain.lanes.every((clip) => !/100%/.test(clip)), "the voice tracks are drawn");
     await page.open(`${base}/?still=1`);
-    assert.ok(await page.until("document.querySelector('#app2 .e8')"), "the script drew the day window");
-    const drawn = await read();
-    assert.equal(plain.app1, drawn.app1, "frame-app1.html is stale: run _src/home/tools/prerender-frames.mjs");
-    assert.equal(plain.app2, drawn.app2, "frame-app2.html is stale: run _src/home/tools/prerender-frames.mjs");
-    assert.equal([plain.v1, plain.v2].join(), [drawn.v1, drawn.v2].join(), "the pane the window ends on");
-    assert.equal(plain.scene, drawn.scene, "the description of the first scene");
-    assert.equal(drawn.tabs, "flex", "the script shows the tab strip");
+    assert.ok(await page.until("document.readyState === 'complete'"));
+    await page.wait(1200);
+    assert.deepEqual(await read(), plain, "?still=1 shows the same picture");
   });
 });

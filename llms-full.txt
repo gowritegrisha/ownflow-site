@@ -6,9 +6,9 @@
 
 Source: https://ownflow.ai/
 
-# Type by voice. Get notes from every call.
+# Write at the speed you talk
 
-Dictation in every Mac app, and meeting notes without a bot. Mac with Apple silicon, macOS 14.4 or later.
+Hold a key and speak. Your words appear in any app on your Mac, and your calls turn into notes. Mac with Apple silicon, macOS 14.4 or later.
 
 [Download for Mac](https://ownflow.ai/download.html)
 
