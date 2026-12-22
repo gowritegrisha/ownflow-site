@@ -22,4 +22,4 @@ if(moving){shot(0);const run=()=>{timers.forEach(clearTimeout);shot(0);timers=[1
 /* the jobs: the scroll position picks the scene, so nobody has to find a tab */
 if(moving){const J=$('.jobs'),L=$$('.list li'),D=$$('.desk'),P=$$('.screen .st');let now=-1;const go=()=>{const r=J.getBoundingClientRect(),n=Math.max(0,Math.min(D.length-1,Math.floor(-r.top/(r.height-innerHeight)*D.length)));if(n!==now){now=n;[L,D,P].forEach(a=>a.forEach((e,k)=>e.classList.toggle('on',k===n)));L.forEach((e,k)=>k===n?e.firstChild.setAttribute('aria-current','true'):e.firstChild.removeAttribute('aria-current'))}};
  addEventListener('scroll',go,{passive:true});addEventListener('resize',go);go();}
-else{const D=$$('.desk'),open=n=>D[n]?.scrollIntoView();$$('.list a').forEach((e,n)=>e.onclick=v=>{v.preventDefault();open(n)});addEventListener('load',()=>setTimeout(()=>open($$('.jobs .at').findIndex(e=>'#'+e.id===location.hash))))}
+else{const D=$$('.desk'),open=n=>D[n]&&D[n].scrollIntoView();$$('.list a').forEach((e,n)=>e.onclick=v=>{v.preventDefault();open(n)});addEventListener('load',()=>setTimeout(()=>open($$('.jobs .at').findIndex(e=>'#'+e.id===location.hash))))}
