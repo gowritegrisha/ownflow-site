@@ -26,4 +26,6 @@ if(moving){const J=$('.jobs'),L=$$('.list li'),D=$$('.desk'),P=$$('.screen .st')
    its scene, so the browser's own jump lands there, from a click and with the address alike. A script that scrolled on
    load lost that race: the browser's smooth jump to the old anchor came after it */
 const short=matchMedia('(max-height:519.98px),(min-width:601px) and (max-height:574.98px),(min-width:601px) and (max-width:1000.98px) and (max-height:699.98px)'),AT=$$('.jobs .at'),place=()=>{const stacked=!moving||short.matches;AT.forEach((a,n)=>{const d=$$('.desk')[n];if(stacked!==(a.parentNode===d))stacked?d.prepend(a):$('.jobs').insertBefore(a,$('.stick'))})};
-place();addEventListener('resize',place);
+place();
+// on the query's own change, not on resize: WebKit runs resize before it has updated the query
+short.addEventListener?short.addEventListener('change',place):short.addListener(place);

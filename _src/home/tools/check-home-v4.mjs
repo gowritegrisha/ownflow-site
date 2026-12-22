@@ -235,6 +235,30 @@ await Promise.all([[844, 390], [667, 375], [720, 450], [640, 350], [568, 320]].m
   await p.context().close();
 }));
 
+// Turned while open (a phone on its side and back): the five job links open their own scenes both ways round
+{
+  const p = await page(390, 844);
+  await p.waitForTimeout(600);
+  const jobs = ['dictation', 'rewrite', 'meetings', 'ask', 'done'];
+  const there = ([k, tall]) => {
+    const d = document.querySelectorAll('.desk')[k], r = d.getBoundingClientRect();
+    return tall ? d.classList.contains('on') : r.top > -innerHeight * 0.2 && r.top < innerHeight * 0.5;
+  };
+  for (const [w, h] of [[844, 390], [390, 844], [844, 390], [390, 844]]) {
+    await p.setViewportSize({ width: w, height: h });
+    await p.waitForTimeout(800);
+    for (const [k, job] of jobs.entries()) {
+      await p.evaluate(() => scrollTo({ top: document.querySelector('.jobs').offsetTop, behavior: 'instant' }));
+      await p.waitForTimeout(150);
+      await p.click(`.list a[href="#${job}"]`);
+      const got = await p.waitForFunction(there, [k, h > w], { timeout: 6000 }).then(() => true, () => false);
+      await p.waitForTimeout(600);
+      ok(`turned to ${w}x${h}: the ${job} link opens its scene`, got && await p.evaluate(there, [k, h > w]));
+    }
+  }
+  await p.context().close();
+}
+
 // Reduced motion and no JavaScript: the finished picture
 await Promise.all([1440, 768, 390].map(async w => {
   const p = await page(w, w === 768 ? 1024 : w === 390 ? 844 : 900, { reducedMotion: 'reduce' });
