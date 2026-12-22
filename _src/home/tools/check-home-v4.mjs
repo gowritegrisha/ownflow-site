@@ -205,7 +205,7 @@ await Promise.all([[1440, 900], [1280, 700], [768, 1024], [390, 844], [390, 664]
 }
 
 // A short window (a phone on its side, 200% zoom): the scenes stand one below the other and nothing is cut off or covered
-await Promise.all([[844, 390], [720, 450]].map(async ([w, h]) => {
+await Promise.all([[844, 390], [667, 375], [720, 450], [640, 350], [568, 320]].map(async ([w, h]) => {
   const p = await page(w, h);
   await p.waitForTimeout(600);
   const s = await p.evaluate(() => {
@@ -219,6 +219,15 @@ await Promise.all([[844, 390], [720, 450]].map(async ([w, h]) => {
     };
   });
   ok(`${w}x${h} short window: five scenes one below the other, the next heading free, no sideways scroll`, s.stacked && s.shown && s.heading && s.across <= 0, JSON.stringify(s));
+  const fit = await p.evaluate(() => {
+    const li = [...document.querySelectorAll('.list li')].map(e => e.getBoundingClientRect());
+    return {
+      over: [...document.querySelectorAll('.desk .oc')].map(e => e.scrollHeight - e.clientHeight).filter(x => x > 0),
+      gaps: li.slice(1).map((r, k) => Math.round(r.top - li[k].bottom)),
+    };
+  });
+  ok(`${w}x${h} short window: every card holds its content`, !fit.over.length, fit.over.join());
+  ok(`${w}x${h} short window: 24 px between the jobs`, fit.gaps.length === 4 && fit.gaps.every(x => x === 24), fit.gaps.join());
   await p.click('.list a[href="#meetings"]');
   await p.waitForTimeout(1500);
   ok(`${w}x${h} short window: a job link goes to its scene`, await p.evaluate(() => { const r = document.querySelector('[data-job=meetings]').getBoundingClientRect(); return r.top < innerHeight * 0.6 && r.bottom > innerHeight * 0.3; }));
