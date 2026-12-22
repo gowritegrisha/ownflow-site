@@ -51,7 +51,7 @@ const CTA_IDS = [
   "iphone_replay",
   "plan_free_download",
   "plan_free_send_link",
-  "plan_pro",
+  "plan_compare",
   "faq_sends_alone",
   "faq_recordings",
   "faq_consent",
@@ -201,7 +201,7 @@ describe("the home page's files", () => {
     assert.deepEqual(linksSaying("Download"), ["download.html"]);
     assert.deepEqual(linksSaying("Download for Mac"), ["download.html", "download.html", "download.html"]);
     assert.deepEqual(linksSaying("Log in"), ["account.html", "account.html"]);
-    assert.deepEqual(linksSaying("See what’s in Pro"), ["pricing.html"]);
+    assert.deepEqual(linksSaying("Compare plans"), ["pricing.html"]);
     assert.deepEqual(linksSaying("Get the link"), [MAIL]);
     // "Send myself the Mac link" opens a mail with the download page's address, and collects nothing
     assert.deepEqual(linksSaying("Send myself the Mac link"), [MAIL, MAIL, MAIL]);
@@ -254,16 +254,21 @@ describe("the home page's files", () => {
       "Just say the word",
       "We can’t read your mind yet.",
       "And in your pocket.",
-      "Free on your Mac. Pro when it works for you.",
+      "Say it once. Choose how far it goes.",
       "Say something.",
     ]);
   });
 
-  test("structured data offers Free and Pro only, and promises nothing the page does not say", () => {
+  test("three plans, with the amounts in euros", () => {
+    const plans = [...html.matchAll(/<h3>(\w+)<\/h3><p>[^<]*<\/p><\/div><b>€(\d+)(<small>a month<\/small>)?<\/b>/g)].map((m) => [m[1], m[2], !!m[3]]);
+    assert.deepEqual(plans, [["Free", "0", false], ["Pro", "18", true], ["Max", "69", true]]);
+  });
+
+  test("structured data offers the three plans, and promises nothing the page does not say", () => {
     const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
     assert.deepEqual(blocks.map((b) => b["@type"]), ["SoftwareApplication", "Organization"]);
     const [app] = blocks;
-    assert.deepEqual(app.offers.map((o) => [o.name, o.price, o.priceCurrency]), [["Free", "0", "EUR"], ["Pro", "15", "EUR"]]);
+    assert.deepEqual(app.offers.map((o) => [o.name, o.price, o.priceCurrency]), [["Free", "0", "EUR"], ["Pro", "18", "EUR"], ["Max", "69", "EUR"]]);
     assert.equal(app.image, `${SITE}og-word.png`, "the structured data names the same share picture as the page's tags");
     assert.match(app.downloadUrl, /\/releases\/latest\/download\/Ownflow-arm64\.dmg$/);
     assert.doesNotMatch(JSON.stringify(blocks), /Business"|trial|coming soon|\b30\b|iOS|iPhone/);
@@ -611,7 +616,7 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
       ["close_download", "/download.html"],
       ["header_log_in", "/account.html"],
       ["footer_log_in", "/account.html"],
-      ["plan_pro", "/pricing.html"],
+      ["plan_compare", "/pricing.html"],
       ["pricing_link", "/pricing.html"],
       ["connect_ai_link", "/connect-ai.html"],
       ["footer_support", "/support.html"],
@@ -631,7 +636,7 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
 
   test("on a phone the buttons send the Mac link by mail, on a computer they download", async () => {
     const shown = () => page.js(`[...document.querySelectorAll('.btn')].filter((e) => e.offsetWidth).map((e) => [e.textContent.trim(), e.getAttribute('href')])`);
-    const pro = ["See what’s in Pro", "pricing.html"];
+    const pro = ["Compare plans", "pricing.html"];
     const link = ["Send myself the Mac link", MAIL];
     const download = ["Download for Mac", "download.html"];
     for (const width of [390, 600]) {
