@@ -34,7 +34,9 @@ html,body{margin:0}body{background:#0a0f1f;color:#fff;font:400 18px/1.5 Onest,-a
 .hd{display:flex;align-items:center;gap:8px;font-weight:600;color:#55575e;padding:clamp(9px,1cqw,14px) clamp(12px,1.3cqw,18px) 0}.hd svg{width:clamp(16px,1.5cqw,21px);height:clamp(16px,1.5cqw,21px);flex:none}
 .bd{padding:6px clamp(12px,1.3cqw,18px) clamp(12px,1.4cqw,20px)}.bd b{display:block;font-size:1.13em;letter-spacing:-.012em;margin-bottom:5px}
 .dn{display:grid;gap:clamp(7px,.75cqw,11px)}.dn .pp{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:clamp(8px,.9cqw,13px);padding:clamp(10px,1.1cqw,16px) clamp(11px,1.2cqw,17px)}.dn .pp>svg{width:clamp(19px,1.9cqw,27px);height:clamp(19px,1.9cqw,27px)}.dn b{display:block;font-weight:600;letter-spacing:-.01em}.dn small{display:block;font-size:.88em;color:#5d5f66}.yes{font-style:normal;font-weight:600;background:#12151f;color:#fff;border-radius:99px;padding:.4em 1em}.ok{width:clamp(20px,1.9cqw,27px);height:clamp(20px,1.9cqw,27px);border-radius:50%;background:#157a4a;display:grid;place-items:center}.ok svg{width:62%;height:62%;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
-.op h2.nm{font-size:clamp(19px,2cqw,28px);font-weight:600;letter-spacing:-.03em;margin-top:10px}.pr{font-size:clamp(62px,11.6cqw,168px);font-weight:600;letter-spacing:-.075em;line-height:.86;margin:4px 0 0 -.02em;white-space:nowrap;font-variant-numeric:lining-nums}.pr em{font:500 clamp(15px,1.5cqw,21px)/1 Onest;letter-spacing:-.01em;margin-left:.5em}.pr small{font-size:.44em;letter-spacing:-.03em;vertical-align:.86em;margin-right:.06em}
+.op h2.nm{font-size:clamp(19px,2cqw,28px);font-weight:600;letter-spacing:-.03em;margin-top:10px}.pr{font-size:clamp(62px,11.6cqw,168px);font-weight:600;letter-spacing:-.075em;line-height:.86;margin:4px 0 0 -.02em;white-space:nowrap;font-variant-numeric:lining-nums}.pr em{font:500 clamp(15px,1.5cqw,21px)/1 Onest;letter-spacing:-.01em;margin-left:.5em}
+/* a space that takes no room, so a copied price reads "€69 a month" */
+.pr .gap{font-size:0;letter-spacing:0}.pr small{font-size:.44em;letter-spacing:-.03em;vertical-align:.86em;margin-right:.06em}
 .wh{font-size:clamp(17px,1.75cqw,24px);font-weight:500;letter-spacing:-.02em;line-height:1.2;margin:clamp(14px,1.5cqw,22px) 0 clamp(16px,1.8cqw,26px);text-wrap:balance}
 .op a{color:inherit}.op .go{display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;margin-top:auto;min-height:52px;padding:0 clamp(12px,2cqw,28px);border-radius:26px;font-weight:600;font-size:clamp(15px,1.25cqw,17.5px);align-self:flex-start;box-shadow:inset 0 0 0 1.5px #ffffff8c;line-height:1.15}.op .pro .go{background:#fff;color:var(--ink);box-shadow:none}.op .max .go{background:var(--ink);color:#fff;box-shadow:none}.fine{font-size:14.5px;margin-top:10px;min-height:1.45em;text-wrap:pretty}.pro .fine{max-width:86%}.fine a{font-weight:600;text-underline-offset:3px}
 /* what is in it: a row per job, then a week with Max */
@@ -96,6 +98,18 @@ html,body{margin:0}body{background:#0a0f1f;color:#fff;font:400 18px/1.5 Onest,-a
 /* without the script: no switch that does nothing, and the cloud column stands open, so no line about the cloud is lost */
 html:not(.js) .cur,html:not(.js) .sw{display:none}
 html:not(.js) .pv .gone{display:none}html:not(.js) .pv .only{display:list-item}
+/* beside the cloud the column is narrow and the words run over the picture's light: deeper colours there keep them at 3:1 */
+.cloud .here,html:not(.js) .pv .here{background:radial-gradient(70% 90% at 80% 112%,#dd8f55 0,#c86e4f 30%,#9c586d 56%,#0000 100%),linear-gradient(#24306b,#5b5c97 72%,#a87a9b)}
 html:not(.js) .pv .map{gap:clamp(8px,1cqw,14px)}
 html:not(.js) .pv .up{display:flex;visibility:visible;opacity:1;height:auto;flex-basis:46%;padding:clamp(20px,2.8cqw,42px)}
 @container (max-width:600px){html:not(.js) .pv .up{flex:none;width:auto}}
+/* on a phone the buttons and switches are filled or bordered, so that each one can be seen */
+@media(max-width:600px){
+.op .go{width:100%;min-height:56px}
+.op .go.phn{background:#fff;color:var(--ink);box-shadow:none}
+.cur{margin:18px 0 0;width:fit-content;padding:3px;border-radius:26px;background:#ffffff14;box-shadow:inset 0 0 0 1px #ffffff80}
+.op .cur button{min-width:52px}
+.op .cur [aria-pressed=true]{background:#fff;color:var(--ink)}
+.op .sw{box-shadow:inset 0 0 0 1px #ffffff80}
+.op .chips button{box-shadow:inset 0 0 0 1px #f2f1ed80}
+}
