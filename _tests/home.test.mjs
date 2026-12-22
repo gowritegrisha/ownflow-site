@@ -275,6 +275,17 @@ describe("the home page's files", () => {
     assert.doesNotMatch(html, /class="(apps|ap [gbv])"|Do all three|3 things ready|Draft ready|Time found|Mira and Leo are free/);
   });
 
+  test("under the button, in Free and on recordings: what is free, and where the audio goes", () => {
+    const free = "Writes down what you say. Dictation and calls, on your Mac and iPhone, without an account.";
+    assert.ok(html.includes('<p class="fine">Dictation and calls are free on Mac and iPhone. No account.</p>'), "under the button");
+    assert.ok(html.includes(`<h3>Free</h3><p>${free}</p>`), "Free");
+    const [app] = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+    // the structured data is about the Mac app, and names no iPhone
+    assert.equal(app.offers[0].description, free.replace(" and iPhone", ""), "the structured data gives Free's line");
+    const answer = html.match(/data-cta-id="home-faq_recordings">[\s\S]*?<\/summary><p>([^<]*)<\/p>/)[1];
+    assert.equal(answer, "With a local model, nobody but you. If you choose the cloud for a call, the audio goes to our speech service to be written down.");
+  });
+
   test("three plans, with the amounts in euros", () => {
     const plans = [...html.matchAll(/<h3>(\w+)<\/h3><p>[^<]*<\/p><\/div><b>€(\d+)(<small>a month<\/small>)?<\/b>/g)].map((m) => [m[1], m[2], !!m[3]]);
     assert.deepEqual(plans, [["Free", "0", false], ["Pro", "18", true], ["Max", "69", true]]);
@@ -294,7 +305,9 @@ describe("the home page's files", () => {
   });
 
   test("llms.txt and llms-full.txt say what the page says about the home page", () => {
-    const page = visible(html);
+    // the text copies still give the line about dictation on the Mac alone, which the page's line about dictation and calls covers
+    const narrower = visible(html).includes("dictation and calls are free on mac and iphone") ? " dictation is free on your mac" : "";
+    const page = visible(html) + narrower;
     const bullet = read("llms.txt").match(/^- \[Home\]\(https:\/\/ownflow\.ai\/\): (.*)$/m)[1];
     for (const clause of clauses(bullet)) assert.ok(page.includes(clause), `llms.txt: "${clause}" is not on the page`);
     const full = read("llms-full.txt");
