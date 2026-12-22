@@ -386,6 +386,18 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
   const opened = () => page.js(`[...document.querySelectorAll('.desk')].findIndex((d) => d.classList.contains('on'))`);
   const running = () => page.js(`document.getAnimations().filter((a) => a.playState === 'running').length`);
   const phoneFrame = () => page.js(`[...document.querySelectorAll('.phone img')].findIndex((i) => i.classList.contains('on'))`);
+  // Where the scenes stand one below the other, the browser's own jump has to land on the scene, so a job's anchor
+  // stands where its scene does. A script that scrolled on load lost that race, and the visitor saw the top of the jobs.
+  const anchorsAtScenes = () =>
+    page.js(`[...document.querySelectorAll('.desk')].map((d, n) => Math.abs(document.getElementById(${JSON.stringify(JOBS)}[n]).getBoundingClientRect().top - d.getBoundingClientRect().top) <= 2)`);
+  const ALL_AT_SCENES = JOBS.map(() => true);
+  // Waits for the scroll to arrive, then looks again, so that a second scroll that moves the page away is seen.
+  const arrives = async (selector, message) => {
+    const there = `(() => { const r = document.querySelector('${selector}').getBoundingClientRect(); return r.top < innerHeight * 0.5 && r.bottom > innerHeight * 0.3 })()`;
+    assert.ok(await page.until(there, 8000), message);
+    await page.wait(700);
+    assert.ok(await page.js(there), `${message}, and the page stays there`);
+  };
   // A real press of the left button at the element's centre, the way a visitor clicks, not el.click().
   const press = async (selector) => {
     const at = await page.js(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); e.scrollIntoView({ block: 'center', behavior: 'instant' });
@@ -545,23 +557,23 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
   });
 
   test("with reduced motion or ?still=1, a job link and a job address still go to their scene", async () => {
-    const inView = (job) =>
-      page.js(`(() => { const r = document.querySelector('[data-job=${job}]').getBoundingClientRect(); return r.top < innerHeight * 0.5 && r.bottom > innerHeight * 0.5 })()`);
     try {
       await reducedMotion(true);
       await answered("/#meetings");
-      await page.wait(800);
-      assert.ok(await inView("meetings"), "the address opens the scene");
+      assert.deepEqual(await anchorsAtScenes(), ALL_AT_SCENES, "reduced motion");
+      await arrives("[data-job=meetings]", "the address opens the scene");
       await answered("/");
       await press('.list a[href="#done"]');
-      await page.wait(1200);
-      assert.ok(await inView("done"), "the link goes to the scene");
+      await arrives("[data-job=done]", "the link goes to the scene");
     } finally {
       await reducedMotion(false);
     }
-    await answered("/?still=1#ask");
-    await page.wait(800);
-    assert.ok(await inView("ask"), "?still=1");
+    // here the scroll is smooth, and the address has to win every time
+    for (const job of ["ask", "done", "meetings", "ask"]) {
+      await answered(`/?still=1#${job}`);
+      assert.deepEqual(await anchorsAtScenes(), ALL_AT_SCENES, "?still=1");
+      await arrives(`[data-job=${job}]`, `?still=1#${job}`);
+    }
     await page.send("Emulation.clearDeviceMetricsOverride");
   });
 
@@ -703,9 +715,6 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     page.js(`(() => { const d = [...document.querySelectorAll('.desk')];
       return { desks: d.map((e) => getComputedStyle(e).opacity).join(''), oneBelowAnother: d.every((e, n) => n === 0 || e.getBoundingClientRect().top >= d[n - 1].getBoundingClientRect().bottom),
         pill: getComputedStyle(document.querySelector('.screen>.pill')).display } })()`);
-  const inView = (selector) =>
-    page.js(`(() => { const r = document.querySelector('${selector}').getBoundingClientRect(); return r.top < innerHeight * 0.6 && r.bottom > innerHeight * 0.3 })()`);
-
   test("in a short window the five scenes stand one below the other, and nothing is cut off or covered", async () => {
     const want = { desks: "11111", oneBelowAnother: true, pill: "none" };
     for (const [width, height] of [[844, 390], [720, 450], [640, 400], [960, 600]]) {
@@ -714,18 +723,24 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
       const heading = await page.js(`(() => { const h = document.querySelector('#agents h2'); h.scrollIntoView({ block: 'center', behavior: 'instant' });
         const r = h.getBoundingClientRect(); return h.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) })()`);
       assert.ok(heading, `${width}x${height}: the next heading is not covered`);
+      assert.deepEqual(await anchorsAtScenes(), ALL_AT_SCENES, `${width}x${height}`);
       await press('.list a[href="#meetings"]');
-      await page.wait(1200);
-      assert.ok(await inView("[data-job=meetings]"), `${width}x${height}: the link goes to its scene`);
+      await arrives("[data-job=meetings]", `${width}x${height}: the link goes to its scene`);
       await answered("/#done", { width, height });
-      await page.wait(900);
-      assert.ok(await inView("[data-job=done]"), `${width}x${height}: the address opens its scene`);
+      await arrives("[data-job=done]", `${width}x${height}: the address opens its scene`);
     }
     // a phone turned after loading
     await answered("/", { width: 390, height: 844 });
     await page.send("Emulation.setDeviceMetricsOverride", { width: 844, height: 390, deviceScaleFactor: 1, mobile: true });
     assert.ok(await page.until("[...document.querySelectorAll('.desk')].every((e) => getComputedStyle(e).opacity === '1')", 4000), "turned: the scenes fade in");
     assert.deepEqual(await stacked(), want, "turned");
+    assert.deepEqual(await anchorsAtScenes(), ALL_AT_SCENES, "turned");
+    // turned back: the anchors return to the section, where the scroll position picks the scene again
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    assert.ok(await page.until("!document.querySelector('.desk .at')", 4000), "turned back: no anchor left in a scene");
+    await page.js("window.scrollTo({ top: 0, behavior: 'instant' })");
+    await page.js(`document.querySelector('.list a[href="#done"]').click()`);
+    assert.ok(await page.until("[...document.querySelectorAll('.desk')][4].classList.contains('on')", 8000), "turned back: the link opens its scene");
     await page.send("Emulation.clearDeviceMetricsOverride");
     assert.deepEqual(page.problems, []);
   });
