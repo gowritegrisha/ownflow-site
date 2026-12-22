@@ -42,7 +42,7 @@ Turn on Ownflow for agents in Settings › Agents, and AI apps you connect on th
 
 ## Privacy
 
-- Dictation is recognised on your Mac. If cleanup is on, only the text is sent, and it isn't stored.
+- Dictation is recognised on your Mac. If cleanup is on, the text and the words in your dictionary are sent, and the text isn't stored.
 - A meeting's audio is sent to be transcribed and isn't stored as a file. The transcript and the notes are stored with your account.
 - Dictation keeps your last five takes on your Mac, and you choose how long.
 
