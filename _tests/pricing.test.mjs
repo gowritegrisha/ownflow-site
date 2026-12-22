@@ -364,6 +364,31 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
     assert.deepEqual(await rest(), { running: 0, hidden: 0 }, "?still=1");
   });
 
+  test("a first visit: the banner waits until the plans are above the screen, with ?plan= too", async () => {
+    const shows = () => page.js("getComputedStyle(document.querySelector('[data-analytics-banner]')).opacity !== '0'");
+    const to = (id) => page.js(`window.scrollTo({ top: document.getElementById('${id}').getBoundingClientRect().top + scrollY, behavior: 'instant' })`);
+    for (const [width, height] of [[1440, 900], [390, 844], [390, 664]]) {
+      for (const query of ["", "?plan=pro", "?plan=max"]) {
+        const at = `${width}x${height}${query}`;
+        await visit(`/pricing${query}`, { width, height });
+        assert.ok(await page.until("document.querySelector('[data-analytics-banner]')"), at);
+        await page.wait(300);
+        assert.equal(await shows(), false, `${at}: waits`);
+        await to("included");
+        assert.ok(await page.until("getComputedStyle(document.querySelector('[data-analytics-banner]')).opacity === '1'"), `${at}: asks below the plans`);
+        await to("plans");
+        assert.ok(await page.until("getComputedStyle(document.querySelector('[data-analytics-banner]')).opacity === '0'"), `${at}: steps aside again`);
+        assert.deepEqual(await stored(), [[], []], at);
+      }
+    }
+    // the footer's button shows a waiting banner for good: the visitor asked for it
+    await visit("/pricing");
+    await page.js("document.querySelector('.analytics-footer-button').click()");
+    await to("plans");
+    await page.wait(100);
+    assert.equal(await shows(), true);
+  });
+
   const withoutScript = () =>
     page.js(`(() => { const shown = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
       return { js: document.documentElement.classList.contains('js'),

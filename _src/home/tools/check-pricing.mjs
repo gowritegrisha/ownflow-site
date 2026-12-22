@@ -157,17 +157,50 @@ for (const [w, h] of [[1440, 900], [390, 844], [844, 390]]) {
   await p.context().close();
 }
 
-// A first visit: the banner asks, and nothing is stored or sent before an answer, through the paid buttons too
-for (const [w, h] of [[1440, 900], [390, 844]]) {
-  const p = await page(w, h, { fresh: true });
-  await p.waitForTimeout(1200);
-  ok(`${w} first visit: the banner asks`, await p.locator('[data-analytics-banner]').isVisible());
-  await p.focus('[data-buy=pro]');
-  await p.keyboard.press('Enter');
-  const kept = await p.evaluate(() => Object.keys(localStorage).length + Object.keys(sessionStorage).length);
-  ok(`${w} first visit: nothing stored before an answer`, kept === 0, String(kept));
-  await shot(p, `first-visit-${w}x${h}`);
-  await p.context().close();
+// A first visit: the banner waits until the plans are above the screen, so it covers no part of them on the way down or
+// back up, with ?plan= too. It shows on focus, and nothing is stored before an answer, through the paid buttons too.
+const banner = p => p.evaluate(() => {
+  const b = document.querySelector('[data-analytics-banner]'), shows = getComputedStyle(b).opacity !== '0';
+  const a = b.getBoundingClientRect(), z = document.getElementById('plans').getBoundingClientRect();
+  const across = Math.max(0, Math.min(a.right, z.right) - Math.max(a.left, z.left));
+  const down = Math.max(0, Math.min(a.bottom, z.bottom, innerHeight) - Math.max(a.top, z.top, 0));
+  return { shows, covers: shows ? Math.round(across * down) : 0 };
+});
+for (const [w, h] of [[1440, 900], [390, 844], [390, 664]]) {
+  for (const query of ['', '?plan=pro', '?plan=max']) {
+    const at = `${w}x${h}${query} first visit:`;
+    const p = await page(w, h, { fresh: true }, url + query);
+    await p.waitForTimeout(1000);
+    ok(`${at} the banner is in the page and waits`, !(await banner(p)).shows);
+    if (!query) await shot(p, `first-visit-${w}x${h}`);
+    await p.focus('[data-buy=pro]');
+    await p.keyboard.press('Enter');
+    const kept = await p.evaluate(() => Object.keys(localStorage).length + Object.keys(sessionStorage).length);
+    ok(`${at} nothing stored before an answer`, kept === 0, String(kept));
+    const H = await p.evaluate(() => document.documentElement.scrollHeight);
+    const down = [];
+    for (let y = 0; y < H; y += 160) down.push(y);
+    let most = 0, shown = false;
+    for (const y of [...down, ...down.slice().reverse()]) {
+      await p.evaluate(y => scrollTo({ top: y, behavior: 'instant' }), y);
+      await p.waitForTimeout(40);
+      const now = await banner(p);
+      most = Math.max(most, now.covers);
+      shown = shown || now.shows;
+    }
+    ok(`${at} it covers no part of the plans`, most === 0, `${most} px`);
+    ok(`${at} it asks once the plans are above the screen`, shown);
+    if (!query) {
+      await p.evaluate(() => scrollTo({ top: document.getElementById('included').getBoundingClientRect().top + scrollY, behavior: 'instant' }));
+      await p.waitForTimeout(200);
+      await shot(p, `first-visit-banner-${w}x${h}`);
+      await p.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      await p.waitForTimeout(200);
+      await p.focus('[data-analytics-choice=denied]');
+      ok(`${at} focus shows it at once`, (await banner(p)).shows);
+    }
+    await p.context().close();
+  }
 }
 
 ok('no request off the site, no error answer and no error in the console', !bad.some(x => /^(\d+x\d+ (error|console)|network|http) /.test(x)));

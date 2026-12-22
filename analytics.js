@@ -12,9 +12,10 @@
  * - Do Not Track or Global Privacy Control on: never asked, never counted.
  * - Otherwise a banner asks, with two equal buttons. PostHog loads only after
  *   "Allow". "Don't allow" is remembered and nothing loads.
- *   On the home page a first visit's banner waits, in the page but invisible,
- *   until the five jobs (#jobs) are above the screen. Tab or a screen reader
- *   reaches it at once, and it shows when it takes focus.
+ *   On the home and pricing pages a first visit's banner waits, in the page but
+ *   invisible, until the section it must not cover is above the screen: the
+ *   five jobs (#jobs) on the home page, the plans (#plans) on the pricing page.
+ *   Tab or a screen reader reaches it at once, and it shows when it takes focus.
  * - After "Allow" PostHog also records heatmaps and a replay of the visit,
  *   with everything typed into a field hidden, and page speed. No heatmap, no
  *   scroll depth and no replay on the pricing, account and checkout-done pages:
@@ -648,8 +649,8 @@
   --ab-wash: rgba(31, 31, 29, 0.06);
   box-shadow: 0 12px 32px rgba(31, 31, 29, 0.12);
 }
-/* The home page asks only once the five jobs are above the screen, so the banner does not cover them. It stays
-   in the page, where a screen reader and the Tab key reach it, and shows when it takes focus. */
+/* The home and pricing pages ask only once the five jobs, or the plans, are above the screen, so the banner does not
+   cover them. It stays in the page, where a screen reader and the Tab key reach it, and shows when it takes focus. */
 .analytics-banner-wait:not(:focus-within) {
   opacity: 0;
   pointer-events: none;
@@ -717,13 +718,13 @@
 
   let banner = null;
 
-  let jobsWatch = null;
+  let sectionWatch = null;
 
   function stopWatching() {
-    if (!jobsWatch) return;
-    window.removeEventListener("scroll", jobsWatch);
-    window.removeEventListener("resize", jobsWatch);
-    jobsWatch = null;
+    if (!sectionWatch) return;
+    window.removeEventListener("scroll", sectionWatch);
+    window.removeEventListener("resize", sectionWatch);
+    sectionWatch = null;
   }
 
   function showWaitingBanner() {
@@ -731,18 +732,21 @@
     if (banner) banner.classList.remove("analytics-banner-wait");
   }
 
-  // On the home page a first visit's banner shows only while the five jobs (#jobs) are above the screen, so it covers
-  // neither the hero nor any of their scenes, also for a visitor who scrolls back up. A page opened at an anchor below
-  // the jobs asks at once. Nothing is counted or stored while it waits, as before.
-  function waitForJobs() {
-    const jobs = pageName() === "home" ? document.getElementById("jobs") : null;
-    if (!jobs) return;
-    jobsWatch = () => {
-      if (banner) banner.classList.toggle("analytics-banner-wait", jobs.getBoundingClientRect().bottom > 1);
+  // A first visit's banner shows only while this section of the page is above the screen: the five jobs on the home page,
+  // the plans and their prices on the pricing page. So it covers neither that section nor what stands over it, also for a
+  // visitor who scrolls back up. A page opened at an anchor below the section asks at once. Nothing is counted or stored
+  // while it waits, as before.
+  const BANNER_WAITS_FOR = { home: "jobs", pricing: "plans" };
+
+  function waitForSection() {
+    const section = document.getElementById(BANNER_WAITS_FOR[pageName()]);
+    if (!section) return;
+    sectionWatch = () => {
+      if (banner) banner.classList.toggle("analytics-banner-wait", section.getBoundingClientRect().bottom > 1);
     };
-    window.addEventListener("scroll", jobsWatch, { passive: true });
-    window.addEventListener("resize", jobsWatch);
-    jobsWatch();
+    window.addEventListener("scroll", sectionWatch, { passive: true });
+    window.addEventListener("resize", sectionWatch);
+    sectionWatch();
   }
 
   function closeBanner(focusBack) {
@@ -791,7 +795,7 @@
     banner.setAttribute("role", "region");
     banner.setAttribute("aria-label", "Analytics choice");
     banner.setAttribute("data-analytics-banner", "");
-    if (firstVisit) waitForJobs();
+    if (firstVisit) waitForSection();
 
     const text = document.createElement("p");
     text.textContent =
