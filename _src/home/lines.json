@@ -5,7 +5,7 @@
   },
   "recordings_answer": {
     "design": "With a local model, nobody but you. If you choose the cloud for a call, the audio goes to Ownflow to be written down.",
-    "today": "The sound of dictation stays on your Mac. The audio of a call goes to Ownflow to be written down."
+    "today": "The sound of dictation stays on your Mac. The audio of a call goes to our speech service to be written down."
   },
   "download_sign_in": {
     "design": "Calls are written down on your Mac without an account. Sign in for notes, next steps and rewriting.",

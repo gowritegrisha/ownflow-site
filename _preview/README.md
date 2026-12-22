@@ -10,6 +10,4 @@ Full-page screenshots of the paper look (item 331), made in headless Chrome from
 - `account-1440.png`, `account-390.png`, `billing-done-*.png`: the account and checkout-done pages, signed out (the state a fresh browser sees).
 - `account-pro-eur-1440.png`, `account-pro-usd-1440.png`, `account-pro-eur-390.png`: the account page signed in on Pro, in euros and in dollars, with Manage billing and no plan change. `account-free-1440.png`: signed in on Free. These use a stubbed billing status and the address name@example.com.
 
-- `home-word/reduced-motion-1440.jpg`, `-768.jpg`, `-390.jpg`: the reference design (left) next to the built home page (right), both in reduced motion, full page. They differ only in the footer, where `analytics.js` adds its "Analytics" button.
-
 Delete this folder before or after merging; nothing on the site links to it.

@@ -699,6 +699,58 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     });
   });
 
+  const stacked = () =>
+    page.js(`(() => { const d = [...document.querySelectorAll('.desk')];
+      return { desks: d.map((e) => getComputedStyle(e).opacity).join(''), oneBelowAnother: d.every((e, n) => n === 0 || e.getBoundingClientRect().top >= d[n - 1].getBoundingClientRect().bottom),
+        pill: getComputedStyle(document.querySelector('.screen>.pill')).display } })()`);
+  const inView = (selector) =>
+    page.js(`(() => { const r = document.querySelector('${selector}').getBoundingClientRect(); return r.top < innerHeight * 0.6 && r.bottom > innerHeight * 0.3 })()`);
+
+  test("in a short window the five scenes stand one below the other, and nothing is cut off or covered", async () => {
+    const want = { desks: "11111", oneBelowAnother: true, pill: "none" };
+    for (const [width, height] of [[844, 390], [720, 450], [640, 400], [960, 600]]) {
+      await answered("/", { width, height });
+      assert.deepEqual(await stacked(), want, `${width}x${height}`);
+      const heading = await page.js(`(() => { const h = document.querySelector('#agents h2'); h.scrollIntoView({ block: 'center', behavior: 'instant' });
+        const r = h.getBoundingClientRect(); return h.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) })()`);
+      assert.ok(heading, `${width}x${height}: the next heading is not covered`);
+      await press('.list a[href="#meetings"]');
+      await page.wait(1200);
+      assert.ok(await inView("[data-job=meetings]"), `${width}x${height}: the link goes to its scene`);
+      await answered("/#done", { width, height });
+      await page.wait(900);
+      assert.ok(await inView("[data-job=done]"), `${width}x${height}: the address opens its scene`);
+    }
+    // a phone turned after loading
+    await answered("/", { width: 390, height: 844 });
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 844, height: 390, deviceScaleFactor: 1, mobile: true });
+    assert.ok(await page.until("[...document.querySelectorAll('.desk')].every((e) => getComputedStyle(e).opacity === '1')", 4000), "turned: the scenes fade in");
+    assert.deepEqual(await stacked(), want, "turned");
+    await page.send("Emulation.clearDeviceMetricsOverride");
+    assert.deepEqual(page.problems, []);
+  });
+
+  test("if home-v4.js does not load, the page shows its content", async () => {
+    await page.send("Network.setBlockedURLs", { urls: ["*home-v4.js*"] });
+    try {
+      await answered("/");
+      assert.equal(await page.js("document.documentElement.classList.contains('js')"), false);
+      assert.deepEqual(await stacked(), { desks: "11111", oneBelowAnother: true, pill: "none" });
+      assert.equal(await page.js("[...document.querySelectorAll('.orb span')].every((e) => getComputedStyle(e).opacity === '1')"), true);
+    } finally {
+      await page.send("Network.setBlockedURLs", { urls: [] });
+      await page.send("Emulation.clearDeviceMetricsOverride");
+    }
+  });
+
+  test("the anchors of the page before this one lead to the nearest section", async () => {
+    for (const [anchor, section] of [["agent", "agents"], ["team", "price"], ["privacy", "price"], ["join", "close"], ["end", "close"]]) {
+      await answered(`/#${anchor}`);
+      assert.ok(await page.until(`(() => { const r = document.querySelector('#${section}').getBoundingClientRect(); return r.top < innerHeight * 0.6 && r.bottom > innerHeight * 0.3 })()`, 8000), `#${anchor} -> #${section}`);
+    }
+    await page.send("Emulation.clearDeviceMetricsOverride");
+  });
+
   test("the hero draws and moves where the canvas has no roundRect, as in Safari before 16", async () => {
     const { identifier } = await page.send("Page.addScriptToEvaluateOnNewDocument", {
       source: "delete CanvasRenderingContext2D.prototype.roundRect",

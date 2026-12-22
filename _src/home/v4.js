@@ -22,4 +22,7 @@ if(moving){shot(0);const run=()=>{timers.forEach(clearTimeout);shot(0);timers=[1
 /* the jobs: the scroll position picks the scene, so nobody has to find a tab */
 if(moving){const J=$('.jobs'),L=$$('.list li'),D=$$('.desk'),P=$$('.screen .st');let now=-1;const go=()=>{const r=J.getBoundingClientRect(),n=Math.max(0,Math.min(D.length-1,Math.floor(-r.top/(r.height-innerHeight)*D.length)));if(n!==now){now=n;[L,D,P].forEach(a=>a.forEach((e,k)=>e.classList.toggle('on',k===n)));L.forEach((e,k)=>k===n?e.firstChild.setAttribute('aria-current','true'):e.firstChild.removeAttribute('aria-current'))}};
  addEventListener('scroll',go,{passive:true});addEventListener('resize',go);go();}
-else{const D=$$('.desk'),open=n=>D[n]&&D[n].scrollIntoView();$$('.list a').forEach((e,n)=>e.onclick=v=>{v.preventDefault();open(n)});addEventListener('load',()=>setTimeout(()=>open($$('.jobs .at').findIndex(e=>'#'+e.id===location.hash))))}
+/* where the scenes stand one below the other (reduced motion, ?still=1, a short window), a job's link and address go to its scene */
+const short=matchMedia('(max-height:519.98px),(min-width:601px) and (max-height:574.98px),(min-width:601px) and (max-width:1000.98px) and (max-height:699.98px)'),stacked=()=>!moving||short.matches,open=n=>{const d=$$('.desk')[n];d&&d.scrollIntoView()};
+$$('.list a').forEach((e,n)=>e.addEventListener('click',v=>{if(!stacked())return;v.preventDefault();open(n)}));
+addEventListener('load',()=>setTimeout(()=>{if(stacked())open($$('.jobs .at').findIndex(e=>'#'+e.id===location.hash))}));

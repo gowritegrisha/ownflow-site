@@ -1837,6 +1837,26 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     }
   });
 
+  test("Enter and Space on a control of the home page send one event each", async () => {
+    await fresh();
+    await allowOn(`${base}/on/index.html`);
+    await page.js(NO_NAVIGATION);
+    const sent = async () => (await captured("cta_click")).map((c) => c[2].cta_id);
+    const press = async (id, key) => {
+      await page.js(`document.querySelector('[data-cta-id=${id}]').focus()`);
+      await page.send("Input.dispatchKeyEvent", { type: "keyDown", ...key });
+      await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+    };
+    const enter = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" };
+    const space = { key: " ", code: "Space", windowsVirtualKeyCode: 32, text: " " };
+    await press("home-hero_pause", enter);
+    await press("home-hero_pause", space);
+    await press("home-faq_consent", enter);
+    await press("home-faq_consent", space);
+    await press("home-plan_compare", enter);
+    assert.deepEqual(await sent(), ["home-hero_pause", "home-hero_pause", "home-faq_consent", "home-faq_consent", "home-plan_compare"]);
+  });
+
   test("the banner and both legal pages say the same about what the browser keeps, and recordings have their row", () => {
     const read = (name) => fs.readFileSync(path.join(SITE, name), "utf8");
     const phrase = "random IDs and details of your visit (the page you arrived on, the site that sent you and campaign tags)";

@@ -204,6 +204,28 @@ await Promise.all([[1440, 900], [1280, 700], [768, 1024], [390, 844], [390, 664]
   }
 }
 
+// A short window (a phone on its side, 200% zoom): the scenes stand one below the other and nothing is cut off or covered
+await Promise.all([[844, 390], [720, 450]].map(async ([w, h]) => {
+  const p = await page(w, h);
+  await p.waitForTimeout(600);
+  const s = await p.evaluate(() => {
+    const d = [...document.querySelectorAll('.desk')], title = document.querySelector('#agents h2');
+    title.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const r = title.getBoundingClientRect();
+    return {
+      stacked: d.every((e, k) => k === 0 || e.getBoundingClientRect().top >= d[k - 1].getBoundingClientRect().bottom),
+      shown: d.every(e => getComputedStyle(e).opacity === '1'), heading: title.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)),
+      across: document.documentElement.scrollWidth - innerWidth,
+    };
+  });
+  ok(`${w}x${h} short window: five scenes one below the other, the next heading free, no sideways scroll`, s.stacked && s.shown && s.heading && s.across <= 0, JSON.stringify(s));
+  await p.click('.list a[href="#meetings"]');
+  await p.waitForTimeout(1500);
+  ok(`${w}x${h} short window: a job link goes to its scene`, await p.evaluate(() => { const r = document.querySelector('[data-job=meetings]').getBoundingClientRect(); return r.top < innerHeight * 0.6 && r.bottom > innerHeight * 0.3; }));
+  await shot(p, `short-${w}x${h}`, true);
+  await p.context().close();
+}));
+
 // Reduced motion and no JavaScript: the finished picture
 await Promise.all([1440, 768, 390].map(async w => {
   const p = await page(w, w === 768 ? 1024 : w === 390 ? 844 : 900, { reducedMotion: 'reduce' });
