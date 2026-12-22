@@ -804,7 +804,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     assert.deepEqual((await captured("cta_click")).map((c) => c[2].cta_id), ["pricing-header_download"]);
   });
 
-  test("on the pricing page one click sends one event with its id, and each section is seen once", async () => {
+  test("on the pricing page one click sends one event with its id, and no section is reported", async () => {
     await fresh();
     await allowOn(`${base}/on/pricing.html`);
     await page.js(NO_NAVIGATION);
@@ -820,13 +820,12 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     ];
     for (const id of clicked) await page.js(`document.querySelector('[data-cta-id=${id}]').click()`);
     assert.deepEqual((await captured("cta_click")).map((c) => c[2].cta_id), clicked);
-    const sections = ["plans", "included", "max", "compare", "data"];
-    for (const id of [...sections, ...sections].concat("data")) {
+    // privacy.html names section views only for the home page
+    for (const id of ["plans", "included", "max", "compare", "data"]) {
       await page.js(`document.getElementById('${id}').scrollIntoView({ block: 'start', behavior: 'instant' })`);
       await page.wait(150);
     }
-    assert.ok(await page.until(`${CALLS}.filter((c) => c[1] === "section_view").length >= ${sections.length}`), "every section");
-    assert.deepEqual((await captured("section_view")).map((c) => c[2].section_id).sort(), [...sections].sort());
+    assert.deepEqual(await captured("section_view"), []);
     assert.deepEqual(page.problems, []);
   });
 

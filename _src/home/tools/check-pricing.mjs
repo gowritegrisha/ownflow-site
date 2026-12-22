@@ -66,7 +66,7 @@ for (const [w, h] of SIZES) {
       clip: q('.go,.pp,.up li,.buy dd,.zc,.zt,.pg,.rwk>div,.tx2 li').filter(e => vis(e) && e.scrollWidth > e.clientWidth + 1).map(e => e.className + e.textContent.slice(0, 30)),
       free: q('.free .go').filter(vis).length,
       edge: Math.max(...[['.site-header .w', '.in'], ['.site-footer .w', '.in'], ['.here', '.pv .in']].map(([a, z]) => Math.max(Math.abs(box(q(a)[0]).left - box(q(z)[0]).left), Math.abs(box(q(a)[0]).right - box(q(z)[0]).right)))),
-      sec: q('[data-section-view]').every(e => e.id),
+      sec: q('main section').length === 5 && q('main section').every(e => e.id) && !q('[data-section-view]').length,
       pictures: q('img').filter(e => e.getAttribute('loading') !== 'lazy').every(e => e.complete && e.naturalWidth > 0),
     };
   });
@@ -78,7 +78,7 @@ for (const [w, h] of SIZES) {
   ok(`${size} nothing clipped`, !r.clip.length, r.clip.join());
   ok(`${size} one Free button`, r.free === 1, String(r.free));
   ok(`${size} header, footer and sections share their edges`, r.edge <= 1, String(r.edge));
-  ok(`${size} counted sections have ids`, r.sec);
+  ok(`${size} five sections with ids, none counted`, r.sec);
   ok(`${size} pictures loaded`, r.pictures);
 
   await p.click('[data-currency=usd]');

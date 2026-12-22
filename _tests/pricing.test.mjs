@@ -109,10 +109,11 @@ describe("the pricing page's files", () => {
     assert.doesNotMatch(html + js, /write_fixed|write_friendlier|menu_|faq_|pro_download|header_dictation|header_meetings|header_privacy/);
   });
 
-  test("five sections, each counted", () => {
+  // privacy.html names section views only for the home page, so this page reports none
+  test("five sections, none counted", () => {
     const sections = tags.filter((t) => t.name === "section");
     assert.deepEqual(sections.map((t) => t.attrs.id), SECTIONS);
-    for (const t of sections) assert.ok("data-section-view" in t.attrs, t.attrs.id);
+    assert.doesNotMatch(html, /data-section-view/);
   });
 
   test("Free, Pro and Max, with the amounts of the home page", () => {
@@ -374,6 +375,9 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
         assert.ok(await page.until("document.querySelector('[data-analytics-banner]')"), at);
         await page.wait(300);
         assert.equal(await shows(), false, `${at}: waits`);
+        // ?plan=pro on a phone stops partway down the plans, and the banner still waits there
+        if (query === "?plan=pro" && width === 390)
+          assert.ok(await page.js("scrollY > 0 && document.getElementById('plans').getBoundingClientRect().bottom > 1"), at);
         await to("included");
         assert.ok(await page.until("getComputedStyle(document.querySelector('[data-analytics-banner]')).opacity === '1'"), `${at}: asks below the plans`);
         await to("plans");
