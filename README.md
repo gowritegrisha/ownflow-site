@@ -17,7 +17,15 @@ Ownflow website (ownflow.ai), served by GitHub Pages.
 
 ## The home page (`index.html`)
 
-`index.html`, `home-v4.css` and `home-v4.js` are built from `_src/home/`; its README has the build, the checks and the rules the page keeps. The page is "Just say the word": one dictation pill, five jobs, and the apps where the agents act. `home.css` and `home.js` from the previous page stay in place for cached visitors and for a quick rollback: put the previous `index.html` back with `git revert` of the page's merge commit.
+`index.html`, `home-v4.css` and `home-v4.js` are built from `_src/home/`; its README has the build, the checks and the rules the page keeps. The page is "Just say the word": one dictation pill, five jobs, and the apps where the agents act. `home.css` and `home.js` from the previous page stay in place for cached visitors.
+
+To roll back: `git revert` the commit that published the page (add `-m 1` if it was a merge commit), then restore the files that a browser still asks for while it holds the new `index.html`, which is up to ten minutes, and push both together:
+
+```sh
+git revert <commit>
+git checkout <commit> -- home-v4.css home-v4.js 'assets/home/keyboard-*.webp'
+git commit -m "Keep the new page's files for cached visitors"
+```
 
 CTA ids that the previous home page had and this one does not: `home-agent_demo_pause`, `home-agent_demo_run_all`, `home-dictation_demo_finish`, `home-dictation_demo_pause`, `home-dictation_demo_send`, `home-dictation_demo_shift_key`, `home-footer_dictation`, `home-footer_iphone`, `home-footer_meetings`, `home-footer_next_steps`, `home-footer_rewrite`, `home-footer_teams`, `home-footer_your_ai`, `home-header_agents`, `home-header_dictation`, `home-header_iphone`, `home-header_logo`, `home-header_meetings`, `home-header_privacy`, `home-hero_demo_bot`, `home-hero_demo_dictation`, `home-hero_demo_notes`, `home-iphone_demo_cancel`, `home-iphone_demo_dictate`, `home-iphone_demo_finish`, `home-iphone_demo_pause`, `home-iphone_demo_send`, `home-join_download`, `home-join_log_in`, `home-join_send_link`, `home-meetings_demo_no_bot`, `home-meetings_demo_pause`, `home-meetings_demo_record`, `home-meetings_demo_stop`, `home-meetings_demo_with_bot`, `home-privacy_link`, `home-rewrite_demo_cancel`, `home-rewrite_demo_fix`, `home-rewrite_demo_fix_mistakes`, `home-rewrite_demo_formal`, `home-rewrite_demo_friendly`, `home-rewrite_demo_pause`, `home-rewrite_demo_replace`, `home-rewrite_demo_rewrite`, `home-rewrite_demo_select`, `home-rewrite_demo_shorter`, `home-rewrite_demo_undo`, `home-team_demo_accept_<n>`, `home-team_demo_dismiss_<n>`, `home-team_demo_pause`. Events with these ids stop arriving when the page ships. New ids: `home-close_pause`, `home-close_send_link`, `home-faq_consent`, `home-faq_languages`, `home-faq_recordings`, `home-faq_sends_alone`, `home-footer_log_in`, `home-header_jobs`, `home-header_price`, `home-header_send_link`, `home-hero_pause`, `home-hero_send_link`, `home-iphone_replay`, `home-jobs_ask`, `home-jobs_dictation`, `home-jobs_done`, `home-jobs_rewrite`, `home-plan_free_download`, `home-plan_free_send_link`, `home-plan_compare`. The six funnel ids keep their names, order and targets, and `home-meetings_link` is now the "Catch it." job.
 
