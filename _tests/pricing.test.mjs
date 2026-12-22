@@ -343,6 +343,66 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
     }
   });
 
+  test("a paid price copies with a space before 'a month'", async () => {
+    await answered("/pricing");
+    const copied = (plan) =>
+      page.js(`(() => { const r = document.createRange(); r.selectNodeContents(document.querySelector('.stop.${plan} .pr'));
+        getSelection().removeAllRanges(); getSelection().addRange(r); return getSelection().toString() })()`);
+    assert.deepEqual([await copied("pro"), await copied("max")], ["€18 a month", "€69 a month"]);
+    await press("[data-currency=usd]");
+    assert.equal(await copied("max"), "$69 a month");
+  });
+
+  // "The sound of your dictation" is large white text over the light part of the picture, so it needs 3:1 (WCAG 1.4.3).
+  test("with the cloud shown, the line about the sound of dictation keeps 3:1 against the picture", async () => {
+    const LINE = ".here .only";
+    // where the words are, and the viewport with their letters made invisible
+    const behind = async () => {
+      assert.equal(await page.js(`getComputedStyle(document.querySelector('${LINE}')).color`), "rgb(255, 255, 255)", "white words");
+      const boxes = await page.js(`(() => { const e = document.querySelector('${LINE}'); e.scrollIntoView({ block: 'center', behavior: 'instant' }); e.style.color = 'transparent';
+        const r = document.createRange(); r.selectNodeContents(e); return [...r.getClientRects()].map((b) => [b.left, b.top, b.width, b.height].map(Math.round)) })()`);
+      assert.ok(boxes.length, "the line is shown");
+      await page.wait(100);
+      const { data } = await page.send("Page.captureScreenshot", { format: "png" });
+      return { boxes, data };
+    };
+    // white against the lightest pixel behind the words
+    const ratio = ({ boxes, data }) =>
+      page.js(`new Promise((done, fail) => { const img = new Image(); img.onerror = () => fail(new Error('no picture')); img.onload = () => {
+        const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+        const linear = (v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        let lightest = 0;
+        for (const box of ${JSON.stringify(boxes)}) { const d = x.getImageData(...box).data;
+          for (let i = 0; i < d.length; i += 4) lightest = Math.max(lightest, 0.2126 * linear(d[i]) + 0.7152 * linear(d[i + 1]) + 0.0722 * linear(d[i + 2])) }
+        done(1.05 / (lightest + 0.05)) }; img.src = 'data:image/png;base64,${data}' })`);
+
+    const low = [];
+    const measure = async (name, shot) => {
+      const r = await ratio(shot);
+      if (!(r >= 3)) low.push(`${name}: ${r.toFixed(2)}`);
+    };
+    for (const [width, height] of [[1440, 900], [1280, 700], [1024, 768], [768, 1024], [390, 844], [320, 640]]) {
+      await answered("/pricing", { width, height });
+      await press("[data-w=cloud]");
+      await page.wait(700); // the cloud's column has opened
+      await measure(`${width}x${height}`, await behind());
+    }
+    // without the script the line and the cloud's column both stand from the start
+    await answered("/pricing");
+    await page.send("Emulation.setScriptExecutionDisabled", { value: true });
+    let plain;
+    try {
+      await page.open(`${base}/pricing`);
+      plain = await behind();
+    } finally {
+      await page.send("Emulation.setScriptExecutionDisabled", { value: false });
+    }
+    await page.open(`${base}/pricing`);
+    await measure("without JavaScript", plain);
+    assert.deepEqual(low, []);
+    await page.send("Emulation.clearDeviceMetricsOverride");
+  });
+
   test("with reduced motion or ?still=1 nothing moves and the Mac window keeps its text", async () => {
     const reduced = (on) => page.send("Emulation.setEmulatedMedia", { features: on ? [{ name: "prefers-reduced-motion", value: "reduce" }] : [] });
     const rest = () =>

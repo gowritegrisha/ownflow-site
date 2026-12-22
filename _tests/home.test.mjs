@@ -371,8 +371,11 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
   };
   const reducedMotion = (on) =>
     page.send("Emulation.setEmulatedMedia", { features: on ? [{ name: "prefers-reduced-motion", value: "reduce" }] : [] });
-  const scene = (n) =>
-    page.js(`(() => { const J = document.querySelector('.jobs'); window.scrollTo({ top: J.offsetTop + (J.offsetHeight - innerHeight) * (${n} + 0.5) / 5, behavior: 'instant' }) })()`);
+  // Two frames after the jump: Chrome drops a smooth scroll (a job link clicked next) that starts before the jump is drawn.
+  const scene = async (n) => {
+    await page.js(`(() => { const J = document.querySelector('.jobs'); window.scrollTo({ top: J.offsetTop + (J.offsetHeight - innerHeight) * (${n} + 0.5) / 5, behavior: 'instant' }) })()`);
+    await page.js("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))");
+  };
   const opened = () => page.js(`[...document.querySelectorAll('.desk')].findIndex((d) => d.classList.contains('on'))`);
   const running = () => page.js(`document.getAnimations().filter((a) => a.playState === 'running').length`);
   // The calendar row of the "Done." card: what shows before the click, what shows after it, and the pointer.
@@ -745,6 +748,17 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     assert.ok(await page.until("[...document.querySelectorAll('.desk')][4].classList.contains('on')", 8000), "turned back: the link opens its scene");
     await page.send("Emulation.clearDeviceMetricsOverride");
     assert.deepEqual(page.problems, []);
+  });
+
+  // Below 600 px and below 350 px the jobs' columns are closer; the space between the rows stays.
+  test("in a narrow short window the five jobs keep 24 px between them", async () => {
+    for (const [width, height] of [[568, 320], [320, 480]]) {
+      await answered("/", { width, height });
+      const gaps = await page.js(`(() => { const li = [...document.querySelectorAll('.list li')].map((e) => e.getBoundingClientRect());
+        return li.slice(1).map((r, k) => Math.round(r.top - li[k].bottom)) })()`);
+      assert.deepEqual(gaps, [24, 24, 24, 24], `${width}x${height}`);
+    }
+    await page.send("Emulation.clearDeviceMetricsOverride");
   });
 
   test("the Done card offers Add first, and then says the call is in the calendar", async () => {
