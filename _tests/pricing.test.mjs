@@ -134,7 +134,6 @@ describe("the pricing page's files", () => {
       "Read the terms and the privacy notice.",
     ])
       assert.ok(text.includes(line), line);
-    assert.doesNotMatch(html, /Your full history, while you subscribe|apps you connect|connected apps<\/th>/);
   });
 
   test("structured data offers the three plans, none of the paid ones as in stock, and only lines of the page", () => {
@@ -160,20 +159,15 @@ describe("the pricing page's files", () => {
   });
 
   test("llms.txt and llms-full.txt name the three plans, in lines of the page", () => {
-    // lines of the page that the two text files leave out
-    const LEFT_OUT =
-      /mira is invited|ticket|goes (?:to a call|when you can)|briefs you|a short brief|closes the week|make it yours|hands (?:work|tasks)|strongest ai|20 hours|apps you connect|connect an app|mcp server|iphone|connected apps/i;
     const bullet = read("llms.txt").match(/^- \[Pricing\]\(https:\/\/ownflow\.ai\/pricing\.html\): (.*)$/m)[1];
     assert.match(bullet, /Free.*Pro at €18 or \$18 a month.*Max at €69 or \$69 a month/);
     assert.match(bullet, /nothing is charged/);
-    assert.doesNotMatch(bullet, LEFT_OUT);
 
     const full = read("llms-full.txt");
     const start = full.indexOf("Source: https://ownflow.ai/pricing.html");
     assert.ok(start > 0, "llms-full.txt has a pricing section");
     const section = full.slice(start, full.indexOf("\n---\n", start));
     assert.deepEqual([...section.matchAll(/^## (.+)$/gm)].map((m) => m[1]), ["Free", "Pro", "Max", "Before you pay"]);
-    assert.doesNotMatch(section, LEFT_OUT);
     // each line is on the page, its picture or one of the two notes
     const page = visible(markup.replace(/<small data-u>€<\/small>/g, "€").replace(/<em>a month<\/em>/g, " a month")) + " " + NOTHING_CHARGED;
     const extra = section

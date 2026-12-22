@@ -96,37 +96,7 @@ describe("the home page's files", () => {
     const out = fs.mkdtempSync(path.join(os.tmpdir(), "ownflow-home-build-"));
     try {
       execFileSync("python3", ["-I", path.join(ROOT, "_src/home/build.py"), out], { stdio: "pipe" });
-      for (const name of [...BUILT, "download.html"]) assert.equal(fs.readFileSync(path.join(out, name), "utf8"), read(name), `${name}: rebuild it`);
-    } finally {
-      fs.rmSync(out, { recursive: true, force: true });
-    }
-  });
-
-  test("the switch in the build changes the lines about calls, recordings and data, and nothing else", () => {
-    const lines = JSON.parse(read("_src/home/lines.json"));
-    const pricing = Object.keys(lines).filter((name) => name.startsWith("pricing_"));
-    assert.deepEqual(Object.keys(lines).filter((name) => !pricing.includes(name)), ["free_line", "recordings_answer", "download_sign_in"]);
-    assert.equal(pricing.length, 10);
-    const out = fs.mkdtempSync(path.join(os.tmpdir(), "ownflow-home-lines-"));
-    try {
-      execFileSync("python3", ["-I", path.join(ROOT, "_src/home/build.py"), out, "--lines=design"], { stdio: "pipe" });
-      const built = (name) => fs.readFileSync(path.join(out, name), "utf8");
-      // with each sentence put back, what is left is the published build
-      for (const name of ["index.html", "download.html", "pricing.html"]) {
-        let text = built(name);
-        for (const [key, { design, today }] of Object.entries(lines))
-          if (pricing.includes(key) === (name === "pricing.html")) text = text.split(design).join(today);
-        assert.equal(text, read(name), name);
-      }
-      for (const name of ["home-v4.css", "home-v4.js", "pricing-v2.css", "pricing-v2.js"]) assert.equal(built(name), read(name), name);
-      for (const key of pricing) assert.ok(built("pricing.html").includes(lines[key].design), key);
-      // the Free line is on the page and in the structured data
-      assert.equal(built("index.html").split(lines.free_line.design).length - 1, 2);
-      assert.ok(built("index.html").includes(lines.recordings_answer.design));
-      assert.ok(built("download.html").includes(lines.download_sign_in.design));
-      // what is published describes the app as it is released now
-      assert.equal(html.split(lines.free_line.today).length - 1, 2);
-      assert.ok(html.includes(lines.recordings_answer.today) && read("download.html").includes(lines.download_sign_in.today));
+      for (const name of BUILT) assert.equal(fs.readFileSync(path.join(out, name), "utf8"), read(name), `${name}: rebuild it`);
     } finally {
       fs.rmSync(out, { recursive: true, force: true });
     }

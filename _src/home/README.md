@@ -15,7 +15,6 @@ The page is "Just say the word": a hero with one dictation pill, five jobs (say 
 | `orbit.html` | The eight marks around the Ownflow mark, with where each one ends up. |
 | `json-ld.html`, `symbols-v4.html` | The structured data, and the SVG symbols (Gmail, the Ownflow eclipse). |
 | `icons.json` | Line icons (`ui`) and Simple Icons paths (`brand`). |
-| `lines.json` | The lines about calls and recordings, each in two wordings (see below). `{{name}}` in the page and in `json-ld.html` takes one. |
 | `v4.css` | Becomes `home-v4.css`. |
 | `v4.js` | Becomes `home-v4.js`. The hero's sound columns, the closing squares, the job scenes, the phone and Pause. `[[d name]]` in it is an icon's path. |
 | `build.py` | Writes the three outputs. |
@@ -28,7 +27,7 @@ The pricing page's files, in `_src/pricing/`:
 
 | File | What it holds |
 | --- | --- |
-| `page.src.html` | The page. `<!--@name-->` takes `name.html` from the same folder, and `{{name}}` a line from `lines.json`. |
+| `page.src.html` | The page. `<!--@name-->` takes `name.html` from the same folder. |
 | `free.html` | Free: dictation on the Mac, and on iPhone. |
 | `write.html` | Write, with the text of each Rewrite style on its button (`data-out`). |
 | `know.html` | Know: connected apps and a question. |
@@ -49,10 +48,6 @@ python3 -I _src/home/build.py
 ```
 
 A second run changes nothing. `_tests/home.test.mjs` fails if the committed files differ from what the sources build.
-
-## Two wordings of the lines about calls and data
-
-`lines.json` holds the Free line, the answer to "Who can hear my recordings?", the sign-in sentence of `download.html` and the pricing page's data lines (`pricing_*`), each as `design` (the approved page) and `today` (the app as it is released now). The build publishes `LINES` in `build.py`, `today` now. To publish the other one, change `LINES`, build, run the tests and commit the outputs. `python3 -I _src/home/build.py /tmp/x --lines=design` builds the other wording into a folder to look at. The build also sets that sentence in `download.html`, which is otherwise written by hand.
 
 ## Check
 

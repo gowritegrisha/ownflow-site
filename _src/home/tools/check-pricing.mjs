@@ -100,7 +100,6 @@ for (const [w, h] of SIZES) {
   }
   ok(`${size} six styles, nothing crossed out`, texts.size === 6 && await p.locator('#included del, #included s').count() === 0, String(texts.size));
   ok(`${size} the Rewrite card leaves the marked text free`, await p.evaluate(() => document.querySelector('.ml mark').getBoundingClientRect().bottom <= document.querySelector('.zc').getBoundingClientRect().top + 1));
-  ok(`${size} asks across calls only`, await p.evaluate(() => !/apps you connect|calls and connected apps/i.test(document.querySelector('main').textContent) && !/linear|ticket/i.test(document.querySelector('.an').textContent)));
   ok(`${size} dictation on the Mac comes first`, await p.evaluate(() => /Dictate/.test(document.querySelector('#included h3').textContent) && !document.querySelector('#included figure')));
   await p.click('[data-w=cloud]');
   await p.waitForTimeout(700);
