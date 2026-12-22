@@ -51,8 +51,21 @@ const toScene = (p, k) => p.evaluate(k => {
 }, k);
 const openScene = p => p.evaluate(() => [...document.querySelectorAll('.desk')].findIndex(e => e.classList.contains('on')));
 const toPhone = p => p.evaluate(() => document.querySelector('#phone').scrollIntoView({ block: 'center', behavior: 'instant' }));
-const faded = (p, k) => p.evaluate(k => [...document.querySelectorAll('.desk')[k].querySelectorAll('.wl span, .wd span, .oc, .d, .ap')].filter(e => getComputedStyle(e).opacity !== '1').length, k);
+const faded = (p, k) => p.evaluate(k => [...document.querySelectorAll('.desk')[k].querySelectorAll('.wl span, .wd span, .oc, .d, .nt li')].filter(e => getComputedStyle(e).opacity !== '1').length, k);
 const animating = p => p.evaluate(() => document.getAnimations().filter(a => a.playState === 'running').length);
+// The "Done." card: does the calendar row show what is there before the click, or what is there after it
+const row = p => p.evaluate(() => ['.o', '.z', '.cur'].map(s => [...document.querySelectorAll('.nt ' + s)].map(e => getComputedStyle(e).opacity).join('')).join());
+const ADDED = '00,11,0';
+// The card stands beside or below the quote, inside its scene, and none of its text runs out of its box
+const apart = p => p.evaluate(() => {
+  const d = document.querySelector('[data-job=done]'), b = e => e.getBoundingClientRect(), t = b(d.querySelector('.nt')), q = b(d.querySelector('.said')), k = b(d);
+  return {
+    apart: t.top >= q.bottom - 1 || t.left >= q.right - 1,
+    inside: q.top >= k.top && t.top >= k.top && t.bottom <= k.bottom && t.left >= k.left && t.right <= k.right,
+    cut: [...d.querySelectorAll('.said, .nt, .nt li > div, .nt .bt')].filter(e => e.scrollWidth > e.clientWidth + 1).length,
+  };
+});
+const fits = c => c.apart && c.inside && !c.cut;
 const bannerShows = p => p.waitForFunction(() => { const b = document.querySelector('[data-analytics-banner]'); return b && getComputedStyle(b).opacity === '1'; }, null, { timeout: 4000 }).then(() => true, () => false);
 
 const SIZES = [[1440, 900], [1280, 700], [768, 1024], [390, 844], [390, 664], [320, 640]];
@@ -82,13 +95,18 @@ await Promise.all(SIZES.map(async ([w, h]) => {
         c = d.querySelector('.oc'), l = document.querySelector('.stick'), bx = e => e.getBoundingClientRect(), pill = bx(document.querySelector('.screen>.pill'));
       return {
         on,
-        fit: k === 4 ? bx(d.querySelector('.apps')).top >= (w => w < 601 ? bx(c).bottom : 0)(innerWidth) && bx(d.querySelector('.apps')).bottom < bx(d).bottom
+        fit: k === 4 ? innerWidth > 1000 || bx(d.querySelector('.nt')).bottom <= pill.top + 1
           : c ? c.scrollHeight <= c.clientHeight + 1 && bx(c).bottom <= bx(d).bottom : true,
         low: pill.bottom <= innerHeight, top: bx(document.querySelector('.list')).top >= 0,
       };
     }, k);
     ok(`${size} scene ${k}`, s.on === k);
     ok(`${size} card fits ${k}`, s.fit);
+    if (k === 4) {
+      const c = await apart(p);
+      ok(`${size} the card does not cover the quote and nothing is cut off`, fits(c), JSON.stringify(c));
+      ok(`${size} paused: the card stands on its last state`, await row(p) === ADDED, await row(p));
+    }
     ok(`${size} stage fits the screen ${k}`, s.low && s.top, JSON.stringify(s));
     await shot(p, `scene${k}-${size}`);
   }
@@ -205,7 +223,7 @@ await Promise.all([[1440, 900], [1280, 700], [768, 1024], [390, 844], [390, 664]
 }
 
 // A short window (a phone on its side, 200% zoom): the scenes stand one below the other and nothing is cut off or covered
-await Promise.all([[844, 390], [667, 375], [720, 450], [640, 350], [568, 320]].map(async ([w, h]) => {
+await Promise.all([[844, 390], [667, 375], [720, 450], [640, 350], [568, 320], [1280, 560]].map(async ([w, h]) => {
   const p = await page(w, h);
   await p.waitForTimeout(600);
   const s = await p.evaluate(() => {
@@ -227,11 +245,29 @@ await Promise.all([[844, 390], [667, 375], [720, 450], [640, 350], [568, 320]].m
     };
   });
   ok(`${w}x${h} short window: every card holds its content`, !fit.over.length, fit.over.join());
-  ok(`${w}x${h} short window: 24 px between the jobs`, fit.gaps.length === 4 && fit.gaps.every(x => x === 24), fit.gaps.join());
+  // wider than 1000 px the jobs are a plain list, one right under the other
+  if (w <= 1000) ok(`${w}x${h} short window: 24 px between the jobs`, fit.gaps.length === 4 && fit.gaps.every(x => x === 24), fit.gaps.join());
+  await p.evaluate(() => document.getAnimations().forEach(a => { try { a.finish(); } catch (e) { /* one that never ends */ } }));
+  const c = await apart(p);
+  ok(`${w}x${h} short window: the card does not cover the quote and nothing is cut off`, fits(c), JSON.stringify(c));
   await p.click('.list a[href="#meetings"]');
   await p.waitForTimeout(1500);
   ok(`${w}x${h} short window: a job link goes to its scene`, await p.evaluate(() => { const r = document.querySelector('[data-job=meetings]').getBoundingClientRect(); return r.top < innerHeight * 0.6 && r.bottom > innerHeight * 0.3; }));
   await shot(p, `short-${w}x${h}`, true);
+  await p.context().close();
+}));
+
+// The "Done." scene plays once it is scrolled to: the row offers Add, the pointer clicks it, and the call is in the calendar
+await Promise.all([[1440, 900], [390, 844]].map(async ([w, h]) => {
+  const p = await page(w, h);
+  await toScene(p, 4);
+  await p.waitForTimeout(1200);
+  const before = await row(p);
+  ok(`${w}x${h} the card offers Add first`, before === '11,00,0', before);
+  await p.waitForTimeout(6000);
+  const after = await row(p);
+  ok(`${w}x${h} then the call is in the calendar`, after === ADDED, after);
+  await shot(p, `done-${w}x${h}`);
   await p.context().close();
 }));
 
@@ -270,6 +306,7 @@ await Promise.all([1440, 768, 390].map(async w => {
     controls: [...document.querySelectorAll('#hold, .stop, .again')].filter(e => e.offsetWidth).length,
   }));
   ok(`${w} reduced motion shows every scene and nothing moves`, r.desks && r.animations === 0 && r.phone === '00001' && r.controls === 0, JSON.stringify(r));
+  ok(`${w} reduced motion: the card shows its last state`, await row(p) === ADDED, await row(p));
   // scroll through once, so that pictures that load on the way are there
   const H = await p.evaluate(() => document.documentElement.scrollHeight);
   for (let y = 0; y < H; y += 500) { await p.evaluate(y => scrollTo({ top: y, behavior: 'instant' }), y); await p.waitForTimeout(80); }
@@ -280,7 +317,8 @@ await Promise.all([1440, 768, 390].map(async w => {
 }));
 {
   const p = await page(1440, 900, { javaScriptEnabled: false });
-  ok('without JavaScript the scenes are visible', await p.locator('[data-job=done] .apps').isVisible());
+  ok('without JavaScript the scenes are visible', await p.locator('[data-job=done] .nt').isVisible());
+  ok('without JavaScript the card shows its last state', await row(p) === ADDED, await row(p));
   await shot(p, 'nojs-1440', true);
   await p.context().close();
 }
