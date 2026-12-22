@@ -102,20 +102,24 @@ describe("the home page's files", () => {
     }
   });
 
-  test("the switch in the build changes the lines about calls and recordings, and nothing else", () => {
+  test("the switch in the build changes the lines about calls, recordings and data, and nothing else", () => {
     const lines = JSON.parse(read("_src/home/lines.json"));
-    assert.deepEqual(Object.keys(lines), ["free_line", "recordings_answer", "download_sign_in"]);
+    const pricing = Object.keys(lines).filter((name) => name.startsWith("pricing_"));
+    assert.deepEqual(Object.keys(lines).filter((name) => !pricing.includes(name)), ["free_line", "recordings_answer", "download_sign_in"]);
+    assert.equal(pricing.length, 10);
     const out = fs.mkdtempSync(path.join(os.tmpdir(), "ownflow-home-lines-"));
     try {
       execFileSync("python3", ["-I", path.join(ROOT, "_src/home/build.py"), out, "--lines=design"], { stdio: "pipe" });
       const built = (name) => fs.readFileSync(path.join(out, name), "utf8");
       // with each sentence put back, what is left is the published build
-      for (const name of ["index.html", "download.html"]) {
+      for (const name of ["index.html", "download.html", "pricing.html"]) {
         let text = built(name);
-        for (const { design, today } of Object.values(lines)) text = text.split(design).join(today);
+        for (const [key, { design, today }] of Object.entries(lines))
+          if (pricing.includes(key) === (name === "pricing.html")) text = text.split(design).join(today);
         assert.equal(text, read(name), name);
       }
-      for (const name of ["home-v4.css", "home-v4.js"]) assert.equal(built(name), read(name), name);
+      for (const name of ["home-v4.css", "home-v4.js", "pricing-v2.css", "pricing-v2.js"]) assert.equal(built(name), read(name), name);
+      for (const key of pricing) assert.ok(built("pricing.html").includes(lines[key].design), key);
       // the Free line is on the page and in the structured data
       assert.equal(built("index.html").split(lines.free_line.design).length - 1, 2);
       assert.ok(built("index.html").includes(lines.recordings_answer.design));
@@ -695,8 +699,8 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     await page.send("Emulation.clearDeviceMetricsOverride");
   });
 
-  test("from each of the other twelve pages, the logo and Dictation come back to this one", async () => {
-    const pages = ["account", "bot", "connect-ai", "download", "dpa", "legal", "meetings", "pricing", "privacy", "support", "terms", "billing/done"];
+  test("from each of the other pages, the logo and Dictation or What it does come back to this one", async () => {
+    const pages = ["account", "bot", "connect-ai", "download", "dpa", "legal", "meetings", "privacy", "support", "terms", "billing/done"];
     await offline(async () => {
       await answered("/");
       for (const name of pages) {
@@ -707,6 +711,11 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
           assert.equal(at.hash, hash, `${name}: ${selector}`);
           if (hash) assert.ok(await page.until("[...document.querySelectorAll('.desk')][0].classList.contains('on')", 6000), `${name}: the scene is open`);
         }
+      }
+      for (const [selector, hash] of [[".site-header a.logo", ""], [".site-header a[href='index.html#jobs']", "#jobs"]]) {
+        await page.open(`${base}/pricing.html`);
+        const at = await arrive(() => page.js(`document.querySelector(${JSON.stringify(selector)}).click()`));
+        assert.deepEqual([at.path, at.hash], ["/index.html", hash], `pricing: ${selector}`);
       }
     });
   });

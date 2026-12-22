@@ -10,5 +10,45 @@
   "download_sign_in": {
     "design": "Calls are written down on your Mac without an account. Sign in for notes, next steps and rewriting.",
     "today": "Sign in with Google in Ownflow to turn on meeting notes, cleanup and rewrite."
+  },
+  "pricing_free_calls": {
+    "design": "<li>Calls written down on your Mac</li>",
+    "today": ""
+  },
+  "pricing_row_calls": {
+    "design": "<tr><th scope=\"row\">Calls written down on your Mac</th><td>No limit</td><td>No limit</td><td>No limit</td></tr>",
+    "today": "<tr><th scope=\"row\">Calls written down, with an account</th><td class=\"n\">No</td><td>6 hours a month</td><td>20 hours a month</td></tr>"
+  },
+  "pricing_row_live": {
+    "design": "<tr><th scope=\"row\">Live words on calls</th><td class=\"n\">No</td><td>6 hours a month</td><td>20 hours a month</td></tr>",
+    "today": "<tr><th scope=\"row\">Live words on calls</th><td class=\"n\">No</td><td>Yes</td><td>Yes</td></tr>"
+  },
+  "pricing_local_history": {
+    "design": "Your calls",
+    "today": "Your history"
+  },
+  "pricing_local_dictionary": {
+    "design": "Your notes",
+    "today": "Your dictionary"
+  },
+  "pricing_cloud_heading": {
+    "design": "Goes to the cloud, after your yes",
+    "today": "Goes to the cloud, once you sign in"
+  },
+  "pricing_call_sound": {
+    "design": "Turned into text on servers in the EU. We keep no recording.",
+    "today": "Sent to our speech service’s EU servers. We keep no recording."
+  },
+  "pricing_notes": {
+    "design": "Stored in the EU, encrypted.",
+    "today": "Stored in the EU. Backup copies can be elsewhere."
+  },
+  "pricing_ai_text": {
+    "design": "Only what the job needs. Not kept, not used for training.",
+    "today": "Only what the job needs. Read by AI services in the United States."
+  },
+  "pricing_cloud_last": {
+    "design": "The cloud starts only after you say yes. Deepgram, which hears the calls, and Supabase, which keeps the data in the EU, are audited for SOC 2 Type 2.",
+    "today": "Calls and AI need an account. Deepgram, which hears the calls, and Supabase, which keeps the data, are audited for SOC 2 Type 2."
   }
 }

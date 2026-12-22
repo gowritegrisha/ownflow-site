@@ -57,90 +57,57 @@ What's stored, and for how long, is in the [privacy notice](https://ownflow.ai/p
 
 Source: https://ownflow.ai/pricing.html
 
-# Pricing
-
-Dictation is free on every plan. Pay for meeting hours and full history. Monthly, cancel any time.
+# Say it once. Choose how far it goes.
 
 ## Free
 
-Dictation for everyone.
+€0
 
-€0 forever
+In any app on your Mac, no limit
 
-[Download for free](https://ownflow.ai/download.html)
+Say which languages you speak, and it picks a speech model that fits
 
-Unlimited dictation, On your Mac, with no account needed
+Works without internet
 
-- Meeting history from the last 30 days
-- Connect your own AI (MCP), last 30 days
+Local, no account, no card
 
-No card, nothing to cancel.
+[Download for Mac](https://ownflow.ai/download.html)
 
 ## Pro
 
-For one person with a few calls a week.
+€18 a month
 
-€15 per month, VAT included
+Writes it for you, and remembers your calls.
 
-[Download for free](https://ownflow.ai/download.html)
+- Select any text and pick how it should sound
+- Notes and next steps after every call
+- Help while you are still on the call
+- Ask across all your calls
+- Every answer shows the call it came from
 
-6 h of meetings a month in cloud quality
+## Max
 
-- Everything in Free
-- Full meeting history, kept while you're subscribed
-- Meeting transcripts and notes
-- Follow-up drafts and AI briefs
-- In-call help, screen questions and assist chat
-- Ask across all your meetings
-- Dictation cleanup and rewrite
+€69 a month
 
-On Free the app shows your last 30 days. Pro keeps your full history for as long as you're subscribed. Dictation has no limit on any plan.
+## Before you pay
 
-## Compare plans
+Payments aren’t open yet, so nothing is charged.
 
-|  | Free | Pro |
-|---|---|---|
-| Dictation in any Mac app | Unlimited | Unlimited |
-| Dictation cleanup and rewrite | No | Yes |
-| Meetings in cloud quality | No | 6 h a month |
-| Meeting transcripts and notes, with no bot in the call | No | Yes |
-| In-call help, screen questions and assist chat | No | Yes |
-| Follow-up drafts and AI briefs | No | Yes |
-| Ask across all your meetings | No | Yes |
-| Meeting history in the app | Last 30 days | Full, while subscribed |
-| Connect your own AI (MCP) | Last 30 days | Full history |
-| Monthly, cancel any time | No | Yes |
+VAT included, cancel any time
 
-Euro prices include VAT. Dollar prices are plus US sales tax where it applies. We sell in the EU and the US. You can cancel any time and keep the plan to the end of the paid month. The first payment is refunded in full if you ask within 14 days. Details are in the [terms](https://ownflow.ai/terms.html); what each feature stores, and for how long, is in the [privacy notice](https://ownflow.ai/privacy.html).
+Euro prices include VAT. Dollar prices are plus US sales tax where it applies.
 
-## Questions
+Any time. You keep the plan to the end of the paid month.
 
-### What happens at the limit?
+Ask within 14 days and the first payment comes back in full.
 
-We never stop a meeting part-way. If a call runs past your hours, it finishes and you still get the notes. If Pro's 6 hours run out before the month ends, new hours come with the next month. Dictation has no limit on any plan.
+A call never stops part-way. New hours come with the next month.
 
-### What happens to my notes after 30 days on Free?
+We sell in the EU and the US.
 
-The app shows your last 30 days on Free. Pro keeps your full history for as long as you're subscribed.
+Calls and AI need an account.
 
-### How do I buy Pro?
-
-Download Ownflow and start in the Mac app. Buying Pro signs you in with Google: use the same Google account as in the Mac app, so Pro lands on your account. Payment runs through Stripe.
-
-### Can I cancel? Do you refund?
-
-Cancel any time. You keep the plan to the end of the paid month. The first payment is refunded in full if you ask within 14 days.
-
-### Does a bot join my calls? What leaves my Mac?
-
-Not unless you invite one. Recording from your Mac adds no bot to the call. Ownflow's own meeting bot, in testing for Google Meet, joins only when you invite it and choose it for that call, whether or not you attend the call. Dictation audio never leaves your Mac. For meetings recorded on your Mac, the audio is sent to be transcribed and isn't stored as a file, and the transcript and notes are stored with your account. The details are in the [privacy notice](https://ownflow.ai/privacy.html).
-
-### Is there an iPhone app?
-
-Not yet. iPhone is coming soon.
-
-Apple silicon, macOS 14.4 or later. iPhone is coming soon.
-
+Read the [terms](https://ownflow.ai/terms.html) and the [privacy notice](https://ownflow.ai/privacy.html).
 
 ---
 

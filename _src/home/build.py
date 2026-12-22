@@ -1,7 +1,7 @@
-# Build the home page: python3 -I _src/home/build.py [out_dir] [--lines=design|today]
-# Writes index.html, home-v4.css and home-v4.js (to the repo root unless out_dir is given), and sets the one sentence of
-# download.html that goes with them. The output is committed,
-# because GitHub Pages publishes this repo as it is. A second run changes nothing.
+# Build the home and pricing pages: python3 -I _src/home/build.py [out_dir] [--lines=design|today]
+# Writes index.html, home-v4.css and home-v4.js from this folder, and pricing.html, pricing-v2.css and pricing-v2.js from
+# _src/pricing (to the repo root unless out_dir is given), and sets the one sentence of download.html that goes with them.
+# The output is committed, because GitHub Pages publishes this repo as it is. A second run changes nothing.
 #
 # The older home.css and home.js stay in the repo root as they are: a visitor's cached index.html may still ask for
 # them, and they make a quick rollback. Nothing builds them any more.
@@ -12,17 +12,18 @@ import sys
 
 SRC = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(SRC))
+PRICING = os.path.join(os.path.dirname(SRC), 'pricing')
 ARGS = [a for a in sys.argv[1:] if not a.startswith('--lines=')]
 OUT = ARGS[0] if ARGS else ROOT
 
-# The lines about calls and recordings have two wordings, in lines.json: 'design' is the approved page's, 'today'
+# The lines about calls, recordings and data have two wordings, in lines.json: 'design' is the approved page's, 'today'
 # describes the app as it is released now. The last word here is the one published; --lines=design builds the other
 # once, without editing this file.
 LINES = next((a[len('--lines='):] for a in sys.argv[1:] if a.startswith('--lines=')), 'today')
 
 
-def read(name):
-    with open(os.path.join(SRC, name), encoding='utf-8') as f:
+def read(name, folder=SRC):
+    with open(os.path.join(folder, name), encoding='utf-8') as f:
         return f.read()
 
 
@@ -71,6 +72,12 @@ for built in (page, script):
     left = re.findall(r'\{\{\w+\}\}|\[\[[a-z]+ [^\]]+\]\]', built)
     assert not left, left
 
+# the pricing page: <!--@name--> takes _src/pricing/name.html, and its data lines come from the same lines.json
+pricing = re.sub(r'<!--@([\w-]+)-->', lambda m: read(m.group(1) + '.html', PRICING).rstrip('\n'), read('page.src.html', PRICING))
+pricing = lines(pricing)
+left = re.findall(r'\{\{\w+\}\}|<!--@[\w-]+-->', pricing)
+assert not left, left
+
 # download.html is written by hand, so only its sentence is set, whichever wording it holds
 with open(os.path.join(ROOT, 'download.html'), encoding='utf-8') as f:
     download = f.read()
@@ -83,3 +90,6 @@ write('download.html', download)
 write('index.html', page)
 write('home-v4.css', read('v4.css'))
 write('home-v4.js', script)
+write('pricing.html', pricing)
+write('pricing-v2.css', read('pricing.css', PRICING))
+write('pricing-v2.js', read('pricing.js', PRICING))
