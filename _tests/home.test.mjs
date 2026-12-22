@@ -289,6 +289,13 @@ describe("the home page's files", () => {
     for (const clause of clauses(sentences)) assert.ok(page.includes(clause), `llms-full.txt: "${clause}" is not on the page`);
   });
 
+  test("download, meetings and connect-ai say of the iPhone what Home says", () => {
+    for (const page of ["download.html", "meetings.html", "connect-ai.html"]) {
+      assert.match(read(page), /Also on your iPhone, as a keyboard\./, page);
+      assert.doesNotMatch(read(page), /iPhone is coming soon/, page);
+    }
+  });
+
   test("the sitemap carries the date of this page", () => {
     assert.match(read("sitemap.xml"), /<loc>https:\/\/ownflow\.ai\/<\/loc>\s*<lastmod>2026-12-22<\/lastmod>/);
   });
