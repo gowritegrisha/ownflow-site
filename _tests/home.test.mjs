@@ -384,52 +384,62 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
   });
 
   // The checks above store "denied" before they look at the page. These start with nothing stored, as a first visit does.
-  test("a first visit: the banner waits for the first section, and Tab, a screen reader, an anchor and the footer get it", async () => {
-    const banner = () =>
-      page.js(`(() => {
-        const b = document.querySelector("[data-analytics-banner]");
-        const style = getComputedStyle(b);
-        return { opacity: style.opacity, wait: b.classList.contains("analytics-banner-wait"), visibility: style.visibility, display: style.display,
-          hidden: b.closest("[aria-hidden]") !== null, afterSkip: b.previousElementSibling?.classList.contains("skip") === true,
-          stored: Object.keys(localStorage).length };
-      })()`);
+  test("a first visit: the banner waits until the five jobs are above the screen, and covers nothing in them", async () => {
+    const BANNER = "document.querySelector('[data-analytics-banner]')";
+    const state = () =>
+      page.js(`(() => { const b = ${BANNER}, s = getComputedStyle(b);
+        return { opacity: s.opacity, tree: s.visibility === "visible" && s.display !== "none" && b.closest("[aria-hidden]") === null,
+          afterSkip: b.previousElementSibling?.classList.contains("skip") === true, stored: Object.keys(localStorage).length } })()`);
+    const shows = () => page.until(`${BANNER} && getComputedStyle(${BANNER}).opacity === '1'`);
+    const hidden = () => page.until(`${BANNER} && getComputedStyle(${BANNER}).opacity === '0'`);
+    const to = (id) => page.js(`window.scrollTo({ top: document.getElementById('${id}').getBoundingClientRect().top + scrollY, behavior: 'instant' })`);
+    const top = () => page.js("window.scrollTo({ top: 0, behavior: 'instant' })");
+    const openFresh = async (address) => {
+      await clear();
+      await page.open(`${base}/${address}`);
+      assert.ok(await page.until(BANNER), `${address}: banner`);
+    };
     try {
-      for (const [width, height] of [[1440, 900], [390, 664]]) {
+      for (const [width, height] of [[1440, 900], [1280, 700], [768, 1024], [390, 664]]) {
+        const size = `${width}x${height}`;
         await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 500 });
-        await clear();
-        await page.open(`${base}/`);
-        assert.ok(await page.until("document.querySelector('[data-analytics-banner]')"), "banner");
-        await page.wait(600);
-        let state = await banner();
-        assert.equal(state.opacity, "0", `${width}: the hero is uncovered`);
-        assert.equal(state.stored, 0, "nothing is stored while it waits");
+        await openFresh("");
+        await page.wait(500);
+        const at = await state();
+        assert.equal(at.opacity, "0", `${size}: the hero is uncovered`);
+        assert.equal(at.stored, 0, "nothing is stored while it waits");
         // a screen reader finds it: in the tree, before main, right after the skip link
-        assert.ok(state.visibility === "visible" && state.display !== "none" && !state.hidden && state.afterSkip, `${width}: in the accessibility tree`);
-        // the first section scrolls off the screen: the banner shows
-        await page.js("window.scrollTo({ top: document.getElementById('top').getBoundingClientRect().bottom + scrollY + 40, behavior: 'instant' })");
-        assert.ok(await page.until("getComputedStyle(document.querySelector('[data-analytics-banner]')).opacity === '1'"), `${width}: shown after the first section`);
-        // and the first section is not enough on its own: part of it still on screen keeps it away
-        await page.js("window.scrollTo({ top: 0, behavior: 'instant' })");
-        await page.wait(300);
-        assert.equal((await banner()).opacity, "1", "it stays once shown");
-        // a page opened at an anchor below the first section asks at once
-        for (const hash of ["#jobs", "#dictation", "#meetings", "#agents", "#iphone", "#price", "#close"]) {
-          await clear();
-          await page.open(`${base}/${hash}`);
-          assert.ok(
-            await page.until("document.querySelector('[data-analytics-banner]') && getComputedStyle(document.querySelector('[data-analytics-banner]')).opacity === '1'"),
-            `${width}: shown at once at ${hash}`
-          );
+        assert.ok(at.tree && at.afterSkip, `${size}: in the accessibility tree`);
+        for (let n = 0; n < JOBS.length; n++) {
+          await scene(n);
+          await page.wait(100);
+          assert.equal((await state()).opacity, "0", `${size}: scene ${n} is uncovered`);
+        }
+        await to("agents");
+        assert.ok(await shows(), `${size}: it asks once the jobs are above the screen`);
+        assert.equal((await state()).stored, 0, "and nothing is stored until an answer");
+        // someone who scrolls back up into the jobs or the hero is not covered either
+        await scene(2);
+        assert.ok(await hidden(), `${size}: it steps aside for the jobs`);
+        await top();
+        await page.wait(100);
+        assert.equal((await state()).opacity, "0", `${size}: and for the hero`);
+        for (const hash of ["#agents", "#iphone", "#price", "#close"]) {
+          await openFresh(hash);
+          assert.ok(await shows(), `${size}: asked at once at ${hash}`);
+        }
+        for (const hash of ["#jobs", ...JOBS.map((job) => `#${job}`)]) {
+          await openFresh(hash);
+          await page.wait(500);
+          assert.equal((await state()).opacity, "0", `${size}: waits at ${hash}`);
         }
       }
     } finally {
       await page.send("Emulation.clearDeviceMetricsOverride");
     }
     // Tab: real key presses go to the skip link, then into the banner, which shows when it has focus and which has both buttons
-    await clear();
-    await page.open(`${base}/`);
-    assert.ok(await page.until("document.querySelector('[data-analytics-banner]')"));
-    assert.equal((await banner()).opacity, "0");
+    await openFresh("");
+    assert.equal((await state()).opacity, "0");
     const tab = async () => {
       const key = { key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 };
       await page.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...key });
@@ -439,28 +449,25 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     assert.equal(await page.js("document.activeElement.classList.contains('skip')"), true, "the first Tab stop is the skip link");
     await tab();
     assert.equal(await page.js("document.activeElement.closest('[data-analytics-banner]') !== null"), true, "the second Tab stop is in the banner");
-    assert.equal((await banner()).opacity, "1", "focus inside shows it");
+    assert.equal((await state()).opacity, "1", "focus inside shows it");
     const reached = new Set();
     for (let i = 0; i < 6; i++) {
       reached.add(await page.js("document.activeElement.getAttribute('data-analytics-choice') || ''"));
       await tab();
     }
     assert.ok(reached.has("granted") && reached.has("denied"), `both buttons take Tab (${[...reached].join(", ")})`);
-    // the footer's Analytics button shows a waiting banner and moves focus into it
-    await clear();
-    await page.open(`${base}/`);
-    assert.ok(await page.until("document.querySelector('[data-analytics-banner]')"));
-    assert.equal((await banner()).opacity, "0");
+    // the footer's Analytics button shows a waiting banner for good: the visitor asked for it
+    await openFresh("");
     await page.js("document.querySelector('.analytics-footer-button').click()");
-    assert.equal((await banner()).opacity, "1");
+    assert.equal((await state()).opacity, "1");
     assert.equal(await page.js("document.activeElement.closest('[data-analytics-banner]') !== null"), true);
+    await page.js("document.activeElement.blur()");
+    await top();
+    await page.wait(100);
+    assert.equal((await state()).opacity, "1", "asked for, it stays");
     // other pages ask at once
-    await clear();
-    await page.open(`${base}/download.html`);
-    assert.ok(await page.until("document.querySelector('[data-analytics-banner]')"));
-    const other = await banner();
-    assert.equal(other.opacity, "1");
-    assert.equal(other.wait, false);
+    await openFresh("download.html");
+    assert.equal((await state()).opacity, "1");
     await page.js("localStorage.clear(); sessionStorage.clear()");
   });
 

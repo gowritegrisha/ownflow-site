@@ -29,7 +29,6 @@ const browser = wk ? await pw.webkit.launch() : await pw.chromium.launch({ chann
 const bad = [];
 let n = 0;
 const ok = (t, v, x = '') => { n++; if (!v) bad.push(t + ' ' + x); };
-const notes = [];
 // a page in its own context; the analytics choice is stored as "denied" unless the visit is a first one
 const page = async (w, h, x = {}, address = url) => {
   const { javaScriptEnabled = true, fresh = false, ...ctx } = x;
@@ -160,47 +159,48 @@ await Promise.all([[1440, 900], [390, 664]].map(async ([w, h]) => {
   await p.context().close();
 }));
 
-// A first visit: nothing is stored, so the analytics banner is asked for. It keeps off the hero, and then it shows.
-await Promise.all([[1440, 900], [768, 1024], [390, 844], [390, 664], [320, 640]].map(async ([w, h]) => {
+// A first visit: nothing is stored, so the analytics banner is asked for. It stays out of sight while the hero or any of
+// the five scenes is on screen, and asks once the jobs are above it.
+const opacity = p => p.evaluate(() => getComputedStyle(document.querySelector('[data-analytics-banner]')).opacity);
+await Promise.all([[1440, 900], [1280, 700], [768, 1024], [390, 844], [390, 664], [320, 640]].map(async ([w, h]) => {
   const p = await page(w, h, { fresh: true });
   await p.waitForTimeout(1200);
   const first = await p.evaluate(() => {
-    const b = document.querySelector('[data-analytics-banner]'), pill = document.querySelector('.hero .pill').getBoundingClientRect();
-    const s = getComputedStyle(b), at = document.elementFromPoint(pill.left + pill.width / 2, pill.top + pill.height / 2);
-    return { opacity: s.opacity, covers: b.contains(at), tree: s.visibility === 'visible' && s.display !== 'none', stored: Object.keys(localStorage).length };
+    const b = document.querySelector('[data-analytics-banner]'), s = getComputedStyle(b);
+    return { tree: s.visibility === 'visible' && s.display !== 'none', stored: Object.keys(localStorage).length };
   });
-  ok(`${w}x${h} first visit: the banner is in the page but invisible, the pill is free`, first.opacity === '0' && !first.covers && first.tree, JSON.stringify(first));
+  ok(`${w}x${h} first visit: the banner is in the page but invisible on the hero`, first.tree && await opacity(p) === '0');
   ok(`${w}x${h} first visit: nothing stored before an answer`, first.stored === 0, String(first.stored));
   await shot(p, `first-visit-${w}x${h}`);
-  await p.evaluate(() => scrollTo({ top: document.getElementById('top').getBoundingClientRect().bottom + scrollY + 40, behavior: 'instant' }));
-  ok(`${w}x${h} first visit: the banner shows once the hero has left`, await bannerShows(p));
-  // the spec accepts that an unanswered banner may cover the pill of the jobs: measured here, not judged
-  const over = [];
   for (let k = 0; k < 5; k++) {
     await toScene(p, k);
-    await p.waitForTimeout(500);
-    over.push(await p.evaluate(() => {
-      const b = document.querySelector('[data-analytics-banner]').getBoundingClientRect(), q = document.querySelector('.screen>.pill').getBoundingClientRect();
-      const x = Math.max(0, Math.min(b.right, q.right) - Math.max(b.left, q.left)), y = Math.max(0, Math.min(b.bottom, q.bottom) - Math.max(b.top, q.top));
-      return Math.round(100 * x * y / (q.width * q.height));
-    }));
+    await p.waitForTimeout(200);
+    ok(`${w}x${h} first visit: scene ${k} is uncovered`, await opacity(p) === '0');
   }
-  notes.push(`${w}x${h} share of the jobs pill under the unanswered banner, scenes 1 to 5: ${over.map(x => x + '%').join(' ')}`);
-  await shot(p, `banner-on-jobs-${w}x${h}`);
+  await p.evaluate(() => scrollTo({ top: document.getElementById('agents').getBoundingClientRect().top + scrollY, behavior: 'instant' }));
+  ok(`${w}x${h} first visit: the banner asks once the jobs are above the screen`, await bannerShows(p));
+  await shot(p, `first-visit-banner-${w}x${h}`);
+  await toScene(p, 4);
+  await p.waitForTimeout(200);
+  ok(`${w}x${h} first visit: scrolled back into the jobs, it steps aside`, await opacity(p) === '0');
   await p.context().close();
 }));
-{ // a first visit at an anchor below the hero asks at once, and Tab reaches a waiting banner
+{ // a first visit at an anchor below the jobs asks at once, at a job it waits, and Tab reaches a waiting banner
   const p = await page(1440, 900, { fresh: true }, url + '#price');
   ok('first visit at #price: the banner shows at once', await bannerShows(p));
   await p.context().close();
+  const q = await page(1440, 900, { fresh: true }, url + '#done');
+  await q.waitForTimeout(900);
+  ok('first visit at #done: the banner waits', await opacity(q) === '0');
+  await q.context().close();
   if (!wk) { // Safari tabs to links only with its keyboard setting on
-    const q = await page(1440, 900, { fresh: true });
-    await q.waitForTimeout(800);
-    await q.keyboard.press('Tab');
-    ok('the first Tab stop is the skip link, and it shows', await q.evaluate(() => { const e = document.activeElement; return e.classList.contains('skip') && e.getBoundingClientRect().left > 0; }));
-    await q.keyboard.press('Tab');
-    ok('first visit: the second Tab stop is in the banner, and it shows', await q.evaluate(() => !!document.activeElement.closest('[data-analytics-banner]') && getComputedStyle(document.querySelector('[data-analytics-banner]')).opacity === '1'));
-    await q.context().close();
+    const t = await page(1440, 900, { fresh: true });
+    await t.waitForTimeout(800);
+    await t.keyboard.press('Tab');
+    ok('the first Tab stop is the skip link, and it shows', await t.evaluate(() => { const e = document.activeElement; return e.classList.contains('skip') && e.getBoundingClientRect().left > 0; }));
+    await t.keyboard.press('Tab');
+    ok('first visit: the second Tab stop is in the banner, and it shows', await t.evaluate(() => !!document.activeElement.closest('[data-analytics-banner]')) && await opacity(t) === '1');
+    await t.context().close();
   }
 }
 
@@ -231,7 +231,6 @@ await Promise.all([1440, 768, 390].map(async w => {
 }
 ok('no lookbehind in the script', !/\(\?<[=!]/.test(builtJs));
 ok('no request off the site, no error answer and no error in the console', !bad.some(x => /^(\d+x\d+ (error|console)|network|http) /.test(x)));
-for (const line of notes) console.log(line);
 console.log('word', engine, n + ' checks', bad.length ? bad : 'all pass');
 await browser.close();
 process.exit(bad.length ? 1 : 0);

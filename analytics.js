@@ -13,7 +13,7 @@
  * - Otherwise a banner asks, with two equal buttons. PostHog loads only after
  *   "Allow". "Don't allow" is remembered and nothing loads.
  *   On the home page a first visit's banner waits, in the page but invisible,
- *   until the first section (#top) is off the screen. Tab or a screen reader
+ *   until the five jobs (#jobs) are above the screen. Tab or a screen reader
  *   reaches it at once, and it shows when it takes focus.
  * - After "Allow" PostHog also records heatmaps and a replay of the visit,
  *   with everything typed into a field hidden, and page speed. No heatmap, no
@@ -648,7 +648,7 @@
   --ab-wash: rgba(31, 31, 29, 0.06);
   box-shadow: 0 12px 32px rgba(31, 31, 29, 0.12);
 }
-/* The home page asks only once its first section has left the screen, so the banner does not cover the hero. It stays
+/* The home page asks only once the five jobs are above the screen, so the banner does not cover them. It stays
    in the page, where a screen reader and the Tab key reach it, and shows when it takes focus. */
 .analytics-banner-wait:not(:focus-within) {
   opacity: 0;
@@ -717,35 +717,36 @@
 
   let banner = null;
 
-  let heroWatch = null;
+  let jobsWatch = null;
+
+  function stopWatching() {
+    if (!jobsWatch) return;
+    window.removeEventListener("scroll", jobsWatch);
+    window.removeEventListener("resize", jobsWatch);
+    jobsWatch = null;
+  }
 
   function showWaitingBanner() {
-    if (heroWatch) heroWatch.disconnect();
-    heroWatch = null;
+    stopWatching();
     if (banner) banner.classList.remove("analytics-banner-wait");
   }
 
-  // On the home page the first visit's banner waits until the first section (#top) is off the screen. A page opened at
-  // an anchor below it, or a browser without IntersectionObserver, gets the banner at once. Nothing is counted or stored
-  // while it waits, as before.
-  function waitForHero() {
-    const hero = pageName() === "home" ? document.getElementById("top") : null;
-    if (!hero || !("IntersectionObserver" in window)) return false;
-    // The top 91 px of the screen do not count: an anchor link scrolls to 90 px under the top (scroll-padding-top), which
-    // leaves the last 90 px of #top on screen even though the visitor has moved on.
-    heroWatch = new IntersectionObserver(
-      (entries) => {
-        if (!entries[entries.length - 1].isIntersecting) showWaitingBanner();
-      },
-      { rootMargin: "-91px 0px 0px 0px" }
-    );
-    heroWatch.observe(hero);
-    return true;
+  // On the home page a first visit's banner shows only while the five jobs (#jobs) are above the screen, so it covers
+  // neither the hero nor any of their scenes, also for a visitor who scrolls back up. A page opened at an anchor below
+  // the jobs asks at once. Nothing is counted or stored while it waits, as before.
+  function waitForJobs() {
+    const jobs = pageName() === "home" ? document.getElementById("jobs") : null;
+    if (!jobs) return;
+    jobsWatch = () => {
+      if (banner) banner.classList.toggle("analytics-banner-wait", jobs.getBoundingClientRect().bottom > 1);
+    };
+    window.addEventListener("scroll", jobsWatch, { passive: true });
+    window.addEventListener("resize", jobsWatch);
+    jobsWatch();
   }
 
   function closeBanner(focusBack) {
-    if (heroWatch) heroWatch.disconnect();
-    heroWatch = null;
+    stopWatching();
     if (banner) banner.remove();
     banner = null;
     if (focusBack) focusBack.focus();
@@ -779,11 +780,9 @@
 
   function openBanner(focusBack, firstVisit) {
     if (banner) {
-      // Analytics in the footer: show the banner that is waiting.
-      if (banner.classList.contains("analytics-banner-wait")) {
-        showWaitingBanner();
-        banner.querySelector("button").focus();
-      }
+      // Analytics in the footer: the visitor asks for it, so it stays.
+      showWaitingBanner();
+      banner.querySelector("button").focus();
       return;
     }
     const current = readChoice();
@@ -792,7 +791,7 @@
     banner.setAttribute("role", "region");
     banner.setAttribute("aria-label", "Analytics choice");
     banner.setAttribute("data-analytics-banner", "");
-    if (firstVisit && waitForHero()) banner.classList.add("analytics-banner-wait");
+    if (firstVisit) waitForJobs();
 
     const text = document.createElement("p");
     text.textContent =

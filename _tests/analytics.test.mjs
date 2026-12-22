@@ -1694,16 +1694,21 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
       // The sentence names the footer's button.
       assert.equal(await page.js(`${FOOTER_BUTTON}.textContent`), "Analytics");
       // On a phone the hero offers "Send myself the Mac link" in place of Download for Mac, which is hidden there. The home
-      // page asks only once that hero has left the screen: until then the banner is invisible and a tap goes through it.
-      const { opacity, free } = await page.js(`(() => {
+      // page shows the banner only once the five jobs are above the screen, so the hero's button is never under it: not on
+      // the first screen, and not after the visitor has been further down and come back.
+      const hero = () => page.js(`(() => {
         const button = [...document.querySelectorAll('[data-cta-id=home-hero_download], [data-cta-id=home-hero_send_link]')]
           .find((el) => el.offsetWidth);
         const r = button.getBoundingClientRect();
         return { opacity: getComputedStyle(${BANNER}).opacity, free: [r.top + 3, r.top + r.height / 2, r.bottom - 3]
           .every((y) => button.contains(document.elementFromPoint(r.left + r.width / 2, y))) };
       })()`);
-      assert.equal(opacity, "0", "the banner is not there to see");
-      assert.ok(free, "the whole of the hero's button can be tapped");
+      assert.deepEqual(await hero(), { opacity: "0", free: true });
+      await page.js("window.scrollTo({ top: document.getElementById('agents').getBoundingClientRect().top + scrollY, behavior: 'instant' })");
+      assert.ok(await page.until(`getComputedStyle(${BANNER}).opacity === '1'`), "it asks past the jobs");
+      await page.js("window.scrollTo({ top: 0, behavior: 'instant' })");
+      assert.ok(await page.until(`getComputedStyle(${BANNER}).opacity === '0'`), "and steps aside again");
+      assert.deepEqual(await hero(), { opacity: "0", free: true });
     } finally {
       await page.send("Emulation.clearDeviceMetricsOverride");
     }
