@@ -648,7 +648,7 @@
   --ab-wash: rgba(31, 31, 29, 0.06);
   box-shadow: 0 12px 32px rgba(31, 31, 29, 0.12);
 }
-/* The home page asks only once its first section has left the screen, so the banner does not cover the race. It stays
+/* The home page asks only once its first section has left the screen, so the banner does not cover the hero. It stays
    in the page, where a screen reader and the Tab key reach it, and shows when it takes focus. */
 .analytics-banner-wait:not(:focus-within) {
   opacity: 0;
