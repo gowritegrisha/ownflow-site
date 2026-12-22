@@ -96,7 +96,33 @@ describe("the home page's files", () => {
     const out = fs.mkdtempSync(path.join(os.tmpdir(), "ownflow-home-build-"));
     try {
       execFileSync("python3", ["-I", path.join(ROOT, "_src/home/build.py"), out], { stdio: "pipe" });
-      for (const name of BUILT) assert.equal(fs.readFileSync(path.join(out, name), "utf8"), read(name), `${name}: rebuild it`);
+      for (const name of [...BUILT, "download.html"]) assert.equal(fs.readFileSync(path.join(out, name), "utf8"), read(name), `${name}: rebuild it`);
+    } finally {
+      fs.rmSync(out, { recursive: true, force: true });
+    }
+  });
+
+  test("the switch in the build changes the lines about calls and recordings, and nothing else", () => {
+    const lines = JSON.parse(read("_src/home/lines.json"));
+    assert.deepEqual(Object.keys(lines), ["free_line", "recordings_answer", "download_sign_in"]);
+    const out = fs.mkdtempSync(path.join(os.tmpdir(), "ownflow-home-lines-"));
+    try {
+      execFileSync("python3", ["-I", path.join(ROOT, "_src/home/build.py"), out, "--lines=design"], { stdio: "pipe" });
+      const built = (name) => fs.readFileSync(path.join(out, name), "utf8");
+      // with each sentence put back, what is left is the published build
+      for (const name of ["index.html", "download.html"]) {
+        let text = built(name);
+        for (const { design, today } of Object.values(lines)) text = text.split(design).join(today);
+        assert.equal(text, read(name), name);
+      }
+      for (const name of ["home-v4.css", "home-v4.js"]) assert.equal(built(name), read(name), name);
+      // the Free line is on the page and in the structured data
+      assert.equal(built("index.html").split(lines.free_line.design).length - 1, 2);
+      assert.ok(built("index.html").includes(lines.recordings_answer.design));
+      assert.ok(built("download.html").includes(lines.download_sign_in.design));
+      // what is published describes the app as it is released now
+      assert.equal(html.split(lines.free_line.today).length - 1, 2);
+      assert.ok(html.includes(lines.recordings_answer.today) && read("download.html").includes(lines.download_sign_in.today));
     } finally {
       fs.rmSync(out, { recursive: true, force: true });
     }

@@ -1,5 +1,6 @@
-# Build the home page: python3 -I _src/home/build.py [out_dir]
-# Writes index.html, home-v4.css and home-v4.js (to the repo root unless out_dir is given). The output is committed,
+# Build the home page: python3 -I _src/home/build.py [out_dir] [--lines=design|today]
+# Writes index.html, home-v4.css and home-v4.js (to the repo root unless out_dir is given), and sets the one sentence of
+# download.html that goes with them. The output is committed,
 # because GitHub Pages publishes this repo as it is. A second run changes nothing.
 #
 # The older home.css and home.js stay in the repo root as they are: a visitor's cached index.html may still ask for
@@ -10,7 +11,14 @@ import re
 import sys
 
 SRC = os.path.dirname(os.path.abspath(__file__))
-OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(SRC))
+ROOT = os.path.dirname(os.path.dirname(SRC))
+ARGS = [a for a in sys.argv[1:] if not a.startswith('--lines=')]
+OUT = ARGS[0] if ARGS else ROOT
+
+# The lines about calls and recordings have two wordings, in lines.json: 'design' is the approved page's, 'today'
+# describes the app as it is released now. The last word here is the one published; --lines=design builds the other
+# once, without editing this file.
+LINES = next((a[len('--lines='):] for a in sys.argv[1:] if a.startswith('--lines=')), 'today')
 
 
 def read(name):
@@ -39,6 +47,14 @@ def words(text):
     return ' '.join('<span style="--n:%d">%s</span>' % (n, word) for n, word in enumerate(text.split()))
 
 
+WORDS = json.loads(read('lines.json'))
+
+
+def lines(text):
+    # {{name}} is one of the lines with two wordings
+    return re.sub(r'\{\{(\w+)\}\}', lambda m: WORDS[m.group(1)][LINES], text)
+
+
 def icons(text):
     # [[i name]] is a line icon, [[d name]] only its path and [[s name colour]] a brand mark, all from icons.json
     text = re.sub(r'\[\[d (\w+)\]\]', lambda m: ICONS['ui'][m.group(1)], text)
@@ -48,13 +64,22 @@ def icons(text):
 
 # <!--@name--> in the page takes name.html; [[w a sentence]] wraps each word, so the script can reveal them in turn
 page = re.sub(r'<!--@([\w-]+)-->', lambda m: read(m.group(1) + '.html').rstrip('\n'), read('landing-v4.src.html'))
-page = icons(page)
+page = icons(lines(page))
 page = re.sub(r'\[\[w ([^\]]+)\]\]', lambda m: words(m.group(1)), page)
 script = icons(read('v4.js'))
 for built in (page, script):
     left = re.findall(r'\{\{\w+\}\}|\[\[[a-z]+ [^\]]+\]\]', built)
     assert not left, left
 
+# download.html is written by hand, so only its sentence is set, whichever wording it holds
+with open(os.path.join(ROOT, 'download.html'), encoding='utf-8') as f:
+    download = f.read()
+sentence = WORDS['download_sign_in']
+assert download.count(sentence['design']) + download.count(sentence['today']) == 1
+for wording in ('design', 'today'):
+    download = download.replace(sentence[wording], sentence[LINES])
+
+write('download.html', download)
 write('index.html', page)
 write('home-v4.css', read('v4.css'))
 write('home-v4.js', script)
