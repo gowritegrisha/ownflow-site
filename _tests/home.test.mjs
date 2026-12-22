@@ -1,5 +1,5 @@
-// The home page: static rules on the committed files, and consent in headless Chrome.
-// The page is built by _src/home/build.py; _src/home/tools/check-home.mjs checks how it looks and behaves.
+// The home page: static rules on the committed files, and its behaviour in headless Chrome.
+// The page is built by _src/home/build.py; _src/home/tools/check-home-v4.mjs checks how it looks in Chrome and WebKit.
 // Jekyll does not publish folders that start with "_", so this file is not on the site.
 
 import { after, before, describe, test } from "node:test";
@@ -16,16 +16,57 @@ import { CHROME, HAVE_CHROME, launchChrome } from "./chrome.mjs";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const read = (name) => fs.readFileSync(path.join(ROOT, name), "utf8");
-const BUILT = ["index.html", "home.css", "home.js"];
+const BUILT = ["index.html", "home-v4.css", "home-v4.js"];
+// the previous page's files, which stay for pages that visitors have cached and for a quick rollback
+const PREVIOUS = ["home.css", "home.js"];
 const html = read("index.html");
-const css = read("home.css");
-const js = read("home.js");
+const css = read("home-v4.css");
+const js = read("home-v4.js");
 const SOURCES = fs
   .readdirSync(path.join(ROOT, "_src/home"))
   .filter((name) => /\.(html|js)$/.test(name))
   .map((name) => `_src/home/${name}`);
 const SITE = "https://ownflow.ai/";
 const RELEASES = "https://github.com/gowritegrisha/ownflow-releases/releases/latest";
+const MAIL = "mailto:?subject=Ownflow%20for%20Mac&body=https%3A%2F%2Fownflow.ai%2Fdownload.html";
+const SECTIONS = ["top", "jobs", "agents", "iphone", "price", "close"];
+const JOBS = ["dictation", "rewrite", "meetings", "ask", "done"];
+// every link, button and summary of the page, in the order it has in the markup
+const CTA_IDS = [
+  "skip_link",
+  "header_jobs",
+  "header_price",
+  "header_log_in",
+  "header_download",
+  "header_send_link",
+  "hero_download",
+  "hero_send_link",
+  "hero_pause",
+  "jobs_dictation",
+  "jobs_rewrite",
+  "meetings_link",
+  "jobs_ask",
+  "jobs_done",
+  "connect_ai_link",
+  "iphone_replay",
+  "plan_free_download",
+  "plan_free_send_link",
+  "plan_compare",
+  "faq_sends_alone",
+  "faq_recordings",
+  "faq_consent",
+  "faq_languages",
+  "close_download",
+  "close_send_link",
+  "close_pause",
+  "pricing_link",
+  "footer_support",
+  "footer_changelog",
+  "footer_log_in",
+  "footer_privacy",
+  "footer_terms",
+  "footer_legal",
+].map((slot) => `home-${slot}`);
 
 // every start tag with its attributes, comments and scripts' text left out
 const tags = [...html.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<([a-z][a-z0-9-]*)\b((?:"[^"]*"|'[^']*'|[^<>"'])*)>/gi)].map(
@@ -35,9 +76,20 @@ const tags = [...html.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<([a-z][a-z0-9-]
   })
 );
 const meta = (key, value) => tags.find((t) => t.name === "meta" && t.attrs[key] === value)?.attrs.content;
-// the links whose text is exactly this
+// the links whose text is exactly this, an icon inside the link not counted
 const linksSaying = (label) =>
-  [...html.matchAll(/<a\b[^>]*\bhref="([^"]*)"[^>]*>([^<]*)<\/a>/g)].filter((m) => m[2].trim() === label).map((m) => m[1]);
+  [...html.matchAll(/<a\b[^>]*\bhref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)]
+    .filter((m) => m[2].replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim() === label)
+    .map((m) => m[1]);
+// what a visitor can read, lower case, with runs of spaces folded
+const visible = (source) =>
+  source
+    .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<svg[\s\S]*?<\/svg>/g, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;| /g, " ")
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+const clauses = (sentence) => sentence.toLowerCase().split(/[.,;]\s*/).map((c) => c.trim()).filter(Boolean);
 
 describe("the home page's files", () => {
   test("the committed files are what the sources build", () => {
@@ -50,9 +102,18 @@ describe("the home page's files", () => {
     }
   });
 
-  test("no draft mark, no logo tile and no Google Fonts", () => {
-    const marks = /Draft, |drawings with scripted|This drawing|landing v3|claude:search|lg-slot|data-logo|fonts\.googleapis|fonts\.gstatic/;
+  test("the previous home.css and home.js stay in place, and are still what their sources build", () => {
+    for (const name of PREVIOUS) assert.ok(fs.statSync(path.join(ROOT, name)).size > 10000, name);
+    // build.py no longer writes them; the sources are what they were built from
+    assert.equal(read("home.css"), read("_src/home/v3.css"), "home.css is v3.css");
+    assert.equal(read("home.js"), read("_src/home/core.js") + read("_src/home/v3.js"), "home.js is core.js and v3.js");
+    assert.doesNotMatch(html, /home\.(css|js)\b/, "the page uses the versioned files");
+  });
+
+  test("no draft mark, no logo tile, no Google Fonts and no label for what is coming", () => {
+    const marks = /Draft, |drawings with scripted|This drawing|landing v3|claude:search|lg-slot|data-logo|fonts\.googleapis|fonts\.gstatic|\{\{|\[\[[a-z]+ /;
     for (const name of BUILT) assert.doesNotMatch(read(name), marks, name);
+    assert.doesNotMatch(visible(html), /coming next|coming soon|soon on/);
   });
 
   test("nothing claims that a call's audio is never kept", () => {
@@ -64,14 +125,14 @@ describe("the home page's files", () => {
     assert.equal(tags.filter((t) => ["form", "input", "textarea", "select"].includes(t.name)).length, 0);
   });
 
-  test("nothing is loaded from another host", () => {
+  test("nothing is loaded from another host, and no data: address is used", () => {
     for (const t of tags) {
       if (t.attrs.src !== undefined) assert.doesNotMatch(t.attrs.src, /^(https?:)?\/\/|^data:/, `<${t.name} src>`);
-      if (t.name === "link" && t.attrs.rel !== "canonical") assert.doesNotMatch(t.attrs.href, /^(https?:)?\/\//, `<link ${t.attrs.rel}>`);
+      if (t.name === "link" && t.attrs.rel !== "canonical") assert.doesNotMatch(t.attrs.href, /^(https?:)?\/\/|^data:/, `<link ${t.attrs.rel}>`);
       const href = t.attrs.href;
-      if (t.name === "a" && /^(https?:)?\/\//.test(href)) assert.ok(href.startsWith(SITE) || href === RELEASES, href);
+      if (t.name === "a" && /^(https?:)?\/\//.test(href)) assert.equal(href, RELEASES, "the only link to another host");
     }
-    assert.doesNotMatch(css, /url\(\s*["']?(https?:)?\/\/|@import/);
+    assert.doesNotMatch(css, /url\(\s*["']?(https?:)?\/\/|url\(\s*["']?data:|@import/);
     assert.doesNotMatch(js, /\b(fetch\(|XMLHttpRequest|sendBeacon|WebSocket|localStorage|sessionStorage|indexedDB|document\.cookie|getUserMedia)/);
   });
 
@@ -87,17 +148,40 @@ describe("the home page's files", () => {
       if (file) assert.ok(fs.existsSync(path.join(ROOT, file)), `${target}: no such file`);
       else assert.ok(ids.has(anchor), `${target}: no such id`);
     }
-    for (const [, file] of css.matchAll(/url\(([^)#'"]+\.woff2)\)|url\(['"]([^'"#]+\.woff2)['"]\)/g))
-      if (file) assert.ok(fs.existsSync(path.join(ROOT, file)), file);
+    assert.ok(fs.existsSync(path.join(ROOT, "fonts/onest.woff2")));
     assert.match(css, /url\(fonts\/onest\.woff2\)/);
   });
 
-  test("every link and button has a home-<slot> id, and the six funnel ids stay in order, each on its target", () => {
+  test("every link from the other pages into this one finds its target", () => {
+    const ids = new Set(tags.map((t) => t.attrs.id).filter(Boolean));
+    const pages = ["account", "bot", "connect-ai", "download", "dpa", "legal", "meetings", "pricing", "privacy", "support", "terms", "billing/done"];
+    let found = 0;
+    for (const page of pages) {
+      for (const [, anchor] of read(`${page}.html`).matchAll(/href="(?:\.\.\/)?index\.html(?:#([\w-]+))?"/g)) {
+        found += 1;
+        if (anchor) assert.ok(ids.has(anchor), `${page}.html -> index.html#${anchor}`);
+      }
+    }
+    assert.ok(found >= 30, `${found} links`);
+    for (const anchor of ["dictation", "meetings"]) assert.ok(ids.has(anchor), anchor);
+  });
+
+  test("six sections, each counted, and nothing else in main", () => {
+    const main = html.match(/<main id="main">([\s\S]*)<\/main>/)[1];
+    const sections = tags.filter((t) => t.name === "section");
+    assert.deepEqual(sections.map((t) => t.attrs.id), SECTIONS);
+    for (const t of sections) assert.ok("data-section-view" in t.attrs, t.attrs.id);
+    assert.equal(main.replace(/<section\b[\s\S]*?<\/section>/g, "").trim(), "", "main holds only sections");
+    assert.match(html, /<body>\s*<a class="skip" href="#main"/, "the skip link comes first");
+    assert.deepEqual(tags.filter((t) => t.name === "nav").map((t) => t.attrs["aria-label"]), ["Main", "Footer"]);
+  });
+
+  test("every link, button and summary keeps its home-<slot> id, none twice", () => {
     const controls = tags.filter((t) => ["a", "button", "summary"].includes(t.name) || t.attrs.role === "button");
-    assert.ok(controls.length > 50);
-    for (const t of controls) assert.match(t.attrs["data-cta-id"] ?? "", /^home-[a-z0-9_]+$/, JSON.stringify(t.attrs));
-    const ids = controls.map((t) => t.attrs["data-cta-id"]);
-    assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), [], "no id twice");
+    assert.deepEqual(controls.map((t) => t.attrs["data-cta-id"]), CTA_IDS);
+  });
+
+  test("the six funnel ids keep the order and the targets of the earlier pages", () => {
     const funnel = [
       ["home-header_download", "download.html"],
       ["home-hero_download", "download.html"],
@@ -108,26 +192,30 @@ describe("the home page's files", () => {
     ];
     const names = funnel.map(([id]) => id);
     assert.deepEqual(
-      controls.filter((t) => names.includes(t.attrs["data-cta-id"])).map((t) => [t.attrs["data-cta-id"], t.attrs.href]),
+      tags.filter((t) => names.includes(t.attrs["data-cta-id"])).map((t) => [t.attrs["data-cta-id"], t.attrs.href]),
       funnel
     );
   });
 
-  test("download first: the buttons, Log in and the footer", () => {
+  test("the ways in and out: download, the Mac link by mail, Log in, Pricing, Pro, your AI, legal", () => {
+    assert.deepEqual(linksSaying("Download"), ["download.html"]);
     assert.deepEqual(linksSaying("Download for Mac"), ["download.html", "download.html", "download.html"]);
     assert.deepEqual(linksSaying("Log in"), ["account.html", "account.html"]);
+    assert.deepEqual(linksSaying("Compare plans"), ["pricing.html"]);
+    assert.deepEqual(linksSaying("Get the link"), [MAIL]);
+    // "Send myself the Mac link" opens a mail with the download page's address, and collects nothing
+    assert.deepEqual(linksSaying("Send myself the Mac link"), [MAIL, MAIL, MAIL]);
     for (const [label, target] of [
       ["Changelog", RELEASES],
+      ["Pricing", "pricing.html"],
       ["Support", "support.html"],
       ["Privacy", "privacy.html"],
       ["Terms", "terms.html"],
       ["Legal notice", "legal.html"],
-      ["privacy notice", "privacy.html"],
-      ["Set up your AI", "connect-ai.html"],
+      ["Connect your AI", "connect-ai.html"],
     ])
-      assert.ok(linksSaying(label).includes(target), `${label} -> ${target}`);
+      assert.deepEqual(linksSaying(label), [target], `${label} -> ${target}`);
     assert.deepEqual(linksSaying("Blog"), []);
-    assert.match(js, /https:\/\/ownflow\.ai\/download\.html/);
   });
 
   test("the footer's only ul is the Legal list, where analytics.js adds its button", () => {
@@ -140,27 +228,76 @@ describe("the home page's files", () => {
 
   test("title, description, canonical and the share image", () => {
     const title = html.match(/<title>([^<]*)<\/title>/)[1];
-    assert.equal(title, "Ownflow: type by voice, and get notes from every call");
+    assert.equal(title, "Ownflow. Just say the word");
     const description = meta("name", "description");
-    assert.ok(description.length > 60);
+    assert.equal(description, "One app that types for you, takes notes on your calls and gets the next steps done.");
     assert.equal(tags.find((t) => t.name === "link" && t.attrs.rel === "canonical").attrs.href, SITE);
     for (const value of [meta("property", "og:title"), meta("name", "twitter:title")]) assert.equal(value, title);
     for (const value of [meta("property", "og:description"), meta("name", "twitter:description")]) assert.equal(value, description);
-    assert.equal(meta("property", "og:image"), `${SITE}og.png`);
+    assert.equal(meta("property", "og:image"), `${SITE}og-word.png`);
+    assert.equal(meta("name", "twitter:image"), `${SITE}og-word.png`);
+    // the share picture is a file of its own, 1200 x 630, so the other pages keep og.png
+    const png = fs.readFileSync(path.join(ROOT, "og-word.png"));
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
     assert.equal(meta("property", "og:url"), SITE);
     assert.equal(meta("property", "og:image:width"), "1200");
     assert.equal(meta("property", "og:image:height"), "630");
-    assert.ok(meta("property", "og:image:alt"));
+    assert.equal(meta("property", "og:image:alt"), "Ownflow. Just say the word");
     assert.equal(meta("name", "twitter:card"), "summary_large_image");
+    // every sentence of the description is also on the page
+    for (const clause of clauses(description)) assert.ok(visible(html).includes(clause), `"${clause}" is not on the page`);
   });
 
-  test("structured data offers Free and Pro only, with no FAQ", () => {
+  test("the headings are the approved ones", () => {
+    const headings = [...html.matchAll(/<(h[12])\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => m[2].replace(/&nbsp;/g, " ").replace(/<[^>]*>/g, ""));
+    assert.deepEqual(headings, [
+      "Just say the word",
+      "We can’t read your mind yet.",
+      "And in your pocket.",
+      "Say it once. Choose how far it goes.",
+      "Say something.",
+    ]);
+  });
+
+  test("three plans, with the amounts in euros", () => {
+    const plans = [...html.matchAll(/<h3>(\w+)<\/h3><p>[^<]*<\/p><\/div><b>€(\d+)(<small>a month<\/small>)?<\/b>/g)].map((m) => [m[1], m[2], !!m[3]]);
+    assert.deepEqual(plans, [["Free", "0", false], ["Pro", "18", true], ["Max", "69", true]]);
+  });
+
+  test("structured data offers the three plans, and promises nothing the page does not say", () => {
     const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
     assert.deepEqual(blocks.map((b) => b["@type"]), ["SoftwareApplication", "Organization"]);
     const [app] = blocks;
-    assert.deepEqual(app.offers.map((o) => [o.name, o.price, o.priceCurrency]), [["Free", "0", "EUR"], ["Pro", "15", "EUR"]]);
+    assert.deepEqual(app.offers.map((o) => [o.name, o.price, o.priceCurrency]), [["Free", "0", "EUR"], ["Pro", "18", "EUR"], ["Max", "69", "EUR"]]);
+    assert.equal(app.image, `${SITE}og-word.png`, "the structured data names the same share picture as the page's tags");
     assert.match(app.downloadUrl, /\/releases\/latest\/download\/Ownflow-arm64\.dmg$/);
-    assert.doesNotMatch(JSON.stringify(blocks), /Business"|trial|coming soon|\b30\b/i);
+    assert.doesNotMatch(JSON.stringify(blocks), /Business"|trial|coming soon|\b30\b|iOS|iPhone/);
+    const page = visible(html);
+    for (const text of [app.description, ...app.offers.map((o) => o.description)])
+      for (const clause of clauses(text)) assert.ok(page.includes(clause), `structured data says "${clause}", the page does not`);
+  });
+
+  test("llms.txt and llms-full.txt say what the page says about the home page", () => {
+    const page = visible(html);
+    const bullet = read("llms.txt").match(/^- \[Home\]\(https:\/\/ownflow\.ai\/\): (.*)$/m)[1];
+    for (const clause of clauses(bullet)) assert.ok(page.includes(clause), `llms.txt: "${clause}" is not on the page`);
+    const full = read("llms-full.txt");
+    const [, heading, intro] = full.match(/Source: https:\/\/ownflow\.ai\/\n\n# (.+)\n\n(.+)\n/);
+    assert.equal(heading, "Just say the word");
+    // the last sentence of the intro is the system requirement, which the download page states
+    const sentences = intro.replace(/ Mac with Apple silicon, macOS 14\.4 or later\.$/, "");
+    for (const clause of clauses(sentences)) assert.ok(page.includes(clause), `llms-full.txt: "${clause}" is not on the page`);
+  });
+
+  test("download, meetings and connect-ai say of the iPhone what Home says", () => {
+    for (const page of ["download.html", "meetings.html", "connect-ai.html"]) {
+      assert.match(read(page), /Also on your iPhone, as a keyboard\./, page);
+      assert.doesNotMatch(read(page), /iPhone is coming soon/, page);
+    }
+  });
+
+  test("the sitemap carries the date of this page", () => {
+    assert.match(read("sitemap.xml"), /<loc>https:\/\/ownflow\.ai\/<\/loc>\s*<lastmod>2026-12-22<\/lastmod>/);
   });
 
   test("the three files weigh 70,000 bytes or less, gzipped", () => {
@@ -169,12 +306,13 @@ describe("the home page's files", () => {
   });
 });
 
-const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
+const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".webp": "image/webp", ".png": "image/png" };
 
-describe("consent on the home page", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, () => {
+describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, () => {
   let server;
   let base;
   let chrome;
+  let page;
   const requests = [];
 
   before(async () => {
@@ -188,10 +326,11 @@ describe("consent on the home page", { skip: HAVE_CHROME ? false : `no Chrome at
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     base = `http://127.0.0.1:${server.address().port}`;
     chrome = await launchChrome("ownflow-home-chrome-");
-    chrome.page.listeners.add((msg) => {
+    page = chrome.page;
+    page.listeners.add((msg) => {
       if (msg.method === "Network.requestWillBeSent") requests.push(msg.params.request.url);
     });
-    await chrome.page.send("Network.enable");
+    await page.send("Network.enable");
   });
 
   after(async () => {
@@ -200,9 +339,54 @@ describe("consent on the home page", { skip: HAVE_CHROME ? false : `no Chrome at
     server?.close();
   });
 
+  const clear = async () => {
+    await page.open(`${base}/`);
+    await page.js("localStorage.clear(); sessionStorage.clear()");
+    await page.open("about:blank"); // so that the next address is a new page, also when it differs only by its #anchor
+  };
+  // A visitor who already answered the banner, so that nothing sits over the page.
+  const answered = async (url = "/", { width = 1440, height = 900 } = {}) => {
+    await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 500 });
+    await clear();
+    await page.open(`${base}/`);
+    await page.js(`document.querySelector('[data-analytics-choice=denied]').click()`);
+    await page.open("about:blank");
+    await page.open(`${base}${url}`);
+  };
+  const reducedMotion = (on) =>
+    page.send("Emulation.setEmulatedMedia", { features: on ? [{ name: "prefers-reduced-motion", value: "reduce" }] : [] });
+  const scene = (n) =>
+    page.js(`(() => { const J = document.querySelector('.jobs'); window.scrollTo({ top: J.offsetTop + (J.offsetHeight - innerHeight) * (${n} + 0.5) / 5, behavior: 'instant' }) })()`);
+  const opened = () => page.js(`[...document.querySelectorAll('.desk')].findIndex((d) => d.classList.contains('on'))`);
+  const running = () => page.js(`document.getAnimations().filter((a) => a.playState === 'running').length`);
+  const phoneFrame = () => page.js(`[...document.querySelectorAll('.phone img')].findIndex((i) => i.classList.contains('on'))`);
+  // Where the scenes stand one below the other, the browser's own jump has to land on the scene, so a job's anchor
+  // stands where its scene does. A script that scrolled on load lost that race, and the visitor saw the top of the jobs.
+  const anchorsAtScenes = () =>
+    page.js(`[...document.querySelectorAll('.desk')].map((d, n) => Math.abs(document.getElementById(${JSON.stringify(JOBS)}[n]).getBoundingClientRect().top - d.getBoundingClientRect().top) <= 2)`);
+  const ALL_AT_SCENES = JOBS.map(() => true);
+  // Waits for the scroll to arrive, then looks again, so that a second scroll that moves the page away is seen.
+  const arrives = async (selector, message) => {
+    const there = `(() => { const r = document.querySelector('${selector}').getBoundingClientRect(); return r.top < innerHeight * 0.5 && r.bottom > innerHeight * 0.3 })()`;
+    assert.ok(await page.until(there, 8000), message);
+    await page.wait(700);
+    assert.ok(await page.js(there), `${message}, and the page stays there`);
+  };
+  // A real press of the left button at the element's centre, the way a visitor clicks, not el.click().
+  const press = async (selector) => {
+    const at = await page.js(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); e.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`);
+    await page.wait(100);
+    const after = await page.js(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`);
+    const spot = { ...at, ...after, button: "left", clickCount: 1 };
+    await page.send("Input.dispatchMouseEvent", { type: "mousePressed", ...spot });
+    await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...spot });
+  };
+
   test("the banner asks, nothing loads before an answer, and the footer can reopen it", async () => {
-    const { page } = chrome;
     const foreign = () => requests.filter((url) => !url.startsWith(`${base}/`) && !url.startsWith("data:"));
+    await page.send("Emulation.clearDeviceMetricsOverride");
+    await clear();
     await page.open(`${base}/`);
     assert.ok(await page.until("document.querySelector('[data-analytics-banner]')"), "banner");
     await page.js("window.scrollTo(0, document.documentElement.scrollHeight)");
@@ -221,5 +405,410 @@ describe("consent on the home page", { skip: HAVE_CHROME ? false : `no Chrome at
     assert.ok(await page.until("document.querySelector('[data-analytics-banner]')"), "banner again");
     assert.deepEqual(foreign(), []);
     assert.deepEqual(page.problems, []);
+  });
+
+  // The checks above store "denied" before they look at the page. These start with nothing stored, as a first visit does.
+  test("a first visit: the banner waits until the five jobs are above the screen, and covers nothing in them", async () => {
+    const BANNER = "document.querySelector('[data-analytics-banner]')";
+    const state = () =>
+      page.js(`(() => { const b = ${BANNER}, s = getComputedStyle(b);
+        return { opacity: s.opacity, tree: s.visibility === "visible" && s.display !== "none" && b.closest("[aria-hidden]") === null,
+          afterSkip: b.previousElementSibling?.classList.contains("skip") === true, stored: Object.keys(localStorage).length } })()`);
+    const shows = () => page.until(`${BANNER} && getComputedStyle(${BANNER}).opacity === '1'`);
+    const hidden = () => page.until(`${BANNER} && getComputedStyle(${BANNER}).opacity === '0'`);
+    const to = (id) => page.js(`window.scrollTo({ top: document.getElementById('${id}').getBoundingClientRect().top + scrollY, behavior: 'instant' })`);
+    const top = () => page.js("window.scrollTo({ top: 0, behavior: 'instant' })");
+    const openFresh = async (address) => {
+      await clear();
+      await page.open(`${base}/${address}`);
+      assert.ok(await page.until(BANNER), `${address}: banner`);
+    };
+    try {
+      for (const [width, height] of [[1440, 900], [1280, 700], [768, 1024], [390, 664]]) {
+        const size = `${width}x${height}`;
+        await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 500 });
+        await openFresh("");
+        await page.wait(500);
+        const at = await state();
+        assert.equal(at.opacity, "0", `${size}: the hero is uncovered`);
+        assert.equal(at.stored, 0, "nothing is stored while it waits");
+        // a screen reader finds it: in the tree, before main, right after the skip link
+        assert.ok(at.tree && at.afterSkip, `${size}: in the accessibility tree`);
+        for (let n = 0; n < JOBS.length; n++) {
+          await scene(n);
+          await page.wait(100);
+          assert.equal((await state()).opacity, "0", `${size}: scene ${n} is uncovered`);
+        }
+        await to("agents");
+        assert.ok(await shows(), `${size}: it asks once the jobs are above the screen`);
+        assert.equal((await state()).stored, 0, "and nothing is stored until an answer");
+        // someone who scrolls back up into the jobs or the hero is not covered either
+        await scene(2);
+        assert.ok(await hidden(), `${size}: it steps aside for the jobs`);
+        await top();
+        await page.wait(100);
+        assert.equal((await state()).opacity, "0", `${size}: and for the hero`);
+        for (const hash of ["#agents", "#iphone", "#price", "#close"]) {
+          await openFresh(hash);
+          assert.ok(await shows(), `${size}: asked at once at ${hash}`);
+        }
+        for (const hash of ["#jobs", ...JOBS.map((job) => `#${job}`)]) {
+          await openFresh(hash);
+          await page.wait(500);
+          assert.equal((await state()).opacity, "0", `${size}: waits at ${hash}`);
+        }
+      }
+    } finally {
+      await page.send("Emulation.clearDeviceMetricsOverride");
+    }
+    // Tab: real key presses go to the skip link, then into the banner, which shows when it has focus and which has both buttons
+    await openFresh("");
+    assert.equal((await state()).opacity, "0");
+    const tab = async () => {
+      const key = { key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 };
+      await page.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...key });
+      await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+    };
+    await tab();
+    assert.equal(await page.js("document.activeElement.classList.contains('skip')"), true, "the first Tab stop is the skip link");
+    await tab();
+    assert.equal(await page.js("document.activeElement.closest('[data-analytics-banner]') !== null"), true, "the second Tab stop is in the banner");
+    assert.equal((await state()).opacity, "1", "focus inside shows it");
+    const reached = new Set();
+    for (let i = 0; i < 6; i++) {
+      reached.add(await page.js("document.activeElement.getAttribute('data-analytics-choice') || ''"));
+      await tab();
+    }
+    assert.ok(reached.has("granted") && reached.has("denied"), `both buttons take Tab (${[...reached].join(", ")})`);
+    // the footer's Analytics button shows a waiting banner for good: the visitor asked for it
+    await openFresh("");
+    await page.js("document.querySelector('.analytics-footer-button').click()");
+    assert.equal((await state()).opacity, "1");
+    assert.equal(await page.js("document.activeElement.closest('[data-analytics-banner]') !== null"), true);
+    await page.js("document.activeElement.blur()");
+    await top();
+    await page.wait(100);
+    assert.equal((await state()).opacity, "1", "asked for, it stays");
+    // other pages ask at once
+    await openFresh("download.html");
+    assert.equal((await state()).opacity, "1");
+    await page.js("localStorage.clear(); sessionStorage.clear()");
+  });
+
+  test("all five scenes open by scrolling, by their links and by keyboard", async () => {
+    for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 664 }]) {
+      await answered("/", size);
+      for (let n = 0; n < JOBS.length; n++) {
+        await scene(n);
+        assert.ok(await page.until(`[...document.querySelectorAll('.desk')][${n}].classList.contains('on')`), `${size.width} scroll: scene ${n}`);
+      }
+      for (const [n, job] of JOBS.entries()) {
+        await answered("/", size);
+        await scene(0);
+        await page.js(`document.querySelector('.list a[href="#${job}"]').click()`);
+        assert.ok(await page.until(`[...document.querySelectorAll('.desk')][${n}].classList.contains('on')`, 6000), `${size.width} link: ${job}`);
+        await answered("/", size);
+        await scene(0);
+        await page.js(`document.querySelector('.list a[href="#${job}"]').focus()`);
+        const key = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" };
+        await page.send("Input.dispatchKeyEvent", { type: "keyDown", ...key });
+        await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+        assert.ok(await page.until(`[...document.querySelectorAll('.desk')][${n}].classList.contains('on')`, 6000), `${size.width} keyboard: ${job}`);
+      }
+    }
+    await page.send("Emulation.clearDeviceMetricsOverride");
+    assert.deepEqual(page.problems, []);
+  });
+
+  test("#dictation and #meetings from another page open their own scene", async () => {
+    for (const [job, n] of [["dictation", 0], ["meetings", 2]]) {
+      await answered(`/#${job}`);
+      assert.ok(await page.until(`[...document.querySelectorAll('.desk')][${n}].classList.contains('on')`, 6000), job);
+      await page.wait(600);
+      assert.equal(await opened(), n, job);
+    }
+    await page.send("Emulation.clearDeviceMetricsOverride");
+  });
+
+  test("with reduced motion or ?still=1, a job link and a job address still go to their scene", async () => {
+    try {
+      await reducedMotion(true);
+      await answered("/#meetings");
+      assert.deepEqual(await anchorsAtScenes(), ALL_AT_SCENES, "reduced motion");
+      await arrives("[data-job=meetings]", "the address opens the scene");
+      await answered("/");
+      await press('.list a[href="#done"]');
+      await arrives("[data-job=done]", "the link goes to the scene");
+    } finally {
+      await reducedMotion(false);
+    }
+    // here the scroll is smooth, and the address has to win every time
+    for (const job of ["ask", "done", "meetings", "ask"]) {
+      await answered(`/?still=1#${job}`);
+      assert.deepEqual(await anchorsAtScenes(), ALL_AT_SCENES, "?still=1");
+      await arrives(`[data-job=${job}]`, `?still=1#${job}`);
+    }
+    await page.send("Emulation.clearDeviceMetricsOverride");
+  });
+
+  test("Pause stops all motion: the hero, the close, every scene and the phone come to rest", async () => {
+    await answered("/");
+    const clock = () => page.js("document.getElementById('clk').textContent");
+    await page.wait(400);
+    const first = await clock();
+    assert.notEqual(await page.until(`document.getElementById('clk').textContent !== ${JSON.stringify(first)}`, 3000), false, "the hero moves");
+    await press("#hold");
+    assert.equal(await page.js("document.documentElement.classList.contains('hold')"), true);
+    assert.deepEqual(
+      await page.js("[...document.querySelectorAll('button.hold')].map((b) => b.getAttribute('aria-label'))"),
+      ["Play the animation", "Play the animation"],
+      "both buttons stop both"
+    );
+    const stopped = await clock();
+    await page.wait(1300);
+    assert.equal(await clock(), stopped, "the hero stands still");
+    // a scene opened while paused stands in its last frame, not half played and not empty
+    for (let n = 0; n < JOBS.length; n++) {
+      await scene(n);
+      await page.wait(200);
+      assert.equal(await opened(), n);
+      const rest = await page.js(`(() => { const d = [...document.querySelectorAll('.desk')][${n}];
+        return { faded: [...d.querySelectorAll('.wl span, .wd span, .oc, .d, .ap')].filter((e) => getComputedStyle(e).opacity !== '1').length } })()`);
+      assert.equal(rest.faded, 0, `scene ${n}: nothing is left out`);
+      assert.equal(await running(), 0, `scene ${n}: nothing runs`);
+    }
+    await page.js("document.querySelector('#phone').scrollIntoView({ block: 'center', behavior: 'instant' })");
+    await page.wait(1800);
+    assert.equal(await phoneFrame(), 4, "the phone stands on its last screen");
+    await page.wait(1000);
+    assert.equal(await phoneFrame(), 4, "and stays there");
+    assert.equal(await running(), 0);
+    // the close's button starts them again, and both say so
+    await press(".stop");
+    assert.equal(await page.js("document.documentElement.classList.contains('hold')"), false);
+    assert.deepEqual(
+      await page.js("[...document.querySelectorAll('button.hold')].map((b) => b.getAttribute('aria-label'))"),
+      ["Pause the animation", "Pause the animation"]
+    );
+    await page.send("Emulation.clearDeviceMetricsOverride");
+    assert.deepEqual(page.problems, []);
+  });
+
+  test("Pause while the phone is playing takes it to its last screen", async () => {
+    await answered("/");
+    await page.js("document.querySelector('#phone').scrollIntoView({ block: 'center', behavior: 'instant' })");
+    assert.ok(await page.until("document.querySelector('.phone img:nth-child(2).on') || document.querySelector('.phone img:nth-child(3).on')", 5000), "playing");
+    await page.js("document.querySelector('.stop').click()");
+    assert.equal(await phoneFrame(), 4);
+    await page.wait(2500);
+    assert.equal(await phoneFrame(), 4, "no timer moves it");
+    // "Show me again" is the visitor's own request and plays once, even while the rest is paused
+    await press("#again");
+    assert.equal(await phoneFrame(), 0);
+    assert.ok(await page.until("document.querySelector('.phone img:last-child').classList.contains('on')", 7000), "it ends on the last screen");
+    await page.send("Emulation.clearDeviceMetricsOverride");
+  });
+
+  // The pages behind the ways out sign visitors in and take payments through other hosts; the tests reach none of them.
+  const offline = async (walk) => {
+    await page.send("Network.setBlockedURLs", { urls: ["*cdn.jsdelivr.net*", "*supabase.co*", "*stripe.com*"] });
+    try {
+      await walk();
+    } finally {
+      await page.send("Network.setBlockedURLs", { urls: [] });
+      await page.send("Emulation.clearDeviceMetricsOverride");
+    }
+  };
+  const arrive = async (go) => {
+    const loaded = page.next("Page.loadEventFired");
+    await go();
+    await loaded;
+    await page.wait(200);
+    return page.js("({ path: location.pathname, hash: location.hash, heading: document.querySelector('h1, h2')?.textContent.trim() || '' })");
+  };
+
+  test("every way out of the page opens its page", async () => {
+    const ways = [
+      ["header_download", "/download.html"],
+      ["hero_download", "/download.html"],
+      ["plan_free_download", "/download.html"],
+      ["close_download", "/download.html"],
+      ["header_log_in", "/account.html"],
+      ["footer_log_in", "/account.html"],
+      ["plan_compare", "/pricing.html"],
+      ["pricing_link", "/pricing.html"],
+      ["connect_ai_link", "/connect-ai.html"],
+      ["footer_support", "/support.html"],
+      ["footer_privacy", "/privacy.html"],
+      ["footer_terms", "/terms.html"],
+      ["footer_legal", "/legal.html"],
+    ];
+    await offline(async () => {
+      for (const [slot, pathname] of ways) {
+        await answered("/");
+        const at = await arrive(() => press(`[data-cta-id=home-${slot}]`));
+        assert.equal(at.path, pathname, slot);
+        assert.ok(at.heading, `${pathname} has a heading`);
+      }
+    });
+  });
+
+  test("on a phone the buttons send the Mac link by mail, on a computer they download", async () => {
+    const shown = () => page.js(`[...document.querySelectorAll('.btn')].filter((e) => e.offsetWidth).map((e) => [e.textContent.trim(), e.getAttribute('href')])`);
+    const pro = ["Compare plans", "pricing.html"];
+    const link = ["Send myself the Mac link", MAIL];
+    const download = ["Download for Mac", "download.html"];
+    for (const width of [390, 600]) {
+      await answered("/", { width, height: 844 });
+      assert.deepEqual(await shown(), [["Get the link", MAIL], link, link, pro, link], `${width}`);
+    }
+    for (const width of [601, 1440]) {
+      await answered("/", { width, height: 900 });
+      assert.deepEqual(await shown(), [["Download", "download.html"], download, download, pro, download], `${width}`);
+    }
+    await page.send("Emulation.clearDeviceMetricsOverride");
+  });
+
+  test("from each of the other pages, the logo and Dictation or What it does come back to this one", async () => {
+    const pages = ["account", "bot", "connect-ai", "download", "dpa", "legal", "meetings", "privacy", "support", "terms", "billing/done"];
+    await offline(async () => {
+      await answered("/");
+      for (const name of pages) {
+        for (const [selector, hash] of [["a.mark", ""], ["nav a[href$='index.html#dictation']", "#dictation"]]) {
+          await page.open(`${base}/${name}.html`);
+          const at = await arrive(() => page.js(`document.querySelector(${JSON.stringify(selector)}).click()`));
+          assert.equal(at.path, "/index.html", `${name}: ${selector}`);
+          assert.equal(at.hash, hash, `${name}: ${selector}`);
+          if (hash) assert.ok(await page.until("[...document.querySelectorAll('.desk')][0].classList.contains('on')", 6000), `${name}: the scene is open`);
+        }
+      }
+      for (const [selector, hash] of [[".site-header a.logo", ""], [".site-header a[href='index.html#jobs']", "#jobs"]]) {
+        await page.open(`${base}/pricing.html`);
+        const at = await arrive(() => page.js(`document.querySelector(${JSON.stringify(selector)}).click()`));
+        assert.deepEqual([at.path, at.hash], ["/index.html", hash], `pricing: ${selector}`);
+      }
+    });
+  });
+
+  const stacked = () =>
+    page.js(`(() => { const d = [...document.querySelectorAll('.desk')];
+      return { desks: d.map((e) => getComputedStyle(e).opacity).join(''), oneBelowAnother: d.every((e, n) => n === 0 || e.getBoundingClientRect().top >= d[n - 1].getBoundingClientRect().bottom),
+        pill: getComputedStyle(document.querySelector('.screen>.pill')).display } })()`);
+  test("in a short window the five scenes stand one below the other, and nothing is cut off or covered", async () => {
+    const want = { desks: "11111", oneBelowAnother: true, pill: "none" };
+    for (const [width, height] of [[844, 390], [720, 450], [640, 400], [960, 600]]) {
+      await answered("/", { width, height });
+      assert.deepEqual(await stacked(), want, `${width}x${height}`);
+      const heading = await page.js(`(() => { const h = document.querySelector('#agents h2'); h.scrollIntoView({ block: 'center', behavior: 'instant' });
+        const r = h.getBoundingClientRect(); return h.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) })()`);
+      assert.ok(heading, `${width}x${height}: the next heading is not covered`);
+      assert.deepEqual(await anchorsAtScenes(), ALL_AT_SCENES, `${width}x${height}`);
+      await press('.list a[href="#meetings"]');
+      await arrives("[data-job=meetings]", `${width}x${height}: the link goes to its scene`);
+      await answered("/#done", { width, height });
+      await arrives("[data-job=done]", `${width}x${height}: the address opens its scene`);
+    }
+    // a phone turned after loading
+    await answered("/", { width: 390, height: 844 });
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 844, height: 390, deviceScaleFactor: 1, mobile: true });
+    assert.ok(await page.until("[...document.querySelectorAll('.desk')].every((e) => getComputedStyle(e).opacity === '1')", 4000), "turned: the scenes fade in");
+    assert.deepEqual(await stacked(), want, "turned");
+    assert.deepEqual(await anchorsAtScenes(), ALL_AT_SCENES, "turned");
+    // turned back: the anchors return to the section, where the scroll position picks the scene again
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    assert.ok(await page.until("!document.querySelector('.desk .at')", 4000), "turned back: no anchor left in a scene");
+    await page.js("window.scrollTo({ top: 0, behavior: 'instant' })");
+    await page.js(`document.querySelector('.list a[href="#done"]').click()`);
+    assert.ok(await page.until("[...document.querySelectorAll('.desk')][4].classList.contains('on')", 8000), "turned back: the link opens its scene");
+    await page.send("Emulation.clearDeviceMetricsOverride");
+    assert.deepEqual(page.problems, []);
+  });
+
+  test("if home-v4.js does not load, the page shows its content", async () => {
+    await page.send("Network.setBlockedURLs", { urls: ["*home-v4.js*"] });
+    try {
+      await answered("/");
+      assert.equal(await page.js("document.documentElement.classList.contains('js')"), false);
+      assert.deepEqual(await stacked(), { desks: "11111", oneBelowAnother: true, pill: "none" });
+      assert.equal(await page.js("[...document.querySelectorAll('.orb span')].every((e) => getComputedStyle(e).opacity === '1')"), true);
+    } finally {
+      await page.send("Network.setBlockedURLs", { urls: [] });
+      await page.send("Emulation.clearDeviceMetricsOverride");
+    }
+  });
+
+  test("the anchors of the page before this one lead to the nearest section", async () => {
+    for (const [anchor, section] of [["agent", "agents"], ["team", "price"], ["privacy", "price"], ["join", "close"], ["end", "close"]]) {
+      await answered(`/#${anchor}`);
+      assert.ok(await page.until(`(() => { const r = document.querySelector('#${section}').getBoundingClientRect(); return r.top < innerHeight * 0.6 && r.bottom > innerHeight * 0.3 })()`, 8000), `#${anchor} -> #${section}`);
+    }
+    await page.send("Emulation.clearDeviceMetricsOverride");
+  });
+
+  test("the hero draws and moves where the canvas has no roundRect, as in Safari before 16", async () => {
+    const { identifier } = await page.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: "delete CanvasRenderingContext2D.prototype.roundRect",
+    });
+    try {
+      await answered("/");
+      page.problems.length = 0;
+      const first = await page.js("document.getElementById('clk').textContent");
+      assert.ok(await page.until(`document.getElementById('clk').textContent !== ${JSON.stringify(first)}`, 3000), "the hero moves");
+      assert.deepEqual(page.problems, []);
+    } finally {
+      await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+      await page.send("Emulation.clearDeviceMetricsOverride");
+    }
+  });
+
+  test("the phone plays five screens when it comes into view, and Show me again plays them again", async () => {
+    await answered("/");
+    assert.equal(await phoneFrame(), 0);
+    await page.js("document.querySelector('#phone').scrollIntoView({ block: 'center', behavior: 'instant' })");
+    assert.ok(await page.until("document.querySelector('.phone img:last-child').classList.contains('on')", 8000), "the last screen");
+    await press("#again");
+    assert.equal(await phoneFrame(), 0, "it starts over");
+    assert.ok(await page.until("document.querySelector('.phone img:last-child').classList.contains('on')", 8000));
+    await page.send("Emulation.clearDeviceMetricsOverride");
+  });
+
+  // Without JavaScript, with reduced motion and with ?still=1 the page is its finished picture: the five scenes stand
+  // one below the other in their last frame, and the phone shows its last screen.
+  test("without JavaScript the page shows the finished picture, the same as ?still=1 and reduced motion", async () => {
+    const picture = () =>
+      page.js(`(() => {
+        const desks = [...document.querySelectorAll('.desk')];
+        const shown = (e) => getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none';
+        return {
+          js: document.documentElement.classList.contains('js'),
+          desks: desks.map((d) => getComputedStyle(d).opacity),
+          stacked: desks.every((d, n) => n === 0 || d.getBoundingClientRect().top >= desks[n - 1].getBoundingClientRect().bottom),
+          faded: [...document.querySelectorAll('.desk .wl span, .desk .wd span, .desk .oc, .desk .d, .desk .ap, .orb span')].filter((e) => getComputedStyle(e).opacity !== '1').length,
+          phone: [...document.querySelectorAll('.phone img')].map((i) => shown(i)),
+          controls: [...document.querySelectorAll('#hold, .stop, .again')].filter((e) => e.offsetWidth).length,
+        };
+      })()`);
+    const want = { js: false, desks: ["1", "1", "1", "1", "1"], stacked: true, faded: 0, phone: [false, false, false, false, true], controls: 0 };
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await clear();
+    await page.send("Emulation.setScriptExecutionDisabled", { value: true });
+    try {
+      await page.open(`${base}/`);
+      assert.deepEqual(await picture(), want, "no JavaScript");
+    } finally {
+      await page.send("Emulation.setScriptExecutionDisabled", { value: false });
+    }
+    await answered("/?still=1");
+    assert.deepEqual(await picture(), want, "?still=1");
+    assert.equal(await running(), 0);
+    try {
+      await reducedMotion(true);
+      await answered("/");
+      assert.deepEqual(await picture(), want, "reduced motion");
+      assert.equal(await running(), 0);
+    } finally {
+      await reducedMotion(false);
+    }
+    await page.send("Emulation.clearDeviceMetricsOverride");
   });
 });

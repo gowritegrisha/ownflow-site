@@ -748,7 +748,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     );
     assert.ok(made.length >= 9, `${made.length} found`);
     for (const call of made) assert.match(call, /"data-cta-id"/, call.slice(0, 100));
-    for (const name of ["_src/home/v3.js", "_src/home/core.js", "home.js"]) {
+    for (const name of ["_src/home/v4.js", "home-v4.js", "_src/home/v3.js", "_src/home/core.js", "home.js"]) {
       for (const [tag] of fs.readFileSync(path.join(SITE, name), "utf8").matchAll(/<(a|button)[ >][^']*'?[^>]*>/g)) {
         assert.match(tag, /data-cta-id=/, `${name}: ${tag}`);
       }
@@ -802,6 +802,31 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     await page.js(middle("pricing-header_download"));
     await page.js(middle("pricing-currency_usd"));
     assert.deepEqual((await captured("cta_click")).map((c) => c[2].cta_id), ["pricing-header_download"]);
+  });
+
+  test("on the pricing page one click sends one event with its id, and no section is reported", async () => {
+    await fresh();
+    await allowOn(`${base}/on/pricing.html`);
+    await page.js(NO_NAVIGATION);
+    const clicked = [
+      "pricing-currency_usd",
+      "pricing-pro_checkout",
+      "pricing-pro_note_download",
+      "pricing-max_checkout",
+      "pricing-max_note_write",
+      "pricing-write_bullet_points",
+      "pricing-data_cloud",
+      "pricing-compare",
+    ];
+    for (const id of clicked) await page.js(`document.querySelector('[data-cta-id=${id}]').click()`);
+    assert.deepEqual((await captured("cta_click")).map((c) => c[2].cta_id), clicked);
+    // privacy.html names section views only for the home page
+    for (const id of ["plans", "included", "max", "compare", "data"]) {
+      await page.js(`document.getElementById('${id}').scrollIntoView({ block: 'start', behavior: 'instant' })`);
+      await page.wait(150);
+    }
+    assert.deepEqual(await captured("section_view"), []);
+    assert.deepEqual(page.problems, []);
   });
 
   test("an invoice link sends its host and never its address", async () => {
@@ -1693,11 +1718,22 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
       assert.match(await page.js(`${BANNER}.textContent`), /Change it later under Analytics\./);
       // The sentence names the footer's button.
       assert.equal(await page.js(`${FOOTER_BUTTON}.textContent`), "Analytics");
-      const { button, banner } = await page.js(`({
-        button: document.querySelector('[data-cta-id=home-hero_download]').getBoundingClientRect().bottom,
-        banner: ${BANNER}.getBoundingClientRect().top,
-      })`);
-      assert.ok(button > 0 && button <= banner, `Download ends at ${button}, the banner starts at ${banner}`);
+      // On a phone the hero offers "Send myself the Mac link" in place of Download for Mac, which is hidden there. The home
+      // page shows the banner only once the five jobs are above the screen, so the hero's button is never under it: not on
+      // the first screen, and not after the visitor has been further down and come back.
+      const hero = () => page.js(`(() => {
+        const button = [...document.querySelectorAll('[data-cta-id=home-hero_download], [data-cta-id=home-hero_send_link]')]
+          .find((el) => el.offsetWidth);
+        const r = button.getBoundingClientRect();
+        return { opacity: getComputedStyle(${BANNER}).opacity, free: [r.top + 3, r.top + r.height / 2, r.bottom - 3]
+          .every((y) => button.contains(document.elementFromPoint(r.left + r.width / 2, y))) };
+      })()`);
+      assert.deepEqual(await hero(), { opacity: "0", free: true });
+      await page.js("window.scrollTo({ top: document.getElementById('agents').getBoundingClientRect().top + scrollY, behavior: 'instant' })");
+      assert.ok(await page.until(`getComputedStyle(${BANNER}).opacity === '1'`), "it asks past the jobs");
+      await page.js("window.scrollTo({ top: 0, behavior: 'instant' })");
+      assert.ok(await page.until(`getComputedStyle(${BANNER}).opacity === '0'`), "and steps aside again");
+      assert.deepEqual(await hero(), { opacity: "0", free: true });
     } finally {
       await page.send("Emulation.clearDeviceMetricsOverride");
     }
@@ -1709,7 +1745,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     // billing.js reads these before analytics.js takes them out of the address.
     const signIn = ["code", "error", "error_description"];
     const read = new Set();
-    for (const name of ["analytics.js", "billing.js", "site.js", "contact.js", "legal.js", "_src/home/v3.js", "_src/home/core.js"]) {
+    for (const name of ["analytics.js", "billing.js", "site.js", "contact.js", "legal.js", "_src/home/v4.js", "_src/home/v3.js", "_src/home/core.js"]) {
       const script = fs.readFileSync(path.join(SITE, name), "utf8");
       for (const [, param] of script.matchAll(/(?:searchParams\.get|URLSearchParams\([^)]*\)\.get|OF\.param)\(\s*["']([^"']+)["']/g)) {
         read.add(param);
@@ -1793,17 +1829,57 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     }
   });
 
-  test("the home page demo's sentence control sends one event, by pointer and by keyboard", async () => {
+  test("a real click on each control of the home page, on whatever is under the pointer, sends exactly one event", async () => {
+    // el.click() in the test above is not a visitor's click: a click lands on the icon inside a button, and a handler that
+    // swaps the icon leaves that node off the page before analytics.js looks for the button around it.
+    try {
+      for (const size of [{ width: 1440, height: 900, mobile: false }, { width: 390, height: 844, mobile: true }]) {
+        await fresh();
+        await page.send("Emulation.setDeviceMetricsOverride", { ...size, deviceScaleFactor: 1 });
+        await allowOn(`${base}/on/index.html`);
+        await page.js(NO_NAVIGATION);
+        const ids = await page.js(`[...document.querySelectorAll('header a, main a, main button, main summary, footer a')]
+          .filter((e) => e.offsetWidth).map((e) => e.dataset.ctaId)`);
+        assert.equal(ids.length, size.mobile ? 25 : 28, `${size.width}: ${ids.length} controls`); // on a phone the header has one button
+        const sent = () => page.js(`window.__ph.calls.filter((c) => c[0] === "capture" && /_click$/.test(c[1])).map((c) => c[2].cta_id)`);
+        for (const id of ids) {
+          const at = `document.querySelector('[data-cta-id=${id}]')`;
+          await page.js(`(() => { const jobs = ${at}.closest('.jobs'); if (jobs) window.scrollTo({ top: jobs.offsetTop, behavior: "instant" });
+            else ${at}.scrollIntoView({ block: "center", behavior: "instant" }) })()`);
+          await page.wait(80);
+          const spot = await page.js(`(() => { const e = ${at}, r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+            return { x, y, reached: e.contains(document.elementFromPoint(x, y)) } })()`);
+          assert.ok(spot.reached, `${size.width} ${id}: something covers it`);
+          const before = (await sent()).length;
+          const press = { x: spot.x, y: spot.y, button: "left", clickCount: 1 };
+          await page.send("Input.dispatchMouseEvent", { type: "mousePressed", ...press });
+          await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...press });
+          assert.deepEqual((await sent()).slice(before), [id], `${size.width} ${id}`);
+        }
+      }
+    } finally {
+      await page.send("Emulation.clearDeviceMetricsOverride");
+    }
+  });
+
+  test("Enter and Space on a control of the home page send one event each", async () => {
     await fresh();
     await allowOn(`${base}/on/index.html`);
     await page.js(NO_NAVIGATION);
-    await page.js("document.querySelector('.rw-sel').click()");
-    await page.js("document.querySelector('.rw-sel').focus()");
-    const key = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 };
-    await page.send("Input.dispatchKeyEvent", { type: "keyDown", ...key });
-    await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
-    const sent = (await captured("cta_click")).map((c) => c[2].cta_id);
-    assert.deepEqual(sent, ["home-rewrite_demo_select", "home-rewrite_demo_select"]);
+    const sent = async () => (await captured("cta_click")).map((c) => c[2].cta_id);
+    const press = async (id, key) => {
+      await page.js(`document.querySelector('[data-cta-id=${id}]').focus()`);
+      await page.send("Input.dispatchKeyEvent", { type: "keyDown", ...key });
+      await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+    };
+    const enter = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" };
+    const space = { key: " ", code: "Space", windowsVirtualKeyCode: 32, text: " " };
+    await press("home-hero_pause", enter);
+    await press("home-hero_pause", space);
+    await press("home-faq_consent", enter);
+    await press("home-faq_consent", space);
+    await press("home-plan_compare", enter);
+    assert.deepEqual(await sent(), ["home-hero_pause", "home-hero_pause", "home-faq_consent", "home-faq_consent", "home-plan_compare"]);
   });
 
   test("the banner and both legal pages say the same about what the browser keeps, and recordings have their row", () => {

@@ -1,0 +1,19 @@
+// Serves the repo root on 127.0.0.1 for the checks: node _src/home/tools/serve-home.mjs [port]   (default 8090)
+// python3 -m http.server also works, but it drops connections when the checks open a dozen pages at once.
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".webp": "image/webp", ".png": "image/png", ".json": "application/json", ".txt": "text/plain", ".xml": "application/xml" };
+const port = Number(process.argv[2] || 8090);
+http
+  .createServer((req, res) => {
+    const name = decodeURIComponent(new URL(req.url, "http://x").pathname).slice(1) || "index.html";
+    const file = path.join(ROOT, path.normalize(`/${name}`));
+    if (!file.startsWith(ROOT) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return res.writeHead(404).end();
+    res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "cache-control": "no-store" });
+    res.end(fs.readFileSync(file));
+  })
+  .listen(port, "127.0.0.1", 1024, () => console.log(`http://127.0.0.1:${port}/`));

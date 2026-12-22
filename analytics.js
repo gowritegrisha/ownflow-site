@@ -12,6 +12,10 @@
  * - Do Not Track or Global Privacy Control on: never asked, never counted.
  * - Otherwise a banner asks, with two equal buttons. PostHog loads only after
  *   "Allow". "Don't allow" is remembered and nothing loads.
+ *   On the home and pricing pages a first visit's banner waits, in the page but
+ *   invisible, until the section it must not cover is above the screen: the
+ *   five jobs (#jobs) on the home page, the plans (#plans) on the pricing page.
+ *   Tab or a screen reader reaches it at once, and it shows when it takes focus.
  * - After "Allow" PostHog also records heatmaps and a replay of the visit,
  *   with everything typed into a field hidden, and page speed. No heatmap, no
  *   scroll depth and no replay on the pricing, account and checkout-done pages:
@@ -645,6 +649,12 @@
   --ab-wash: rgba(31, 31, 29, 0.06);
   box-shadow: 0 12px 32px rgba(31, 31, 29, 0.12);
 }
+/* The home and pricing pages ask only once the five jobs, or the plans, are above the screen, so the banner does not
+   cover them. It stays in the page, where a screen reader and the Tab key reach it, and shows when it takes focus. */
+.analytics-banner-wait:not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
+}
 .analytics-banner p {
   margin: 0 0 0.75rem;
 }
@@ -708,7 +718,39 @@
 
   let banner = null;
 
+  let sectionWatch = null;
+
+  function stopWatching() {
+    if (!sectionWatch) return;
+    window.removeEventListener("scroll", sectionWatch);
+    window.removeEventListener("resize", sectionWatch);
+    sectionWatch = null;
+  }
+
+  function showWaitingBanner() {
+    stopWatching();
+    if (banner) banner.classList.remove("analytics-banner-wait");
+  }
+
+  // A first visit's banner shows only while this section of the page is above the screen: the five jobs on the home page,
+  // the plans and their prices on the pricing page. So it covers neither that section nor what stands over it, also for a
+  // visitor who scrolls back up. A page opened at an anchor below the section asks at once. Nothing is counted or stored
+  // while it waits, as before.
+  const BANNER_WAITS_FOR = { home: "jobs", pricing: "plans" };
+
+  function waitForSection() {
+    const section = document.getElementById(BANNER_WAITS_FOR[pageName()]);
+    if (!section) return;
+    sectionWatch = () => {
+      if (banner) banner.classList.toggle("analytics-banner-wait", section.getBoundingClientRect().bottom > 1);
+    };
+    window.addEventListener("scroll", sectionWatch, { passive: true });
+    window.addEventListener("resize", sectionWatch);
+    sectionWatch();
+  }
+
   function closeBanner(focusBack) {
+    stopWatching();
     if (banner) banner.remove();
     banner = null;
     if (focusBack) focusBack.focus();
@@ -740,14 +782,20 @@
     return !name || name === "index" ? "home" : name;
   }
 
-  function openBanner(focusBack) {
-    if (banner) return;
+  function openBanner(focusBack, firstVisit) {
+    if (banner) {
+      // Analytics in the footer: the visitor asks for it, so it stays.
+      showWaitingBanner();
+      banner.querySelector("button").focus();
+      return;
+    }
     const current = readChoice();
     banner = document.createElement("div");
     banner.className = "analytics-banner";
     banner.setAttribute("role", "region");
     banner.setAttribute("aria-label", "Analytics choice");
     banner.setAttribute("data-analytics-banner", "");
+    if (firstVisit) waitForSection();
 
     const text = document.createElement("p");
     text.textContent =
@@ -813,7 +861,7 @@
     } else {
       // Refused, or an old choice expired: PostHog's ID from before goes too.
       clearAnalyticsStorage();
-      if (!choice) openBanner(null);
+      if (!choice) openBanner(null, true);
     }
   }
 

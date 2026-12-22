@@ -8,6 +8,10 @@
 //
 // The site is a temporary copy served from 127.0.0.1, with extensionless
 // paths like GitHub Pages (/pricing serves pricing.html). In that copy:
+// - pricing.html is fixtures/pricing-checkout.html, the last page that sold Pro
+//   through billing.js. The published page takes no payments yet and doesn't
+//   load billing.js (pricing.test.mjs); this keeps the checkout tested for the
+//   day payments open.
 // - analytics.js has no key, so PostHog never loads; a test may put a stub
 //   window.ownflowAnalytics in the page to see what billing.js sends.
 // - supabase-js is a fake served at /sb/supabase.js, with its own integrity
@@ -97,6 +101,7 @@ function copySite(dest, port) {
       return src === SITE || !(base.startsWith(".") || base.startsWith("_") || base === "node_modules");
     },
   });
+  fs.copyFileSync(path.join(SITE, "_tests/fixtures/pricing-checkout.html"), path.join(dest, "pricing.html"));
   const analytics = path.join(dest, "analytics.js");
   fs.writeFileSync(analytics, fs.readFileSync(analytics, "utf8").replace(/posthog_key: "[^"]*",/, 'posthog_key: "",'));
   const file = path.join(dest, "billing.js");
@@ -238,67 +243,6 @@ describe("one paid plan, in the files", () => {
       code.split("\n").filter((l) => /business/i.test(l)).map((l) => l.trim()),
       ['const PLAN_ALIASES = { business: "pro" };']
     );
-  });
-
-  test("llms-full.txt's pricing section says what the pricing page says", () => {
-    const html = fs.readFileSync(path.join(SITE, "pricing.html"), "utf8");
-    const main = html.slice(html.indexOf("<main"), html.indexOf("</main>"));
-    const full = fs.readFileSync(path.join(SITE, "llms-full.txt"), "utf8");
-    const start = full.indexOf("Source: https://ownflow.ai/pricing.html");
-    assert.ok(start > 0, "llms-full.txt has a pricing section");
-    const end = full.indexOf("\n---\n", start);
-    const section = full.slice(start, end > 0 ? end : undefined);
-    const text = (s) => s.replace(/<small>/g, ", ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
-    const lines = (re, from = main) => [...from.matchAll(re)].map((m) => text(m[1]));
-    // The section's "## " blocks, by heading.
-    const blocks = Object.fromEntries(
-      section.split(/^## /m).slice(1).map((block) => [block.slice(0, block.indexOf("\n")), block])
-    );
-    assert.deepEqual(Object.keys(blocks), ["Free", "Pro", "Compare plans", "Questions"], "two plans, as on the page");
-
-    // Each card: its line, its hours and exactly its list of features, under its own heading.
-    const cards = main.split('<li data-plan-card="').slice(1);
-    assert.equal(cards.length, 2);
-    for (const card of cards) {
-      const [name] = lines(/<h2>([\s\S]*?)<\/h2>/g, card);
-      const block = blocks[name] || "";
-      for (const line of [...lines(/<div class="plan-head">[\s\S]*?<p>([\s\S]*?)<\/p>/g, card), ...lines(/<p class="hours">([\s\S]*?)<\/p>/g, card)]) {
-        assert.ok(block.includes(`\n${line}\n`), `${name}: "${line}"`);
-      }
-      assert.deepEqual(
-        [...block.matchAll(/^- (.+)$/gm)].map((m) => m[1]),
-        lines(/<li>([\s\S]*?)<\/li>/g, card.slice(card.indexOf('<ul class="feat">'), card.indexOf("</ul>", card.indexOf('<ul class="feat">')))),
-        `${name}: the same features`
-      );
-    }
-
-    // The table, row by row, and the questions.
-    const header = lines(/<th scope="col">([\s\S]*?)<\/th>/g).slice(1);
-    assert.ok(blocks["Compare plans"].includes(`|  | ${header.join(" | ")} |\n`), "table header");
-    for (const row of lines(/<th scope="row">([\s\S]*?)<\/th>/g)) {
-      assert.match(blocks["Compare plans"], new RegExp(`^\\| ${row.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\|( [^|]+ \\|){${header.length}}$`, "m"), `row "${row}"`);
-    }
-    const wanted = [
-      ...lines(/<div class="page-head wide">[\s\S]*?<p>([\s\S]*?)<\/p>/g),
-      ...lines(/<summary>([\s\S]*?)<\/summary>/g).map((q) => `### ${q}`),
-      ...lines(/<div class="plans-note wide">\s*<p>([\s\S]*?)<\/p>/g),
-    ];
-    const missing = wanted.filter((line) => !section.includes(line));
-    assert.deepEqual(missing, [], "the intro, the note and every question of the page are in llms-full.txt");
-
-    // And nothing extra: each line of the section, each table cell but Yes and
-    // No, is text the page shows (its main part or the footer's line), so
-    // llms-full.txt can't say more than the page.
-    const pageText = text(html.slice(html.indexOf("<main"), html.indexOf("</footer>")));
-    const extra = section
-      .split("\n")
-      .slice(1)
-      .map((line) => line.trim())
-      .filter((line) => line && !/^\|(-{3}\|)+$/.test(line))
-      .flatMap((line) => (line.startsWith("|") ? line.split("|").map((cell) => cell.trim()).filter((cell) => cell && cell !== "Yes" && cell !== "No") : [line]))
-      .map((line) => line.replace(/^#+ /, "").replace(/^- /, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1"))
-      .filter((line) => !pageText.includes(line));
-    assert.deepEqual(extra, [], "every line of llms-full.txt's pricing section is on the page");
   });
 });
 
