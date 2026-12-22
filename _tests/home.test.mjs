@@ -30,6 +30,7 @@ const SITE = "https://ownflow.ai/";
 const RELEASES = "https://github.com/gowritegrisha/ownflow-releases/releases/latest";
 // the seconds the race gives to speaking, set once in build.py
 const SAY_SECONDS = Number(read("_src/home/build.py").match(/^SAY_SECONDS = (\d+)$/m)[1]);
+const SAY_CLOCK = `0:${String(SAY_SECONDS).padStart(2, "0")}`;
 
 // every start tag with its attributes, comments and scripts' text left out
 const tags = [...html.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<([a-z][a-z0-9-]*)\b((?:"[^"]*"|'[^']*'|[^<>"'])*)>/gi)].map(
@@ -56,8 +57,11 @@ describe("the home page's files", () => {
     }
   });
 
-  test("the previous home.css and home.js stay in place", () => {
+  test("the previous home.css and home.js stay in place, and are still what their sources build", () => {
     for (const name of PREVIOUS) assert.ok(fs.statSync(path.join(ROOT, name)).size > 10000, name);
+    // build.py no longer writes them; the sources are what they were built from
+    assert.equal(read("home.css"), read("_src/home/v3.css"), "home.css is v3.css");
+    assert.equal(read("home.js"), read("_src/home/core.js") + read("_src/home/v3.js"), "home.js is core.js and v3.js");
     assert.doesNotMatch(html, /home\.(css|js)\b/, "the page uses the versioned files");
   });
 
@@ -194,14 +198,15 @@ describe("the home page's files", () => {
     assert.deepEqual(blocks.map((b) => b["@type"]), ["SoftwareApplication", "Organization"]);
     const [app] = blocks;
     assert.deepEqual(app.offers.map((o) => [o.name, o.price, o.priceCurrency]), [["Free", "0", "EUR"], ["Pro", "15", "EUR"]]);
+    assert.equal(app.image, `${SITE}og-day.png`, "the structured data names the same share picture as the page's tags");
     assert.match(app.downloadUrl, /\/releases\/latest\/download\/Ownflow-arm64\.dmg$/);
     assert.doesNotMatch(JSON.stringify(blocks), /Business"|trial|coming soon|\b30\b/i);
   });
 
   test("the seconds of speaking in the race come from one number in build.py", () => {
     assert.match(html, new RegExp(`aria-label="Said out loud, it takes ${SAY_SECONDS} seconds\\."`));
-    assert.match(html, new RegExp(`<time id="t1">0:0${SAY_SECONDS}</time>`));
-    assert.match(html, new RegExp(`<time id="t2">0:0${SAY_SECONDS}</time>`));
+    assert.match(html, new RegExp(`<time id="t1">${SAY_CLOCK}</time>`));
+    assert.match(html, new RegExp(`<time id="t2">${SAY_CLOCK}</time>`));
     assert.match(js, new RegExp(`FAST = ${SAY_SECONDS},`));
     for (const name of ["landing-v4.src.html", "v4.js"]) assert.doesNotMatch(read(`_src/home/${name}`), /0:08|FAST = \d|Said out loud, it takes \d/, name);
   });
@@ -301,20 +306,40 @@ describe("consent on the home page", { skip: HAVE_CHROME ? false : `no Chrome at
         await page.js("window.scrollTo(0, 0)");
         await page.wait(300);
         assert.equal((await banner()).opacity, "1", "it stays once shown");
+        // a page opened at an anchor below the first section asks at once, also with the 90 px the anchors scroll under the top
+        for (const hash of ["#dictation", "#meetings", "#price", "#close"]) {
+          await clear();
+          await page.open(`${base}/${hash}`);
+          assert.ok(
+            await page.until("document.querySelector('[data-analytics-banner]') && getComputedStyle(document.querySelector('[data-analytics-banner]')).opacity === '1'"),
+            `${width}: shown at once at ${hash}`
+          );
+        }
       }
     } finally {
       await page.send("Emulation.clearDeviceMetricsOverride");
     }
-    // Tab: the skip link, then the banner, which shows when it has focus
+    // Tab: real key presses go to the skip link, then into the banner, which shows when it has focus and which has both buttons
     await clear();
     await page.open(`${base}/`);
     assert.ok(await page.until("document.querySelector('[data-analytics-banner]')"));
-    await page.js("document.querySelector('[data-analytics-banner] a').focus()");
+    assert.equal((await banner()).opacity, "0");
+    const tab = async () => {
+      const key = { key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 };
+      await page.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...key });
+      await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+    };
+    await tab();
+    assert.equal(await page.js("document.activeElement.classList.contains('skip')"), true, "the first Tab stop is the skip link");
+    await tab();
+    assert.equal(await page.js("document.activeElement.closest('[data-analytics-banner]') !== null"), true, "the second Tab stop is in the banner");
     assert.equal((await banner()).opacity, "1", "focus inside shows it");
-    // a page opened at an anchor below the first section
-    await clear();
-    await page.open(`${base}/#price`);
-    assert.ok(await page.until("getComputedStyle(document.querySelector('[data-analytics-banner]') || document.body).opacity === '1' && document.querySelector('[data-analytics-banner]')"), "shown at once at #price");
+    const reached = new Set();
+    for (let i = 0; i < 6; i++) {
+      reached.add(await page.js("document.activeElement.getAttribute('data-analytics-choice') || ''"));
+      await tab();
+    }
+    assert.ok(reached.has("granted") && reached.has("denied"), `both buttons take Tab (${[...reached].join(", ")})`);
     // the footer's Analytics button shows a waiting banner and moves focus into it
     await clear();
     await page.open(`${base}/`);
@@ -331,6 +356,29 @@ describe("consent on the home page", { skip: HAVE_CHROME ? false : `no Chrome at
     assert.equal(other.opacity, "1");
     assert.equal(other.wait, false);
     await page.js("localStorage.clear(); sessionStorage.clear()");
+  });
+
+  // The race starts 0.7 s after the script runs. A press before that has to stop it for good, not be undone when the timer fires.
+  test("a press in the first moments stops the race and it stays stopped", async () => {
+    const { page } = chrome;
+    await page.open("about:blank");
+    await page.open(`${base}/`);
+    const at = await page.js("document.querySelector('#race').click(), performance.now()");
+    assert.ok(at < 650, `pressed ${Math.round(at)} ms after the page began, before the race started (0.7 s after the script)`);
+    await page.wait(2500);
+    const state = await page.js(`({
+      clocks: document.getElementById("t1").textContent + " " + document.getElementById("t2").textContent,
+      button: document.getElementById("race").textContent,
+      typedAll: document.getElementById("b1").textContent === document.getElementById("b2").textContent,
+    })`);
+    assert.equal(state.clocks, `0:23 ${SAY_CLOCK}`, "the race stands at its end");
+    assert.equal(state.button, "Run it again");
+    assert.equal(state.typedAll, true, "both emails are written out");
+    // and the button still does its job: it starts the race again
+    await page.js("document.querySelector('#race').click()");
+    await page.wait(1500);
+    assert.equal(await page.js("document.getElementById('race').textContent"), "Skip the typing");
+    assert.notEqual(await page.js("document.getElementById('t1').textContent"), "0:23");
   });
 
   // Without JavaScript, with reduced motion and with ?still=1 the page is its finished picture: the race stands at
@@ -358,7 +406,7 @@ describe("consent on the home page", { skip: HAVE_CHROME ? false : `no Chrome at
       await page.send("Emulation.setScriptExecutionDisabled", { value: false });
     }
     assert.equal(plain.js, false);
-    assert.equal(plain.clocks, `0:0${SAY_SECONDS} 0:0${SAY_SECONDS}`, "the race at second 8");
+    assert.equal(plain.clocks, `${SAY_CLOCK} ${SAY_CLOCK}`, "the race at second 8");
     assert.ok(plain.said.endsWith("check the numbers."), "the spoken email is finished");
     assert.ok(plain.typed.length > 20 && plain.typed.length < plain.said.length && plain.said.startsWith(plain.typed.trim()), "the typed one is part way");
     assert.equal(plain.status, "Ready to send");

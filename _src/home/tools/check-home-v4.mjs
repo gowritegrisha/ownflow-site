@@ -1,5 +1,5 @@
-// Checks the built home page in a headless browser through Playwright. It is day-r1/check.cjs from the design hand-off,
-// run against the built page over http, with the checks the site's own rules add: the race button, every id, the six
+// Checks the built home page in a headless browser through Playwright. It was first written for the reference design,
+// and is run against the built page over http, with the checks the site's own rules add: the race button, every id, the six
 // funnel ids in their order, the sections, no request off the site's own origin, no response of 400 or more.
 // Widths 1440, 1024, 768 and 390; normal and reduced motion; with and without JavaScript. About a minute.
 //   node _src/home/tools/serve-home.mjs 8090 &
@@ -8,7 +8,7 @@
 // the package to load (default: playwright for Chrome, playwright-core for WebKit). Chrome is the installed Google
 // Chrome; WebKit is the build that package ships with. Run one engine at a time: the checks open a dozen pages.
 // The analytics choice is stored as "denied" before each load, so the banner does not sit over the page. The banner's
-// own behaviour is in _tests/analytics.test.mjs.
+// own behaviour is in _tests/home.test.mjs.
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,6 +25,8 @@ const origin = new URL(url).origin;
 const consent = Number((await (await fetch(new URL('analytics.js', url))).text()).match(/CONSENT_VERSION = (\d+)/)[1]);
 const denied = JSON.stringify({ choice: 'denied', version: consent, saved_at: new Date().toISOString() });
 const builtJs = await (await fetch(new URL('home-v4.js', url))).text();
+// the seconds the race gives to speaking are set once, in build.py; the built script carries them
+const SAY = '0:' + String(Number(builtJs.match(/FAST = (\d+),/)[1])).padStart(2, '0');
 
 const b = wk ? await pw.webkit.launch() : await pw.chromium.launch({ channel: 'chrome' });
 const bad = [];
@@ -55,13 +57,13 @@ await Promise.all([
     ok(w + ' the race button shows from the start', btn && btn.label === 'Skip the typing' && btn.id === 'home-race_skip', JSON.stringify(btn));
     ok(w + ' the race button is outside role=img', btn && !btn.inImg); ok(w + ' the race button is 44 px', btn && btn.h >= 44, String(btn?.h));
     await p.focus('#race'); await p.keyboard.press('Enter');
-    ok(w + ' the keyboard stops the race', await p.evaluate(() => document.querySelector('#t1').textContent + document.querySelector('#t2').textContent) === '0:230:08');
+    ok(w + ' the keyboard stops the race', await p.evaluate(() => document.querySelector('#t1').textContent + document.querySelector('#t2').textContent) === '0:23' + SAY);
     await p.waitForTimeout(100); // the button takes its new label and id once the click is handled
     ok(w + ' the race button keeps focus and reads Run it again', await p.evaluate(() => document.activeElement.id === 'race' && document.activeElement.textContent === 'Run it again' && document.activeElement.dataset.ctaId === 'home-race_again'));
     await p.keyboard.press('Enter'); await p.waitForTimeout(100);
     ok(w + ' Run it again starts over, on the same button', await p.evaluate(() => document.activeElement.id === 'race' && document.activeElement.textContent === 'Skip the typing' && document.querySelector('#t1').textContent === '0:00'));
     await p.click('#race');
-    ok(w + ' race ends at 23 and 8 seconds', await p.evaluate(() => document.querySelector('#t1').textContent + document.querySelector('#t2').textContent) === '0:230:08');
+    ok(w + ' race ends at 23 and 8 seconds', await p.evaluate(() => document.querySelector('#t1').textContent + document.querySelector('#t2').textContent) === '0:23' + SAY);
     const r = await p.locator('.fast').boundingBox(), end = r.y + r.height;
     // the spec: the whole race is on the first screen and ends at 847 px at 1440 x 900; the Ownflow card ends at 712 px at 390 x 844
     // (WebKit sets the text a few px differently, so there the number is only held to the first screen)
@@ -125,13 +127,13 @@ await Promise.all([
   (async () => { // reduced motion
     const p = await page(1440, 900, { reducedMotion: 'reduce' });
     ok('reduced motion shows everything', await p.evaluate(() => [...document.querySelectorAll('.q')].every(e => getComputedStyle(e).opacity === '1')));
-    ok('reduced motion: nothing runs, the race stands at second 8, no button', await p.evaluate(() => document.getAnimations().length === 0 && document.querySelector('#t1').textContent === '0:08' && document.querySelector('#t2').textContent === '0:08' && !document.querySelector('#race') && !document.documentElement.classList.contains('js')));
+    ok('reduced motion: nothing runs, the race stands at second 8, no button', await p.evaluate(say => document.getAnimations().length === 0 && document.querySelector('#t1').textContent === say && document.querySelector('#t2').textContent === say && !document.querySelector('#race') && !document.documentElement.classList.contains('js'), SAY));
     await shot(p, 'reduced-1440', true);
   })(),
   (async () => { // no JavaScript
     const p = await page(1440, 900, { javaScriptEnabled: false });
     ok('without JavaScript the pictures are complete', await p.locator('.q').first().isVisible());
-    ok('without JavaScript the race shows second 8 and the languages end on English', await p.evaluate(() => document.querySelector('#t1').textContent === '0:08' && [...document.querySelectorAll('#s_lang p')].filter(e => getComputedStyle(e).display !== 'none').length === 1));
+    ok('without JavaScript the race shows second 8 and the languages end on English', await p.evaluate(say => document.querySelector('#t1').textContent === say && [...document.querySelectorAll('#s_lang p')].filter(e => getComputedStyle(e).display !== 'none').length === 1, SAY));
     await shot(p, 'nojs-1440', true);
   })(),
   ...[768, 390].map(async w => { // reduced motion, for the comparison pictures
@@ -173,7 +175,7 @@ await Promise.all([
     ok('no icon path is missing, no symbol is missing', r.brokenIcons === 0 && !r.sprite.length, r.brokenIcons + ' ' + r.sprite.join());
   })(),
 ]);
-if (!wk) { // contrast of real page text on its own background: day-r1/check.cjs, which skips the hero, the sunset strip and the keyboard keys
+if (!wk) { // contrast of real page text on its own background: the same method as the reference design's check, which skips the hero, the sunset strip and the keyboard keys
   const p = await page(1440, 900, {}, '?still=1');
   const c = await p.evaluate(() => {
     const V = s => s.match(/[\d.]+/g).map(Number), L = v => { v = v.slice(0, 3).map(x => (x /= 255) <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; }, low = [];

@@ -24,8 +24,8 @@ if (!still) {
   };
   const tick = n => { t0 ??= n; if (paint((n - t0) / 1000)) raf = requestAnimationFrame(tick) },
     start = () => { cancelAnimationFrame(raf); t0 = undefined; over = false; label('Skip the typing', 'home-race_skip'); paint(0); raf = requestAnimationFrame(tick) };
-  btn.onclick = () => { if (over) start(); else { cancelAnimationFrame(raf); paint(SLOW) } };
-  paint(0); setTimeout(start, 700);
+  btn.onclick = () => { clearTimeout(first); if (over) start(); else { cancelAnimationFrame(raf); paint(SLOW) } };
+  paint(0); const first = setTimeout(start, 700); /* a press before it fires stops the race for good */
   const on = (e, ms) => setTimeout(() => e.classList.add('on'), ms), run = {
     s_lang(r) { const p = $$('p', r), d = $$('#dock span'); p.forEach((e, n) => setTimeout(() => { if (n) { p[n - 1].classList.add('off'); d[n - 1].classList.remove('on') } e.classList.add('on'); d[n].classList.add('on') }, 150 + n * 1450)) },
     s_call(r) { r.classList.add('on'); $$('.q', r).forEach((e, n) => on(e, 1300 + n * 1500)) },

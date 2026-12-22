@@ -4,7 +4,7 @@
 
 Jekyll doesn't publish folders that start with `_`, so nothing here is served.
 
-The page is "one working day": a sunrise hero with a race between typing and talking, then morning (dictation in any app and language), midday (a call written down), afternoon (a follow-up draft), an iPhone evening, and a night section with the plans and four questions. The background moves from sunrise to night, so don't reorder the sections or give one its own background. The design is frozen in `~/.claude/handoffs/ownflow-home-frozen/day-r1/` (Home's hand-off folder, not in this repo).
+The page is "one working day": a sunrise hero with a race between typing and talking, then morning (dictation in any app and language), midday (a call written down), afternoon (a follow-up draft), an iPhone evening, and a night section with the plans and four questions. The background moves from sunrise to night, so don't reorder the sections or give one its own background.
 
 ## Files
 

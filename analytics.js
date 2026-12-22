@@ -731,9 +731,14 @@
   function waitForHero() {
     const hero = pageName() === "home" ? document.getElementById("top") : null;
     if (!hero || !("IntersectionObserver" in window)) return false;
-    heroWatch = new IntersectionObserver((entries) => {
-      if (!entries[entries.length - 1].isIntersecting) showWaitingBanner();
-    });
+    // The top 91 px of the screen do not count: an anchor link scrolls to 90 px under the top (scroll-padding-top), which
+    // leaves the last 90 px of #top on screen even though the visitor has moved on.
+    heroWatch = new IntersectionObserver(
+      (entries) => {
+        if (!entries[entries.length - 1].isIntersecting) showWaitingBanner();
+      },
+      { rootMargin: "-91px 0px 0px 0px" }
+    );
     heroWatch.observe(hero);
     return true;
   }
