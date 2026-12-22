@@ -750,6 +750,48 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     assert.deepEqual(page.problems, []);
   });
 
+  // The first screen and the jobs share one sky.
+  test("no line where the first screen meets the jobs: the colour is the same on both sides, across the width", async () => {
+    for (const [width, height] of [[1497, 900], [2400, 1300], [1280, 720], [820, 1180]]) {
+      await answered("/", { width, height });
+      const edge = await page.js(`(() => { const e = document.querySelector('.hero'); window.scrollTo({ top: e.offsetHeight - innerHeight / 2, behavior: 'instant' }); return e.getBoundingClientRect().bottom })()`);
+      await page.wait(200);
+      const { data } = await page.send("Page.captureScreenshot", { format: "png" });
+      const step = await page.js(`new Promise((done, fail) => { const img = new Image(); img.onerror = () => fail(new Error('no picture')); img.onload = () => {
+        const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+        const row = (y) => x.getImageData(0, y, document.documentElement.clientWidth, 1).data, below = row(${Math.ceil(edge)});
+        // Chrome dithers gradients, a level either way, so runs of 16 pixels are compared, and two levels are dither
+        const above = row(${Math.floor(edge) - 1});
+        let step = 0;
+        for (let i = 0; i + 64 <= above.length; i += 16) for (let k = 0; k < 3; k++) {
+          let sum = 0;
+          for (let j = i + k; j < i + 64; j += 4) sum += above[j] - below[j];
+          step = Math.max(step, Math.abs(sum) / 16);
+        }
+        done(step) }; img.src = 'data:image/png;base64,${data}' })`);
+      assert.ok(step <= 2, `${width}x${height}: a step of ${step} in 255`);
+    }
+    await page.send("Emulation.clearDeviceMetricsOverride");
+  });
+
+  test("the moon is whole and clear of the line above it, and on a phone it keeps its place", async () => {
+    const moon = () =>
+      page.js(`(() => { const box = (s) => document.querySelector(s).getBoundingClientRect(), m = box('.hero>.sun'), line = box('.hero .fine'), hero = box('.hero');
+        return { whole: m.bottom <= hero.bottom, clear: m.top > line.bottom, middle: m.top + m.height / 2 - hero.top, hero: hero.height } })()`);
+    for (const [width, height] of [[1280, 720], [1440, 800]]) {
+      await answered("/", { width, height });
+      const { whole, clear } = await moon();
+      assert.deepEqual({ whole, clear }, { whole: true, clear: true }, `${width}x${height}`);
+    }
+    for (const [width, height] of [[320, 640], [390, 844], [600, 900]]) {
+      await answered("/", { width, height });
+      const { middle, hero } = await moon();
+      const place = hero - Math.min(176, Math.max(132, height * 0.19));
+      assert.ok(Math.abs(middle - place) <= 1, `${width}x${height}: ${middle}, not ${place}`);
+    }
+    await page.send("Emulation.clearDeviceMetricsOverride");
+  });
+
   // Below 600 px and below 350 px the jobs' columns are closer; the space between the rows stays.
   test("in a narrow short window the five jobs keep 24 px between them", async () => {
     for (const [width, height] of [[568, 320], [320, 480]]) {

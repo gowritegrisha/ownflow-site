@@ -53,6 +53,22 @@ const openScene = p => p.evaluate(() => [...document.querySelectorAll('.desk')].
 const toPhone = p => p.evaluate(() => document.querySelector('#phone').scrollIntoView({ block: 'center', behavior: 'instant' }));
 const faded = (p, k) => p.evaluate(k => [...document.querySelectorAll('.desk')[k].querySelectorAll('.wl span, .wd span, .oc, .d, .nt li')].filter(e => getComputedStyle(e).opacity !== '1').length, k);
 const animating = p => p.evaluate(() => document.getAnimations().filter(a => a.playState === 'running').length);
+// The step in colour between the pixel rows on each side of the border under the first screen, across the width
+const seam = async p => {
+  const edge = await p.evaluate(() => { const e = document.querySelector('.hero'); scrollTo({ top: e.offsetHeight - innerHeight / 2, behavior: 'instant' }); return e.getBoundingClientRect().bottom; });
+  await p.waitForTimeout(300);
+  const data = (await p.screenshot({ scale: 'css' })).toString('base64');
+  return p.evaluate(([data, edge]) => new Promise(done => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+      const row = y => x.getImageData(0, y, document.documentElement.clientWidth, 1).data, above = row(Math.floor(edge) - 1), below = row(Math.ceil(edge));
+      done(above.reduce((most, v, i) => Math.max(most, Math.abs(v - below[i])), 0));
+    };
+    img.src = 'data:image/png;base64,' + data;
+  }), [data, edge]);
+};
 // The "Done." card: does the calendar row show what is there before the click, or what is there after it
 const row = p => p.evaluate(() => ['.o', '.z', '.cur'].map(s => [...document.querySelectorAll('.nt ' + s)].map(e => getComputedStyle(e).opacity).join('')).join());
 const ADDED = '00,11,0';
@@ -254,6 +270,24 @@ await Promise.all([[844, 390], [667, 375], [720, 450], [640, 350], [568, 320], [
   await p.waitForTimeout(1500);
   ok(`${w}x${h} short window: a job link goes to its scene`, await p.evaluate(() => { const r = document.querySelector('[data-job=meetings]').getBoundingClientRect(); return r.top < innerHeight * 0.6 && r.bottom > innerHeight * 0.3; }));
   await shot(p, `short-${w}x${h}`, true);
+  await p.context().close();
+}));
+
+// The first screen and the jobs share one sky, and the moon is whole and clear of the line above it. On a phone it
+// keeps the place it had.
+await Promise.all([[1497, 900], [2400, 1300], [1920, 1080], [1280, 720], [1440, 800], [820, 1180], [600, 900], [390, 844], [320, 640]].map(async ([w, h]) => {
+  const p = await page(w, h);
+  await p.waitForTimeout(500);
+  const m = await p.evaluate(() => {
+    const box = s => document.querySelector(s).getBoundingClientRect(), moon = box('.hero>.sun'), line = box('.hero .fine'), hero = box('.hero');
+    return { cut: moon.bottom - hero.bottom, gap: moon.top - line.bottom, middle: moon.top + moon.height / 2 - hero.top, hero: hero.height };
+  });
+  ok(`${w}x${h} the moon is whole and clear of the line under the button`, m.cut <= 0 && m.gap > 0, JSON.stringify(m));
+  if (w <= 600) ok(`${w}x${h} the moon keeps its place on a phone`, Math.abs(m.middle - (m.hero - Math.min(176, Math.max(132, h * 0.19)))) <= 1, JSON.stringify(m));
+  await shot(p, `first-${w}x${h}`);
+  const step = await seam(p);
+  ok(`${w}x${h} no step in colour where the first screen meets the jobs`, step <= 1, String(step));
+  await shot(p, `seam-${w}x${h}`);
   await p.context().close();
 }));
 
