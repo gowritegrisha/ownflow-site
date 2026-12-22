@@ -131,7 +131,8 @@ describe("the home page's files", () => {
     assert.deepEqual(linksSaying("Download"), ["download.html"]);
     assert.deepEqual(linksSaying("Download for Mac, free"), ["download.html", "download.html"]);
     assert.deepEqual(linksSaying("Download for Mac"), ["download.html"]);
-    assert.deepEqual(linksSaying("Log in"), ["account.html"]);
+    // in the header (hidden below 900 px) and in the footer, where a phone visitor finds it
+    assert.deepEqual(linksSaying("Log in"), ["account.html", "account.html"]);
     assert.deepEqual(linksSaying("See what’s in Pro"), ["pricing.html"]);
     for (const [label, target] of [
       ["Changelog", RELEASES],
@@ -167,11 +168,24 @@ describe("the home page's files", () => {
     assert.equal(tags.find((t) => t.name === "link" && t.attrs.rel === "canonical").attrs.href, SITE);
     for (const value of [meta("property", "og:title"), meta("name", "twitter:title")]) assert.equal(value, title);
     for (const value of [meta("property", "og:description"), meta("name", "twitter:description")]) assert.equal(value, description);
-    assert.equal(meta("property", "og:image"), `${SITE}og.png`);
+    assert.equal(meta("property", "og:image"), `${SITE}og-day.png`);
+    assert.equal(meta("name", "twitter:image"), `${SITE}og-day.png`);
+    // the share picture is a file of its own, 1200 x 630, so the other pages keep og.png
+    const png = fs.readFileSync(path.join(ROOT, "og-day.png"));
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
     assert.equal(meta("property", "og:url"), SITE);
     assert.equal(meta("property", "og:image:width"), "1200");
     assert.equal(meta("property", "og:image:height"), "630");
-    assert.ok(meta("property", "og:image:alt"));
+    assert.equal(meta("property", "og:image:alt"), "Ownflow. Write at the speed you talk");
+    // every sentence of the description is also on the page: its clauses are in the text a visitor reads
+    const text = html
+      .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<svg[\s\S]*?<\/svg>/g, " ")
+      .replace(/<[^>]*>/g, " ")
+      .replace(/&nbsp;/g, " ")
+      .replace(/\s+/g, " ")
+      .toLowerCase();
+    for (const clause of description.toLowerCase().split(/[.,]\s*/).filter(Boolean)) assert.ok(text.includes(clause), `"${clause}" is not on the page`);
+    assert.ok(!/call/i.test(description), "the description does not mention calls");
     assert.equal(meta("name", "twitter:card"), "summary_large_image");
   });
 
@@ -250,6 +264,73 @@ describe("consent on the home page", { skip: HAVE_CHROME ? false : `no Chrome at
     assert.ok(await page.until("document.querySelector('[data-analytics-banner]')"), "banner again");
     assert.deepEqual(foreign(), []);
     assert.deepEqual(page.problems, []);
+  });
+
+  // The checks above store "denied" before they look at the page. These start with nothing stored, as a first visit does.
+  test("a first visit: the banner waits for the first section, and Tab, a screen reader, an anchor and the footer get it", async () => {
+    const { page } = chrome;
+    const clear = async () => {
+      await page.open(`${base}/`);
+      await page.js("localStorage.clear(); sessionStorage.clear()");
+      await page.open("about:blank"); // so that the next address is a new page, also when it differs only by its #anchor
+    };
+    const banner = () =>
+      page.js(`(() => {
+        const b = document.querySelector("[data-analytics-banner]");
+        const style = getComputedStyle(b);
+        return { opacity: style.opacity, wait: b.classList.contains("analytics-banner-wait"), visibility: style.visibility, display: style.display,
+          hidden: b.closest("[aria-hidden]") !== null, afterSkip: b.previousElementSibling?.classList.contains("skip") === true,
+          stored: Object.keys(localStorage).length };
+      })()`);
+    try {
+      for (const [width, height] of [[1440, 900], [390, 664]]) {
+        await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 500 });
+        await clear();
+        await page.open(`${base}/`);
+        assert.ok(await page.until("document.querySelector('[data-analytics-banner]')"), "banner");
+        await page.wait(600);
+        let state = await banner();
+        assert.equal(state.opacity, "0", `${width}: the race runs uncovered`);
+        assert.equal(state.stored, 0, "nothing is stored while it waits");
+        // a screen reader finds it: in the tree, before main, right after the skip link
+        assert.ok(state.visibility === "visible" && state.display !== "none" && !state.hidden && state.afterSkip, `${width}: in the accessibility tree`);
+        // the first section scrolls off the screen: the banner shows
+        await page.js("window.scrollTo(0, document.getElementById('top').getBoundingClientRect().bottom + scrollY + 40)");
+        assert.ok(await page.until("getComputedStyle(document.querySelector('[data-analytics-banner]')).opacity === '1'"), `${width}: shown after the first section`);
+        // and the first section is not enough on its own: part of it still on screen keeps it away
+        await page.js("window.scrollTo(0, 0)");
+        await page.wait(300);
+        assert.equal((await banner()).opacity, "1", "it stays once shown");
+      }
+    } finally {
+      await page.send("Emulation.clearDeviceMetricsOverride");
+    }
+    // Tab: the skip link, then the banner, which shows when it has focus
+    await clear();
+    await page.open(`${base}/`);
+    assert.ok(await page.until("document.querySelector('[data-analytics-banner]')"));
+    await page.js("document.querySelector('[data-analytics-banner] a').focus()");
+    assert.equal((await banner()).opacity, "1", "focus inside shows it");
+    // a page opened at an anchor below the first section
+    await clear();
+    await page.open(`${base}/#price`);
+    assert.ok(await page.until("getComputedStyle(document.querySelector('[data-analytics-banner]') || document.body).opacity === '1' && document.querySelector('[data-analytics-banner]')"), "shown at once at #price");
+    // the footer's Analytics button shows a waiting banner and moves focus into it
+    await clear();
+    await page.open(`${base}/`);
+    assert.ok(await page.until("document.querySelector('[data-analytics-banner]')"));
+    assert.equal((await banner()).opacity, "0");
+    await page.js("document.querySelector('.analytics-footer-button').click()");
+    assert.equal((await banner()).opacity, "1");
+    assert.equal(await page.js("document.activeElement.closest('[data-analytics-banner]') !== null"), true);
+    // other pages ask at once
+    await clear();
+    await page.open(`${base}/download.html`);
+    assert.ok(await page.until("document.querySelector('[data-analytics-banner]')"));
+    const other = await banner();
+    assert.equal(other.opacity, "1");
+    assert.equal(other.wait, false);
+    await page.js("localStorage.clear(); sessionStorage.clear()");
   });
 
   // Without JavaScript, with reduced motion and with ?still=1 the page is its finished picture: the race stands at

@@ -14,7 +14,7 @@ The page is "one working day": a sunrise hero with a race between typing and tal
 | `json-ld.html`, `symbols-v4.html` | The structured data, and the SVG symbols (Gmail, Meet, the Ownflow eclipse). |
 | `lane-marco.html`, `lane-leo.html`, `lane-you.html` | The three voice tracks of the call window. |
 | `keys.html` | The rows of the iPhone keyboard. |
-| `icons.json` | Line icons (`ui`) and Simple Icons paths (`brand`). Trademarks stay with their owners. |
+| `icons.json` | Line icons (`ui`) and Simple Icons paths (`brand`). |
 | `v4.css` | Becomes `home-v4.css`. |
 | `v4.js` | Becomes `home-v4.js`. The race and the four scenes that play once. |
 | `build.py` | Writes the three outputs. Also holds `SAY_SECONDS`. |
@@ -59,6 +59,8 @@ Name the test files: `node --test _tests/` runs no test on Node 22. Run one brow
 - The six funnel ids and their targets are pinned by `_tests/analytics.test.mjs` and `_tests/home.test.mjs`. On this page they come in this order: `home-meetings_link` (header, Calls), `home-header_download`, `home-hero_download`, `home-close_download`, `home-pricing_link` (footer), `home-connect_ai_link` (footer).
 - Every link, button and summary has a `data-cta-id`, the race button included (`home-race_skip`, then `home-race_again`). The button takes its new id after the click is handled, because `analytics.js` reads the id during the click.
 - `<main id="main">` holds only sections, each with an `id` and `data-section-view`. The first is `top`. `#dictation` and `#meetings` stay.
+- `og-day.png` (1200 × 630) is the share picture of this page only. The other pages keep `og.png`.
+- A first visit's analytics banner waits for `#top` to leave the screen (see `analytics.js`). `_tests/home.test.mjs` and the checker start without a stored choice to see it; the other checks store "denied" first.
 - The footer's only `<ul>` is the Legal list, because `analytics.js` adds its "Analytics" button to the first `ul` inside a footer `nav`.
 - With reduced motion, `?still=1` or no JavaScript, every scene shows its finished picture. The race then shows second 8. The script reads only `?still`; `analytics.js` removes other query names.
 - No people in photos or drawings, and no drawn shortcut key.

@@ -31,9 +31,9 @@ const bad = [];
 let n = 0;
 const ok = (t, v, x = '') => { n++; if (!v) bad.push(t + ' ' + x); };
 const page = async (w, h = 900, x = {}, query = '') => {
-  const { javaScriptEnabled = true, ...ctx } = x;
+  const { javaScriptEnabled = true, fresh = false, ...ctx } = x;
   const c = await b.newContext({ viewport: { width: w, height: h }, javaScriptEnabled, ...ctx });
-  await c.addInitScript(d => { try { localStorage.setItem('ownflow_analytics_consent', d); } catch (e) { /* no storage */ } }, denied);
+  if (!fresh) await c.addInitScript(d => { try { localStorage.setItem('ownflow_analytics_consent', d); } catch (e) { /* no storage */ } }, denied);
   const p = await c.newPage();
   p.setDefaultTimeout(9000);
   p.on('pageerror', e => bad.push('error ' + e.message));
@@ -80,6 +80,40 @@ await Promise.all([
     ok(w + ' nothing keeps moving', await p.evaluate(() => document.getAnimations().filter(a => a.playState === 'running').length) === 0);
     await shot(p, `full-${w}`, true);
   }),
+  // A first visit: nothing is stored, so the analytics banner is asked for. It has to keep off the race.
+  ...[[1440, 900], [390, 664]].map(async ([w, h]) => {
+    const p = await page(w, h, { fresh: true });
+    await p.waitForTimeout(1500);
+    const first = await p.evaluate(() => {
+      const b = document.querySelector('[data-analytics-banner]'), r = b.getBoundingClientRect(), s = getComputedStyle(b);
+      const race = document.querySelector('.race').getBoundingClientRect(), x = race.left + race.width / 2, y = Math.min(race.top + race.height / 2, innerHeight - 10);
+      return { opacity: s.opacity, covers: b.contains(document.elementFromPoint(x, y)), tree: s.visibility === 'visible' && s.display !== 'none', stored: Object.keys(localStorage).length, top: r.top };
+    });
+    ok(w + ' first visit: the banner is in the page but invisible, the race is uncovered', first.opacity === '0' && !first.covers && first.tree, JSON.stringify(first));
+    ok(w + ' first visit: nothing stored before an answer', first.stored === 0, String(first.stored));
+    await shot(p, `first-visit-${w}`);
+    await p.evaluate(() => scrollTo({ top: document.getElementById('top').getBoundingClientRect().bottom + scrollY + 40, behavior: 'instant' }));
+    ok(w + ' first visit: the banner shows once the first section has left the screen', await p.waitForFunction(() => getComputedStyle(document.querySelector('[data-analytics-banner]')).opacity === '1', null, { timeout: 4000 }).then(() => true, () => false));
+    await shot(p, `first-visit-banner-${w}`);
+  }),
+  (async () => { // a first visit at an anchor below the first section, and by keyboard
+    const p = await page(1440, 900, { fresh: true }, '#price');
+    ok('first visit at #price: the banner shows at once', await p.waitForFunction(() => getComputedStyle(document.querySelector('[data-analytics-banner]')).opacity === '1', null, { timeout: 4000 }).then(() => true, () => false));
+    const q = await page(1440, 900, { fresh: true });
+    await q.waitForTimeout(1200);
+    await q.keyboard.press('Tab'); await q.keyboard.press('Tab');
+    ok('first visit: the second Tab stop is in the banner, and it shows', await q.evaluate(() => !!document.activeElement.closest('[data-analytics-banner]') && getComputedStyle(document.querySelector('[data-analytics-banner]')).opacity === '1'));
+  })(),
+  ...[[1440, 789, 736], [1280, 700, 673], [1440, 900, 847]].map(async ([w, h, end]) => { // laptop windows: the race fits
+    const p = await page(w, h, { reducedMotion: 'reduce' });
+    const r = await p.locator('.fast').boundingBox();
+    ok(`${w} x ${h}: the race ends at ${end}`, r.y + r.height <= h && (wk || Math.abs(r.y + r.height - end) <= 3), String(r.y + r.height));
+  }),
+  ...[320, 360].map(async w => { // narrow phones: nothing is cut off
+    const p = await page(w, 640, { reducedMotion: 'reduce' });
+    ok(w + ' no sideways scroll', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), String(await p.evaluate(() => document.documentElement.scrollWidth)));
+    await shot(p, `narrow-${w}`, true);
+  }),
   (async () => { // the skip link (Safari tabs to links only with its keyboard setting on, so this is a Chrome check)
     if (wk) return;
     const p = await page(1440);
@@ -121,6 +155,8 @@ await Promise.all([
         strays: [...main.children].filter(e => e.tagName !== 'SECTION').map(e => e.tagName),
         meetings: document.querySelector('a[href="#meetings"]')?.dataset.ctaId,
         anchors: [...document.querySelectorAll('a[href^="#"]')].filter(a => a.getAttribute('href').length > 1 && !document.querySelector(a.getAttribute('href'))).map(a => a.getAttribute('href')),
+        navs: [...document.querySelectorAll('nav')].map(e => e.getAttribute('aria-label')).join(),
+        footerLogIn: !!document.querySelector('footer.site-footer a[href="account.html"]'),
         footer: !!document.querySelector('footer.site-footer nav h4') && document.querySelectorAll('footer.site-footer ul').length === 1,
         brokenIcons: [...document.querySelectorAll('svg path')].filter(e => !/^[MmLlHhVvCcSsQqTtAaZz0-9 .,-]+$/.test(e.getAttribute('d') || '')).length,
         sprite: ['ec', 'gm', 'ml'].filter(id => !document.querySelector('symbol#' + id)),
@@ -133,6 +169,7 @@ await Promise.all([
     ok('main holds only sections', !r.strays.length, r.strays.join());
     ok('every in-page link finds its target', !r.anchors.length, r.anchors.join());
     ok('the footer has its nav, Legal heading and the one list', r.footer);
+    ok('the two navigations are named, and Log in is in the footer', r.navs === 'Main,Footer' && r.footerLogIn, r.navs + ' ' + r.footerLogIn);
     ok('no icon path is missing, no symbol is missing', r.brokenIcons === 0 && !r.sprite.length, r.brokenIcons + ' ' + r.sprite.join());
   })(),
 ]);
