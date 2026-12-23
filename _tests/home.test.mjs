@@ -28,7 +28,7 @@ const SOURCES = fs
   .map((name) => `_src/home/${name}`);
 const SITE = "https://ownflow.ai/";
 const RELEASES = "https://github.com/gowritegrisha/ownflow-releases/releases/latest";
-const MAIL = "mailto:?subject=Ownflow%20for%20Mac&body=https%3A%2F%2Fownflow.ai%2Fdownload.html";
+const MAIL = "mailto:?subject=Ownflow%20for%20Mac&body=https%3A%2F%2Fownflow.ai%2Fdownload";
 const SECTIONS = ["top", "jobs", "agents", "iphone", "price", "close"];
 const JOBS = ["dictation", "rewrite", "meetings", "ask", "done"];
 // every link, button and summary of the page, in the order it has in the markup
@@ -48,7 +48,6 @@ const CTA_IDS = [
   "jobs_ask",
   "jobs_done",
   "connect_ai_link",
-  "iphone_replay",
   "plan_free_download",
   "plan_free_send_link",
   "plan_compare",
@@ -110,6 +109,12 @@ describe("the home page's files", () => {
     assert.doesNotMatch(html, /home\.(css|js)\b/, "the page uses the versioned files");
   });
 
+  // GitHub Pages lets a browser keep a file for ten minutes. The script a visitor may still hold binds the "Show me
+  // again" button, which the page no longer has, and stops there with every job scene hidden
+  test("the page asks for its script under an address the older script never had", () => {
+    assert.match(html, /<script src="home-v4\.js\?v=2" /);
+  });
+
   test("no draft mark, no logo tile, no Google Fonts and no label for what is coming", () => {
     const marks = /Draft, |drawings with scripted|This drawing|landing v3|claude:search|lg-slot|data-logo|fonts\.googleapis|fonts\.gstatic|\{\{|\[\[[a-z]+ /;
     for (const name of BUILT) assert.doesNotMatch(read(name), marks, name);
@@ -144,7 +149,9 @@ describe("the home page's files", () => {
     assert.ok(targets.length > 20);
     for (const target of targets) {
       assert.ok(target !== "" && target !== "#" && !target.startsWith("/"), `"${target}": a real, relative target`);
-      const [file, anchor] = target.split("#");
+      const [address, anchor] = target.split("#");
+      const [short] = address.split("?");
+      const file = short === "" ? "" : short === "./" ? "index.html" : path.extname(short) ? short : `${short}.html`;
       if (file) assert.ok(fs.existsSync(path.join(ROOT, file)), `${target}: no such file`);
       else assert.ok(ids.has(anchor), `${target}: no such id`);
     }
@@ -157,9 +164,9 @@ describe("the home page's files", () => {
     const pages = ["account", "bot", "connect-ai", "download", "dpa", "legal", "meetings", "pricing", "privacy", "support", "terms", "billing/done"];
     let found = 0;
     for (const page of pages) {
-      for (const [, anchor] of read(`${page}.html`).matchAll(/href="(?:\.\.\/)?index\.html(?:#([\w-]+))?"/g)) {
+      for (const [, anchor] of read(`${page}.html`).matchAll(/href="(?:\.\.?\/)(?:#([\w-]+))?"/g)) {
         found += 1;
-        if (anchor) assert.ok(ids.has(anchor), `${page}.html -> index.html#${anchor}`);
+        if (anchor) assert.ok(ids.has(anchor), `${page}.html -> /#${anchor}`);
       }
     }
     assert.ok(found >= 30, `${found} links`);
@@ -183,12 +190,12 @@ describe("the home page's files", () => {
 
   test("the six funnel ids keep the order and the targets of the earlier pages", () => {
     const funnel = [
-      ["home-header_download", "download.html"],
-      ["home-hero_download", "download.html"],
+      ["home-header_download", "download"],
+      ["home-hero_download", "download"],
       ["home-meetings_link", "#meetings"],
-      ["home-connect_ai_link", "connect-ai.html"],
-      ["home-close_download", "download.html"],
-      ["home-pricing_link", "pricing.html"],
+      ["home-connect_ai_link", "connect-ai"],
+      ["home-close_download", "download"],
+      ["home-pricing_link", "pricing"],
     ];
     const names = funnel.map(([id]) => id);
     assert.deepEqual(
@@ -198,21 +205,21 @@ describe("the home page's files", () => {
   });
 
   test("the ways in and out: download, the Mac link by mail, Log in, Pricing, Pro, your AI, legal", () => {
-    assert.deepEqual(linksSaying("Download"), ["download.html"]);
-    assert.deepEqual(linksSaying("Download for Mac"), ["download.html", "download.html", "download.html"]);
-    assert.deepEqual(linksSaying("Log in"), ["account.html", "account.html"]);
-    assert.deepEqual(linksSaying("Compare plans"), ["pricing.html"]);
+    assert.deepEqual(linksSaying("Download"), ["download"]);
+    assert.deepEqual(linksSaying("Download for Mac"), ["download", "download", "download"]);
+    assert.deepEqual(linksSaying("Log in"), ["account", "account"]);
+    assert.deepEqual(linksSaying("Compare plans"), ["pricing"]);
     assert.deepEqual(linksSaying("Get the link"), [MAIL]);
     // "Send myself the Mac link" opens a mail with the download page's address, and collects nothing
     assert.deepEqual(linksSaying("Send myself the Mac link"), [MAIL, MAIL, MAIL]);
     for (const [label, target] of [
       ["Changelog", RELEASES],
-      ["Pricing", "pricing.html"],
-      ["Support", "support.html"],
-      ["Privacy", "privacy.html"],
-      ["Terms", "terms.html"],
-      ["Legal notice", "legal.html"],
-      ["Connect your AI", "connect-ai.html"],
+      ["Pricing", "pricing"],
+      ["Support", "support"],
+      ["Privacy", "privacy"],
+      ["Terms", "terms"],
+      ["Legal notice", "legal"],
+      ["Connect your AI", "connect-ai"],
     ])
       assert.deepEqual(linksSaying(label), [target], `${label} -> ${target}`);
     assert.deepEqual(linksSaying("Blog"), []);
@@ -259,11 +266,36 @@ describe("the home page's files", () => {
     ]);
   });
 
+  // Night turns into rose and paper, and no moon, crescent or glowing disc is left: the pill is the picture, the agents
+  // stand around the app icon and the plans carry the filling logo.
+  test("the skies have no orange or yellow, and no disc or glow is left", () => {
+    const hsl = (hex) => {
+      const [r, g, b] = [0, 2, 4].map((n) => parseInt(hex.slice(n, n + 2), 16) / 255);
+      const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
+      const h = d === 0 ? 0 : max === r ? 60 * (((g - b) / d + 6) % 6) : max === g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
+      return { h, s: d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1)), l };
+    };
+    const skies = [...css.matchAll(/([^{}]*\.(?:hero|jobs|mind|desk|sun)(?![\w-])[^{}]*)\{[^{}]*?background:([^;{}]*)/g)];
+    assert.ok(skies.length >= 6, `${skies.length} rules with a background`);
+    const warm = skies.flatMap(([, selector, background]) =>
+      [...background.matchAll(/#([0-9a-f]{6})(?:[0-9a-f]{2})?\b/gi)]
+        .filter((m) => { const c = hsl(m[1]); return c.h >= 10 && c.h <= 65 && c.s > 0.5 && c.l < 0.9; })
+        .map((m) => `${selector.trim()}: #${m[1]}`));
+    assert.deepEqual(warm, []);
+    assert.doesNotMatch(css, /\.sun:after|\.pls \.lv[^{}]*\{[^}]*box-shadow|\.l[012][^{}]*\{[^}]*box-shadow/);
+  });
+
+  test("the call is Catch-up with Mira and Leo where it is named, and Shared folders as an email's subject", () => {
+    assert.doesNotMatch(html, /Shared folders pilot/);
+    assert.equal([...html.matchAll(/Catch-up with Mira and Leo/g)].length, 3, "the call's two cards and Notes ready");
+    assert.deepEqual([...new Set([...html.matchAll(/<dt>Subject:<\/dt><dd>([^<]*)<\/dd>/g)].map((m) => m[1]))], ["Shared folders"]);
+  });
+
   test("the Done scene shows Ownflow's own card after the call, and nothing has been sent", () => {
     const start = html.indexOf(">", html.indexOf('data-job="done"')) + 1;
     const scene = visible(html.slice(start, html.indexOf('<div class="pill" aria-hidden')));
     for (const line of [
-      "you promised three things.", "notes ready", "30 min", "shared folders pilot", "nothing is created until you click.",
+      "you promised three things.", "notes ready", "30 min", "catch-up with mira and leo", "nothing is created until you click.",
       "follow-up email", "to mira and leo", "open draft", "second pilot call", "fri, jan 15, 10:00 am", "created in your calendar",
       "add", "undo", "check old folder links", "fix moved folders", "linear, team pilot", "create", "open notes", "keep in tasks",
     ])
@@ -326,7 +358,7 @@ describe("the home page's files", () => {
   });
 
   test("the sitemap carries the date of this page", () => {
-    assert.match(read("sitemap.xml"), /<loc>https:\/\/ownflow\.ai\/<\/loc>\s*<lastmod>2026-12-22<\/lastmod>/);
+    assert.match(read("sitemap.xml"), /<loc>https:\/\/ownflow\.ai\/<\/loc>\s*<lastmod>2026-12-23<\/lastmod>/);
   });
 
   test("the three files weigh 70,000 bytes or less, gzipped", () => {
@@ -346,7 +378,9 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
 
   before(async () => {
     server = http.createServer((req, res) => {
-      const name = decodeURIComponent(new URL(req.url, "http://x").pathname).slice(1) || "index.html";
+      let name = decodeURIComponent(new URL(req.url, "http://x").pathname).slice(1) || "index.html";
+      // As GitHub Pages does, /pricing serves pricing.html.
+      if (!path.extname(name) && fs.existsSync(path.join(ROOT, `${name}.html`))) name += ".html";
       const file = path.join(ROOT, path.normalize(`/${name}`));
       if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return res.writeHead(404).end();
       res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream" });
@@ -641,10 +675,6 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     assert.equal(await phoneFrame(), 4);
     await page.wait(2500);
     assert.equal(await phoneFrame(), 4, "no timer moves it");
-    // "Show me again" is the visitor's own request and plays once, even while the rest is paused
-    await press("#again");
-    assert.equal(await phoneFrame(), 0);
-    assert.ok(await page.until("document.querySelector('.phone img:last-child').classList.contains('on')", 7000), "it ends on the last screen");
     await page.send("Emulation.clearDeviceMetricsOverride");
   });
 
@@ -668,19 +698,19 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
 
   test("every way out of the page opens its page", async () => {
     const ways = [
-      ["header_download", "/download.html"],
-      ["hero_download", "/download.html"],
-      ["plan_free_download", "/download.html"],
-      ["close_download", "/download.html"],
-      ["header_log_in", "/account.html"],
-      ["footer_log_in", "/account.html"],
-      ["plan_compare", "/pricing.html"],
-      ["pricing_link", "/pricing.html"],
-      ["connect_ai_link", "/connect-ai.html"],
-      ["footer_support", "/support.html"],
-      ["footer_privacy", "/privacy.html"],
-      ["footer_terms", "/terms.html"],
-      ["footer_legal", "/legal.html"],
+      ["header_download", "/download"],
+      ["hero_download", "/download"],
+      ["plan_free_download", "/download"],
+      ["close_download", "/download"],
+      ["header_log_in", "/account"],
+      ["footer_log_in", "/account"],
+      ["plan_compare", "/pricing"],
+      ["pricing_link", "/pricing"],
+      ["connect_ai_link", "/connect-ai"],
+      ["footer_support", "/support"],
+      ["footer_privacy", "/privacy"],
+      ["footer_terms", "/terms"],
+      ["footer_legal", "/legal"],
     ];
     await offline(async () => {
       for (const [slot, pathname] of ways) {
@@ -694,16 +724,16 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
 
   test("on a phone the buttons send the Mac link by mail, on a computer they download", async () => {
     const shown = () => page.js(`[...document.querySelectorAll('.btn')].filter((e) => e.offsetWidth).map((e) => [e.textContent.trim(), e.getAttribute('href')])`);
-    const pro = ["Compare plans", "pricing.html"];
+    const pro = ["Compare plans", "pricing"];
     const link = ["Send myself the Mac link", MAIL];
-    const download = ["Download for Mac", "download.html"];
+    const download = ["Download for Mac", "download"];
     for (const width of [390, 600]) {
       await answered("/", { width, height: 844 });
       assert.deepEqual(await shown(), [["Get the link", MAIL], link, link, pro, link], `${width}`);
     }
     for (const width of [601, 1440]) {
       await answered("/", { width, height: 900 });
-      assert.deepEqual(await shown(), [["Download", "download.html"], download, download, pro, download], `${width}`);
+      assert.deepEqual(await shown(), [["Download", "download"], download, download, pro, download], `${width}`);
     }
     await page.send("Emulation.clearDeviceMetricsOverride");
   });
@@ -713,18 +743,18 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     await offline(async () => {
       await answered("/");
       for (const name of pages) {
-        for (const [selector, hash] of [["a.mark", ""], ["nav a[href$='index.html#dictation']", "#dictation"]]) {
+        for (const [selector, hash] of [["a.mark", ""], ["nav a[href$='/#dictation']", "#dictation"]]) {
           await page.open(`${base}/${name}.html`);
           const at = await arrive(() => page.js(`document.querySelector(${JSON.stringify(selector)}).click()`));
-          assert.equal(at.path, "/index.html", `${name}: ${selector}`);
+          assert.equal(at.path, "/", `${name}: ${selector}`);
           assert.equal(at.hash, hash, `${name}: ${selector}`);
           if (hash) assert.ok(await page.until("[...document.querySelectorAll('.desk')][0].classList.contains('on')", 6000), `${name}: the scene is open`);
         }
       }
-      for (const [selector, hash] of [[".site-header a.logo", ""], [".site-header a[href='index.html#jobs']", "#jobs"]]) {
+      for (const [selector, hash] of [[".site-header a.logo", ""], [".site-header a[href='./#jobs']", "#jobs"]]) {
         await page.open(`${base}/pricing.html`);
         const at = await arrive(() => page.js(`document.querySelector(${JSON.stringify(selector)}).click()`));
-        assert.deepEqual([at.path, at.hash], ["/index.html", hash], `pricing: ${selector}`);
+        assert.deepEqual([at.path, at.hash], ["/", hash], `pricing: ${selector}`);
       }
     });
   });
@@ -787,22 +817,47 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     await page.send("Emulation.clearDeviceMetricsOverride");
   });
 
-  test("the moon is whole and clear of the line above it, and on a phone it keeps its place", async () => {
-    const moon = () =>
-      page.js(`(() => { const box = (s) => document.querySelector(s).getBoundingClientRect(), m = box('.hero>.sun'), line = box('.hero .fine'), hero = box('.hero');
-        return { whole: m.bottom <= hero.bottom, clear: m.top > line.bottom, middle: m.top + m.height / 2 - hero.top, hero: hero.height } })()`);
+  test("the pill is whole, on the screen and clear of the line above it, and on a phone it keeps its place", async () => {
+    const pill = () =>
+      page.js(`(() => { const box = (s) => document.querySelector(s).getBoundingClientRect(), m = box('.hero .pill'), line = box('.hero .fine'), hero = box('.hero');
+        return { whole: m.bottom <= hero.bottom && m.left >= 0 && m.right <= innerWidth, clear: m.top > line.bottom, middle: m.top + m.height / 2 - hero.top, hero: hero.height } })()`);
     for (const [width, height] of [[1280, 720], [1440, 800]]) {
       await answered("/", { width, height });
-      const { whole, clear } = await moon();
+      const { whole, clear } = await pill();
       assert.deepEqual({ whole, clear }, { whole: true, clear: true }, `${width}x${height}`);
     }
     for (const [width, height] of [[320, 640], [390, 844], [600, 900]]) {
       await answered("/", { width, height });
-      const { middle, hero } = await moon();
+      const { whole, clear, middle, hero } = await pill();
+      assert.deepEqual({ whole, clear }, { whole: true, clear: true }, `${width}x${height}`);
       const place = hero - Math.min(176, Math.max(132, height * 0.19));
       assert.ok(Math.abs(middle - place) <= 1, `${width}x${height}: ${middle}, not ${place}`);
     }
     await page.send("Emulation.clearDeviceMetricsOverride");
+  });
+
+  // White words over the night-to-rose sky and the pill's light: the headline, the line under it and the small print.
+  test("the first screen's words keep 4.5:1 on phones and in short and tall windows", async () => {
+    const low = [];
+    for (const [width, height] of [[320, 568], [393, 852], [430, 932], [1280, 720], [1536, 730], [1920, 861], [1440, 900]]) {
+      await answered("/", { width, height });
+      await page.wait(200);
+      const boxes = await page.js(`[...document.querySelectorAll('.hero h1, .hero .sub, .hero .fine')].map((e) => { const r = document.createRange(); r.selectNodeContents(e);
+        return [e.className || e.tagName, [...r.getClientRects()].map((b) => [b.left, b.top, b.width, b.height].map(Math.round)).filter((b) => b[2] > 1 && b[3] > 1)] })`);
+      await page.js("document.querySelectorAll('.hero h1, .hero h1 *, .hero .sub, .hero .fine').forEach((e) => { e.style.color = 'transparent'; e.style.textShadow = 'none' })");
+      await page.wait(100);
+      const { data } = await page.send("Page.captureScreenshot", { format: "png" });
+      // white against the lightest pixel behind each
+      const ratios = await page.js(`new Promise((done, fail) => { const img = new Image(); img.onerror = () => fail(new Error('no picture')); img.onload = () => { try {
+        const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+        const linear = (v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        done(${JSON.stringify(boxes)}.map(([name, rects]) => { let lightest = 0;
+          for (const r of rects) { const d = x.getImageData(...r).data; for (let i = 0; i < d.length; i += 4) lightest = Math.max(lightest, 0.2126 * linear(d[i]) + 0.7152 * linear(d[i + 1]) + 0.0722 * linear(d[i + 2])) }
+          return [name, 1.05 / (lightest + 0.05)] })) } catch (e) { fail(e) } }; img.src = 'data:image/png;base64,${data}' })`);
+      for (const [name, ratio] of ratios) if (!(ratio >= 4.5)) low.push(`${width}x${height} ${name}: ${ratio.toFixed(2)}`);
+    }
+    await page.send("Emulation.clearDeviceMetricsOverride");
+    assert.deepEqual(low, []);
   });
 
   // Below 600 px and below 350 px the jobs' columns are closer; the space between the rows stays.
@@ -887,14 +942,13 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     }
   });
 
-  test("the phone plays five screens when it comes into view, and Show me again plays them again", async () => {
+  test("the phone plays five screens once when it comes into view, with no button to play it again", async () => {
     await answered("/");
     assert.equal(await phoneFrame(), 0);
     await page.js("document.querySelector('#phone').scrollIntoView({ block: 'center', behavior: 'instant' })");
     assert.ok(await page.until("document.querySelector('.phone img:last-child').classList.contains('on')", 8000), "the last screen");
-    await press("#again");
-    assert.equal(await phoneFrame(), 0, "it starts over");
-    assert.ok(await page.until("document.querySelector('.phone img:last-child').classList.contains('on')", 8000));
+    assert.equal(await page.js("document.querySelector('#again, .again')"), null);
+    assert.ok(!(await page.js("document.querySelector('#iphone').textContent")).includes("Show me again"));
     await page.send("Emulation.clearDeviceMetricsOverride");
   });
 
@@ -912,7 +966,7 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
           faded: [...document.querySelectorAll('.desk .wl span, .desk .wd span, .desk .oc, .desk .d, .desk .nt li, .orb span')].filter((e) => getComputedStyle(e).opacity !== '1').length,
           added: ['.z', '.o', '.cur'].map((s) => [...document.querySelectorAll('.nt ' + s)].map((e) => getComputedStyle(e).opacity).join('')).join(),
           phone:[...document.querySelectorAll('.phone img')].map((i) => shown(i)),
-          controls: [...document.querySelectorAll('#hold, .stop, .again')].filter((e) => e.offsetWidth).length,
+          controls: [...document.querySelectorAll('#hold, .stop')].filter((e) => e.offsetWidth).length,
         };
       })()`);
     const want = { js: false, desks: ["1", "1", "1", "1", "1"], stacked: true, faded: 0, added: "11,00,0", phone:[false, false, false, false, true], controls: 0 };

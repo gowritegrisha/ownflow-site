@@ -621,7 +621,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     await page.js("document.querySelector('[data-cta-id=download-dmg]').click()");
     await page.js("document.querySelector('a[href$=\"/releases/latest\"]').click()");
     await page.js("document.querySelector('[data-cta-id=download-header_download]').click()");
-    await page.js("document.querySelector('.site-footer a[href=\"terms.html\"]').click()");
+    await page.js("document.querySelector('.site-footer a[href=\"terms\"]').click()");
     const ours = (await calls("capture")).filter((c) => c[1] !== "$pageview");
     assert.deepEqual(
       ours.map((c) => [c[1], c[2], c[3]]),
@@ -646,12 +646,12 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
         ],
         [
           "cta_click",
-          { cta_id: "download-header_download", link_url: `${base}/on/download.html` },
+          { cta_id: "download-header_download", link_url: `${base}/on/download` },
           { send_instantly: true },
         ],
         [
           "cta_click",
-          { cta_id: "download-footer_terms", link_url: `${base}/on/terms.html` },
+          { cta_id: "download-footer_terms", link_url: `${base}/on/terms` },
           { send_instantly: true },
         ],
       ]
@@ -1840,7 +1840,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
         await page.js(NO_NAVIGATION);
         const ids = await page.js(`[...document.querySelectorAll('header a, main a, main button, main summary, footer a')]
           .filter((e) => e.offsetWidth).map((e) => e.dataset.ctaId)`);
-        assert.equal(ids.length, size.mobile ? 25 : 28, `${size.width}: ${ids.length} controls`); // on a phone the header has one button
+        assert.equal(ids.length, size.mobile ? 24 : 27, `${size.width}: ${ids.length} controls`); // on a phone the header has one button
         const sent = () => page.js(`window.__ph.calls.filter((c) => c[0] === "capture" && /_click$/.test(c[1])).map((c) => c[2].cta_id)`);
         for (const id of ids) {
           const at = `document.querySelector('[data-cta-id=${id}]')`;
@@ -1963,10 +1963,10 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     await fresh();
     await page.open(`${base}/on/?code=${CODE}&state=${STATE}`);
     const loaded = page.next("Page.loadEventFired");
-    await page.js("document.querySelector('a[href=\"pricing.html\"]').click()");
+    await page.js("document.querySelector('a[href=\"pricing\"]').click()");
     await loaded;
     await page.wait(150);
-    assert.equal(await page.js("location.pathname"), "/on/pricing.html");
+    assert.equal(await page.js("location.pathname"), "/on/pricing");
     assert.equal(await page.js("document.referrer"), `${base}/on/`);
   });
 

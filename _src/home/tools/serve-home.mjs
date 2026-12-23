@@ -10,7 +10,9 @@ const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascrip
 const port = Number(process.argv[2] || 8090);
 http
   .createServer((req, res) => {
-    const name = decodeURIComponent(new URL(req.url, "http://x").pathname).slice(1) || "index.html";
+    let name = decodeURIComponent(new URL(req.url, "http://x").pathname).slice(1) || "index.html";
+    // As GitHub Pages does, /pricing serves pricing.html.
+    if (!path.extname(name) && fs.existsSync(path.join(ROOT, `${name}.html`))) name += ".html";
     const file = path.join(ROOT, path.normalize(`/${name}`));
     if (!file.startsWith(ROOT) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return res.writeHead(404).end();
     res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "cache-control": "no-store" });

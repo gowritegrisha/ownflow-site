@@ -9,5 +9,6 @@ Full-page screenshots of the paper look (item 331), made in headless Chrome from
 - `pricing-1440.png`, `pricing-390.png` (euros) and `pricing-usd-1440.png`, `pricing-usd-390.png` (dollars): the two plan cards, Free and Pro, with the currency switch and the "Already on Ownflow? Get Pro" link. `pricing-plan-business-1440.png`: an older Mac app's `?plan=business`, which picks the Pro card.
 - `account-1440.png`, `account-390.png`, `billing-done-*.png`: the account and checkout-done pages, signed out (the state a fresh browser sees).
 - `account-pro-eur-1440.png`, `account-pro-usd-1440.png`, `account-pro-eur-390.png`: the account page signed in on Pro, in euros and in dollars, with Manage billing and no plan change. `account-free-1440.png`: signed in on Free. These use a stubbed billing status and the address name@example.com.
+- `home-phone-393.jpg`, `home-computer-1280.jpg`, `pricing-phone-393.jpg`, `pricing-computer-1280.jpg`, `pricing-table-393.jpg`: Home, the pricing page's plans and its table in the current colours, made in headless WebKit.
 
 Delete this folder before or after merging; nothing on the site links to it.

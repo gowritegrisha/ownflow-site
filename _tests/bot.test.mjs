@@ -42,8 +42,8 @@ describe("the bot page's file", () => {
   test("bot.html sits at the root, so GitHub Pages serves it at /bot", () => {
     assert.ok(fs.existsSync(path.join(ROOT, "bot.html")));
     assert.ok(!fs.existsSync(path.join(ROOT, "bot")), "a bot/ folder would take /bot");
-    assert.equal(tags.find((t) => t.name === "link" && t.attrs.rel === "canonical").attrs.href, "https://ownflow.ai/bot.html");
-    assert.equal(meta("property", "og:url"), "https://ownflow.ai/bot.html");
+    assert.equal(tags.find((t) => t.name === "link" && t.attrs.rel === "canonical").attrs.href, "https://ownflow.ai/bot");
+    assert.equal(meta("property", "og:url"), "https://ownflow.ai/bot");
   });
 
   test("title and description, the same in the share tags", () => {
@@ -78,7 +78,9 @@ describe("the bot page's file", () => {
     const targets = tags.flatMap((t) => [t.attrs.href, t.attrs.src]).filter((v) => v !== undefined && !/^(https?:|mailto:)/.test(v));
     for (const target of targets) {
       assert.ok(target !== "" && target !== "#" && !target.startsWith("/"), `"${target}": a real, relative target`);
-      const [file, anchor] = target.split("#");
+      const [short, anchor] = target.split("#");
+      // as GitHub Pages answers it: ./ is the home page and dpa is dpa.html
+      const file = short === "" ? "" : short === "./" ? "index.html" : path.extname(short) ? short : `${short}.html`;
       if (!file) assert.ok(ids.has(anchor), `${target}: no such id`);
       else {
         assert.ok(fs.existsSync(path.join(ROOT, file)), `${target}: no such file`);
@@ -96,7 +98,7 @@ describe("what the bot page tells the people in the call", () => {
     assert.doesNotMatch(main, /consent/i, "one person's ok is not presented as consent for everyone");
     assert.match(main, /they, or the organisation they sent the bot for, are the controller of your data/);
     assert.match(main, /Ownflow processes it only for them, under Ownflow's processor terms/);
-    assert.ok(tags.some((t) => t.name === "a" && t.attrs.href === "dpa.html"));
+    assert.ok(tags.some((t) => t.name === "a" && t.attrs.href === "dpa"));
   });
 
   test("the bot's commands, in the forms the bot accepts", () => {
@@ -184,15 +186,15 @@ describe("the processor terms list Recall.ai", () => {
   });
 
   test("the terms link the bot page", () => {
-    assert.ok(tagsOf(dpa).some((t) => t.name === "a" && t.attrs.href === "bot.html"));
+    assert.ok(tagsOf(dpa).some((t) => t.name === "a" && t.attrs.href === "bot"));
   });
 });
 
 describe("the bot page is findable", () => {
   test("in sitemap.xml and llms.txt, next to the other legal pages", () => {
-    assert.match(read("sitemap.xml"), /<loc>https:\/\/ownflow\.ai\/bot\.html<\/loc>/);
+    assert.match(read("sitemap.xml"), /<loc>https:\/\/ownflow\.ai\/bot<\/loc>/);
     const llms = read("llms.txt");
-    assert.match(llms, /\(https:\/\/ownflow\.ai\/bot\.html\)/);
+    assert.match(llms, /\(https:\/\/ownflow\.ai\/bot\)/);
     assert.doesNotMatch(llms, /without a bot|No bot joins a call you're in/, "llms.txt doesn't say there is no bot at all");
   });
 });

@@ -516,7 +516,7 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
     assert.equal(await page.js("document.querySelector('[data-checkout=pro]').textContent"), "Get Pro", "no trial label");
     await page.js("document.querySelector('[data-checkout=pro]').click()");
     assert.ok(await page.until(`${MESSAGE}.includes("already has a plan")`));
-    assert.equal(await page.js("document.querySelector('[data-billing-message] a').getAttribute('href')"), "account.html");
+    assert.equal(await page.js("document.querySelector('[data-billing-message] a').getAttribute('href')"), "account");
     assert.equal(await page.js("document.querySelector('[data-checkout=pro]').getAttribute('aria-disabled')"), null);
   });
 
@@ -532,7 +532,7 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
       assert.equal(await page.js("document.querySelector('[data-buy=pro]').textContent"), "On your account: Your plan");
       assert.doesNotMatch(await page.js("document.querySelector('main').textContent"), /change plan|upgrade|business/i);
       await page.js("document.querySelector('[data-checkout=pro]').click()");
-      assert.ok(await page.until("location.pathname === '/account.html'", 4000), `${planId}: to the account page`);
+      assert.ok(await page.until("location.pathname === '/account'", 4000), `${planId}: to the account page`);
       assert.deepEqual(apiCalls().filter((r) => r.method === "POST"), [], `${planId}: no checkout`);
     }
   });
@@ -612,7 +612,7 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
     assert.match(freeBox, /last 30 days/);
     assert.match(freeBox, /Pro adds 6 h of meetings a month in cloud quality and keeps your full history\./);
     assert.doesNotMatch(freeBox, /welcome|trial|Try Pro free|business/i);
-    assert.equal(await page.js("document.querySelector('[data-plan-box] a').getAttribute('href')"), "pricing.html");
+    assert.equal(await page.js("document.querySelector('[data-plan-box] a').getAttribute('href')"), "pricing");
   });
 
   // What the account page may offer: Manage billing, and a link to pay an open invoice. Nothing else.
@@ -722,7 +722,7 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
     assert.ok(await page.until("document.querySelector('[data-done-title]').textContent === 'Pro is on'", 8000));
     assert.deepEqual(await page.js("window.__events"), [], "not sent again on reload");
     // The page's links work from the billing/ folder.
-    assert.equal(await page.js("document.querySelector('[data-cta-id=billing_done-download]').href"), `${base}/download.html`);
+    assert.equal(await page.js("document.querySelector('[data-cta-id=billing_done-download]').href"), `${base}/download`);
     assert.equal(await page.js("document.querySelector('link[rel=stylesheet][href$=\"site.css\"]').sheet !== null"), true);
     assert.deepEqual(page.problems, []);
   });

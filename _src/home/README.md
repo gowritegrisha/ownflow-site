@@ -27,7 +27,8 @@ The pricing page's files, in `_src/pricing/`:
 
 | File | What it holds |
 | --- | --- |
-| `page.src.html` | The page. `<!--@name-->` takes `name.html` from the same folder. |
+| `page.src.html` | The page. `<!--@name-->` takes `name.html` from the same folder, also inside another of these files. |
+| `mark.html` | The round mark, in every place the page shows one. Its shape and level come from the `.mk` rules in `pricing.css`, so change the two together. |
 | `free.html` | Free: dictation on the Mac, and on iPhone. |
 | `write.html` | Write, with the text of each Rewrite style on its button (`data-out`). |
 | `know.html` | Know: connected apps and a question. |
@@ -39,7 +40,7 @@ The pricing page keeps the home page's rules below, except that its sections car
 
 The older `home.css` and `home.js` stay in the repo root too: a visitor's cached `index.html` may still ask for them, and they make a quick rollback.
 
-The font is `fonts/onest.woff2`, the five phone screens are `assets/home/*.webp`, the header logo is `lockup-dark.svg` and the share picture is `og-word.png`. No `data:` URLs.
+The font is `fonts/onest.woff2`, the five phone screens are `assets/home/*.webp`, the icon among the agents is `assets/home/app-icon.svg`, the header logo is `lockup-dark.svg` and the share picture is `og-word.png`. No `data:` URLs.
 
 ## Build
 
@@ -86,5 +87,5 @@ Then open `http://127.0.0.1:8369/`. It serves the files as they are in the worki
 - A first visit's analytics banner shows only while `#jobs` is above the screen (see `analytics.js`), so it covers neither the hero nor a scene. `_tests/home.test.mjs` and the checker start without a stored choice to see it; the other checks store "denied" first.
 - The footer's only `<ul>` is the Legal list, because `analytics.js` adds its "Analytics" button to the first `ul` inside a footer `nav`.
 - No people in photos or drawings. The call shows Google Meet with cameras off.
-- No sign-up form: "Download for Mac" goes to `download.html`, "Send myself the Mac link" opens a mail, "Log in" goes to `account.html`.
+- No sign-up form: "Download for Mac" goes to `/download`, "Send myself the Mac link" opens a mail, "Log in" goes to `/account`.
 - The description in the structured data, the home lines in `llms.txt` and `llms-full.txt`, and the page tags say only what the page says.

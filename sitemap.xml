@@ -2,37 +2,37 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://ownflow.ai/</loc>
-    <lastmod>2026-12-22</lastmod>
+    <lastmod>2026-12-23</lastmod>
   </url>
   <url>
-    <loc>https://ownflow.ai/meetings.html</loc>
+    <loc>https://ownflow.ai/meetings</loc>
   </url>
   <url>
-    <loc>https://ownflow.ai/connect-ai.html</loc>
+    <loc>https://ownflow.ai/connect-ai</loc>
   </url>
   <url>
-    <loc>https://ownflow.ai/pricing.html</loc>
-    <lastmod>2026-12-22</lastmod>
+    <loc>https://ownflow.ai/pricing</loc>
+    <lastmod>2026-12-23</lastmod>
   </url>
   <url>
-    <loc>https://ownflow.ai/download.html</loc>
+    <loc>https://ownflow.ai/download</loc>
   </url>
   <url>
-    <loc>https://ownflow.ai/privacy.html</loc>
+    <loc>https://ownflow.ai/privacy</loc>
   </url>
   <url>
-    <loc>https://ownflow.ai/support.html</loc>
+    <loc>https://ownflow.ai/support</loc>
   </url>
   <url>
-    <loc>https://ownflow.ai/terms.html</loc>
+    <loc>https://ownflow.ai/terms</loc>
   </url>
   <url>
-    <loc>https://ownflow.ai/dpa.html</loc>
+    <loc>https://ownflow.ai/dpa</loc>
   </url>
   <url>
-    <loc>https://ownflow.ai/legal.html</loc>
+    <loc>https://ownflow.ai/legal</loc>
   </url>
   <url>
-    <loc>https://ownflow.ai/bot.html</loc>
+    <loc>https://ownflow.ai/bot</loc>
   </url>
 </urlset>
