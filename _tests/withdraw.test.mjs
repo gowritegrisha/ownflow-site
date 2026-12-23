@@ -171,6 +171,24 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
     });
   }
 
+  for (const [state, key] of [["late", "withdraw_late_text"], ["no_payment", "withdraw_no_payment_text"]]) {
+    test(`signed in, ${state}, pressed again: still says so, not that it was recorded`, async () => {
+      await second({ session: SESSION });
+      t.srv.state.withdraw = { state, plan_ended: false, last_day: state === "late" ? "2027-01-14" : null, money_returned: false };
+      await t.click(CONFIRM);
+      const first = await done();
+      await t.open("withdraw");
+      await t.click(START);
+      await t.click(CONFIRM);
+      const again = await done();
+      assert.equal(t.calls("/billing/withdraw").length, 2);
+      assert.ok(again.includes(word(key, { date: "14 January 2027" })), again);
+      assert.ok(!again.includes("[[words: withdraw_already"), again);
+      assert.equal(again, first);
+      assert.equal(await t.visible("[data-cta-id=withdraw-late_cancel]"), state === "late");
+    });
+  }
+
   test("asked before and the refund day has passed with no money back: says so", async () => {
     await second({ session: SESSION });
     t.srv.state.withdraw = { state: "already", plan_ended: true, refund_by: "2026-01-20", money_returned: false };

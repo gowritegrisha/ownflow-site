@@ -1280,7 +1280,10 @@
       if (done.form) return "form";
       if (done.state === "late" || done.state === "no_payment") return done.state;
       if (done.state !== "already") return "withdrawn";
-      return !done.money_returned && done.refund_by && done.refund_by < today() ? "stuck" : "already";
+      // A repeat with no refund to speak of was never a withdrawal in time: say
+      // again what the first answer said.
+      if (!done.refund_by && !done.money_returned) return done.last_day ? "late" : "no_payment";
+      return !done.money_returned && done.refund_by < today() ? "stuck" : "already";
     }
 
     function titleText() {
@@ -1326,7 +1329,7 @@
           [add("withdraw_stuck_open"), add("withdraw_stuck_refund", refund)],
         ];
       } else if (view === "already") {
-        const money = done.money_returned ? [add("withdraw_already_returned")] : done.refund_by ? [add("withdraw_done_refund_by", refund)] : [];
+        const money = done.money_returned ? [add("withdraw_already_returned")] : [add("withdraw_done_refund_by", refund)];
         lines = [[add("withdraw_already_recorded", received)], money.concat(add("withdraw_already_nothing"))];
       } else {
         const plan = done.plan_ended ? [add("withdraw_done_plan_ended")] : done.refund_by ? [add("withdraw_done_plan_ending")] : [];
