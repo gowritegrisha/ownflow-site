@@ -119,3 +119,7 @@ h1,h2,h3,.btn,.fold>summary{overflow-wrap:anywhere;min-width:0}.btn{max-width:10
 .choose{font-size:clamp(18px,1.6vw,22px);line-height:1.45;margin-top:16px;max-width:36em}
 .ways{width:100%;border-collapse:collapse;margin:clamp(22px,3vw,40px) 0 20px;table-layout:fixed}.ways th,.ways td{text-align:left;vertical-align:top;padding:17px clamp(16px,2.4vw,36px) 17px 0;border-top:1px solid var(--line);line-height:1.45}.ways thead th,.ways thead td{border-top:0;font-size:clamp(20px,2vw,27px);font-weight:600;letter-spacing:-.03em;line-height:1.2}.ways tbody th{font-weight:600}.ways tr>:first-child{width:24%}
 @media(max-width:600px){.ways,.ways thead,.ways tbody{display:block}.ways tr{display:grid;grid-template-columns:1fr 1fr;gap:3px 18px;padding:14px 0;border-top:1px solid var(--line)}.ways thead tr{border:0;padding-top:0}.ways thead td{display:none}.ways th,.ways td{border:0;padding:0;width:auto!important;font-size:16px}.ways thead th{font-size:20px}.ways tbody th{grid-column:1/-1;font-size:15px;color:var(--soft)}}
+/* download and meetings */
+.paper-download{padding-top:clamp(20px,3vw,40px)}
+.hero-fine{margin-top:14px;color:#fff}
+.paper.paper-meetings{padding-bottom:0}.paper-meetings>.w{padding-top:clamp(28px,4vw,56px)}
