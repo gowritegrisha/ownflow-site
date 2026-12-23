@@ -94,7 +94,8 @@ describe("the pricing page's files", () => {
       [["a", "pro", "download.html", "pricing-pro_checkout"]]);
     const max = /<article class="stop max">[\s\S]*?<\/article>/.exec(html)[0];
     assert.doesNotMatch(max, /<a\b|<button\b/, "nothing on Max sells");
-    assert.match(max, /<p class="fine">Coming later<\/p>/);
+    assert.match(max, /<div class="nmr"><h2 class="nm">Max<\/h2><p class="later">Coming later<\/p><\/div><p class="pr">/, "the label stands beside the name");
+    assert.equal(max.match(/Coming later/g).length, 1);
   });
 
   test("heatmaps and recordings stay off here", () => {
@@ -117,7 +118,7 @@ describe("the pricing page's files", () => {
   });
 
   test("Free, Pro and Max, with the amounts of the home page", () => {
-    const amounts = [...html.matchAll(/<h2 class="nm">(\w+)<\/h2><p class="pr"><small data-u>€<\/small>(\d+)/g)].map((m) => [m[1], m[2]]);
+    const amounts = [...html.matchAll(/<h2 class="nm">(\w+)<\/h2>(?:<p class="later">[^<]*<\/p><\/div>)?<p class="pr"><small data-u>€<\/small>(\d+)/g)].map((m) => [m[1], m[2]]);
     assert.deepEqual(amounts, [["Free", "0"], ["Pro", "18"], ["Max", "69"]]);
     const home = [...read("index.html").matchAll(/<h3>(\w+)<\/h3><p>[^<]*<\/p><\/div><b>€(\d+)/g)].map((m) => [m[1], m[2]]);
     assert.deepEqual(amounts, home);

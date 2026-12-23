@@ -95,6 +95,10 @@ html,body{margin:0}body{background:#0a0f1f;color:#fff;font:400 18px/1.5 Onest,-a
 .site-footer .analytics-footer-button{display:flex;align-items:center;min-height:44px;height:auto}
 /* a link from the Mac app brings a plan's card into view; a new line in a Rewrite text is a new line */
 .stop{scroll-margin-top:16px}.zt{white-space:pre-line}.ph img{height:auto}
+/* a plan that is not sold yet says so beside its name, as a tag and not a button */
+.nmr{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-top:10px}.op .nmr h2.nm{margin:0}
+.later{font-size:clamp(15px,1.25cqw,17.5px);font-weight:600;line-height:1.2;padding:6px 10px;border-radius:8px;background:#12151f1f;color:#12151f}
+@media(max-width:600px){.nmr{grid-column:1;grid-row:1;margin-top:22px}}
 /* without the script: no switch that does nothing, and the cloud column stands open, so no line about the cloud is lost */
 html:not(.js) .cur,html:not(.js) .sw{display:none}
 html:not(.js) .pv .gone{display:none}html:not(.js) .pv .only{display:list-item}
