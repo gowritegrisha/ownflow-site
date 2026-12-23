@@ -1,6 +1,6 @@
 // Checks the built home page in a headless browser through Playwright, over http. The first part is the reference design's
-// own checks at its six sizes: the hero moves and pauses, the five scenes open by scrolling and fit, the phone ends on its
-// last screen, every control has one id, #meetings opens its scene and every target is 44 px. The rest are the site's rules:
+// own checks at its six sizes: the hero moves and pauses, the five scenes open by scrolling and fit,
+// every control has one id, #meetings opens its scene and every target is 44 px. The rest are the site's rules:
 // a first visit's banner, Pause, the job links and keyboard, reduced motion, no JavaScript, no request off the site's own
 // origin, no response of 400 or more and no error in the console.
 //   node _src/home/tools/serve-home.mjs 8090 &
@@ -50,7 +50,6 @@ const toScene = (p, k) => p.evaluate(k => {
   scrollTo({ top: J.offsetTop + (J.offsetHeight - innerHeight) * (k + .5) / 5, behavior: 'instant' });
 }, k);
 const openScene = p => p.evaluate(() => [...document.querySelectorAll('.desk')].findIndex(e => e.classList.contains('on')));
-const toPhone = p => p.evaluate(() => document.querySelector('#phone').scrollIntoView({ block: 'center', behavior: 'instant' }));
 const faded = (p, k) => p.evaluate(k => [...document.querySelectorAll('.desk')[k].querySelectorAll('.wl span, .wd span, .oc, .d, .nt li')].filter(e => getComputedStyle(e).opacity !== '1').length, k);
 const animating = p => p.evaluate(() => document.getAnimations().filter(a => a.playState === 'running').length);
 // The step in colour between the pixel rows on each side of the border under the first screen, across the width
@@ -125,11 +124,7 @@ await Promise.all(SIZES.map(async ([w, h]) => {
     ok(`${size} stage fits the screen ${k}`, s.low && s.top, JSON.stringify(s));
     await shot(p, `scene${k}-${size}`);
   }
-  await p.click('#hold'); // on again, so the phone plays through
-  await toPhone(p);
-  await p.waitForTimeout(5200);
-  ok(`${size} phone ends on the last screen`, await p.evaluate(() => document.querySelector('.phone img:last-child').classList.contains('on') && document.querySelector('#phone').classList.contains('in')));
-  await shot(p, `phone-${size}`);
+  await p.click('#hold'); // on again
   ok(`${size} every control has one cta id`, await p.evaluate(() => {
     const c = [...document.querySelectorAll('a:not(.skip),button,summary')], i = c.map(e => e.dataset.ctaId);
     return i.every(Boolean) && new Set(i).size === i.length;
@@ -157,7 +152,7 @@ await Promise.all([[1440, 900], [768, 1024], [390, 844]].map(async ([w, h]) => {
   await p.context().close();
 }));
 
-// Design acceptance: with Pause on, every scene and the phone rest on their last frame
+// Design acceptance: with Pause on, every scene rests on its last frame
 await Promise.all([[1440, 900], [390, 844]].map(async ([w, h]) => {
   const p = await page(w, h);
   await p.click('#hold');
@@ -168,9 +163,6 @@ await Promise.all([[1440, 900], [390, 844]].map(async ([w, h]) => {
     left.push(await faded(p, k), await animating(p));
   }
   ok(`${w} paused: every scene stands whole and nothing runs`, left.every(x => x === 0), left.join());
-  await toPhone(p);
-  await p.waitForTimeout(1600);
-  ok(`${w} paused: the phone stands on its last screen`, await p.evaluate(() => document.querySelector('.phone img:last-child').classList.contains('on')));
   await p.context().close();
 }));
 
@@ -337,11 +329,10 @@ await Promise.all([1440, 768, 390].map(async w => {
   await p.evaluate(() => document.fonts.ready);
   const r = await p.evaluate(() => ({
     desks: [...document.querySelectorAll('.desk')].every(e => getComputedStyle(e).opacity === '1'),
-    phone: [...document.querySelectorAll('.phone img')].map(e => getComputedStyle(e).visibility === 'visible' ? 1 : 0).join(''),
     animations: document.getAnimations().length,
-    controls: [...document.querySelectorAll('#hold, .stop, .again')].filter(e => e.offsetWidth).length,
+    controls: [...document.querySelectorAll('#hold, .stop')].filter(e => e.offsetWidth).length,
   }));
-  ok(`${w} reduced motion shows every scene and nothing moves`, r.desks && r.animations === 0 && r.phone === '00001' && r.controls === 0, JSON.stringify(r));
+  ok(`${w} reduced motion shows every scene and nothing moves`, r.desks && r.animations === 0 && r.controls === 0, JSON.stringify(r));
   ok(`${w} reduced motion: no pointer on the card`, await pointer(p) === '0', await pointer(p));
   // scroll through once, so that pictures that load on the way are there
   const H = await p.evaluate(() => document.documentElement.scrollHeight);

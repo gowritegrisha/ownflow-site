@@ -1838,7 +1838,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
         await page.js(NO_NAVIGATION);
         const ids = await page.js(`[...document.querySelectorAll('header a, main a, main button, main summary, footer a')]
           .filter((e) => e.offsetWidth).map((e) => e.dataset.ctaId)`);
-        assert.equal(ids.length, size.mobile ? 25 : 28, `${size.width}: ${ids.length} controls`); // on a phone the header has one button
+        assert.equal(ids.length, size.mobile ? 24 : 27, `${size.width}: ${ids.length} controls`); // on a phone the header has one button
         const sent = () => page.js(`window.__ph.calls.filter((c) => c[0] === "capture" && /_click$/.test(c[1])).map((c) => c[2].cta_id)`);
         for (const id of ids) {
           const at = `document.querySelector('[data-cta-id=${id}]')`;
