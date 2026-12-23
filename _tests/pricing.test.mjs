@@ -208,10 +208,14 @@ describe("the pricing page's look", () => {
   });
 
   // _src/pricing/mark.html is the only copy of the mark, so that changing it changes every place the page shows one
-  test("the round mark is one part, the same in all six places", () => {
+  test("the round mark is one part, the same in all five places, with no glow and no big disc", () => {
     const mark = read("_src/pricing/mark.html").trim();
-    assert.equal(html.split(mark).length - 1, 6);
-    assert.equal([...html.matchAll(/class="mk"/g)].length, 6);
+    assert.equal(html.split(mark).length - 1, 5);
+    assert.equal([...html.matchAll(/class="mk"/g)].length, 5);
+    // every rule for a mark the page shows; the call scene's (.tl3) is not in the markup
+    const glows = [...css.matchAll(/([^{}]*\.mk(?![\w-])[^{}]*)\{[^{}]*box-shadow:(?!none)/g)].map((m) => m[1].trim()).filter((selector) => !selector.includes(".tl3"));
+    assert.deepEqual(glows, []);
+    assert.doesNotMatch(css, /\.wk[^{}]*\.mk\s*\{[^}]*width:30cqw/);
   });
 
   // name and price come first, then the sentence, the card and the buttons, in the markup as on a phone
@@ -475,12 +479,12 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
     }
   });
 
-  test("above 600 px the three plans keep the mark and card on top and the names on one line", async () => {
+  test("above 600 px the logo and its card stand on top, the logo whole, and the names on one line", async () => {
     for (const width of [768, 1440]) {
       await answered("/pricing?still=1", { width, height: 900 });
       const plans = await page.js(`[...document.querySelectorAll('.stop')].map((stop) => {
         const box = (s) => stop.querySelector(s).getBoundingClientRect();
-        return { above: box('.sc').bottom <= box('h2').top + 1, name: Math.round(box('h2').top), mark: box('.mk').bottom > box('.pp, .dn').top && box('.mk').top < box('.pp, .dn').top };
+        return { above: box('.sc').bottom <= box('h2').top + 1, name: Math.round(box('h2').top), mark: box('.mk').bottom <= box('.pp, .dn').top };
       })`);
       assert.deepEqual(plans.map((p) => [p.above, p.mark]), [[true, true], [true, true], [true, true]], String(width));
       assert.equal(new Set(plans.map((p) => p.name)).size, 1, `${width}: ${plans.map((p) => p.name)}`);

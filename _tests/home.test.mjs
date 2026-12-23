@@ -259,6 +259,25 @@ describe("the home page's files", () => {
     ]);
   });
 
+  // Night turns into rose and paper, and no moon, crescent or glowing disc is left: the pill is the picture, the agents
+  // stand around the app icon and the plans carry the filling logo.
+  test("the skies have no orange or yellow, and no disc or glow is left", () => {
+    const hsl = (hex) => {
+      const [r, g, b] = [0, 2, 4].map((n) => parseInt(hex.slice(n, n + 2), 16) / 255);
+      const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
+      const h = d === 0 ? 0 : max === r ? 60 * (((g - b) / d + 6) % 6) : max === g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
+      return { h, s: d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1)), l };
+    };
+    const skies = [...css.matchAll(/([^{}]*\.(?:hero|jobs|mind|desk|sun)(?![\w-])[^{}]*)\{[^{}]*?background:([^;{}]*)/g)];
+    assert.ok(skies.length >= 6, `${skies.length} rules with a background`);
+    const warm = skies.flatMap(([, selector, background]) =>
+      [...background.matchAll(/#([0-9a-f]{6})(?:[0-9a-f]{2})?\b/gi)]
+        .filter((m) => { const c = hsl(m[1]); return c.h >= 10 && c.h <= 65 && c.s > 0.5 && c.l < 0.9; })
+        .map((m) => `${selector.trim()}: #${m[1]}`));
+    assert.deepEqual(warm, []);
+    assert.doesNotMatch(css, /\.sun:after|\.pls \.lv[^{}]*\{[^}]*box-shadow|\.l[012][^{}]*\{[^}]*box-shadow/);
+  });
+
   test("the call is Catch-up with Mira and Leo where it is named, and Shared folders as an email's subject", () => {
     assert.doesNotMatch(html, /Shared folders pilot/);
     assert.equal([...html.matchAll(/Catch-up with Mira and Leo/g)].length, 3, "the call's two cards and Notes ready");
@@ -791,18 +810,19 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     await page.send("Emulation.clearDeviceMetricsOverride");
   });
 
-  test("the moon is whole and clear of the line above it, and on a phone it keeps its place", async () => {
-    const moon = () =>
-      page.js(`(() => { const box = (s) => document.querySelector(s).getBoundingClientRect(), m = box('.hero>.sun'), line = box('.hero .fine'), hero = box('.hero');
-        return { whole: m.bottom <= hero.bottom, clear: m.top > line.bottom, middle: m.top + m.height / 2 - hero.top, hero: hero.height } })()`);
+  test("the pill is whole, on the screen and clear of the line above it, and on a phone it keeps its place", async () => {
+    const pill = () =>
+      page.js(`(() => { const box = (s) => document.querySelector(s).getBoundingClientRect(), m = box('.hero .pill'), line = box('.hero .fine'), hero = box('.hero');
+        return { whole: m.bottom <= hero.bottom && m.left >= 0 && m.right <= innerWidth, clear: m.top > line.bottom, middle: m.top + m.height / 2 - hero.top, hero: hero.height } })()`);
     for (const [width, height] of [[1280, 720], [1440, 800]]) {
       await answered("/", { width, height });
-      const { whole, clear } = await moon();
+      const { whole, clear } = await pill();
       assert.deepEqual({ whole, clear }, { whole: true, clear: true }, `${width}x${height}`);
     }
     for (const [width, height] of [[320, 640], [390, 844], [600, 900]]) {
       await answered("/", { width, height });
-      const { middle, hero } = await moon();
+      const { whole, clear, middle, hero } = await pill();
+      assert.deepEqual({ whole, clear }, { whole: true, clear: true }, `${width}x${height}`);
       const place = hero - Math.min(176, Math.max(132, height * 0.19));
       assert.ok(Math.abs(middle - place) <= 1, `${width}x${height}: ${middle}, not ${place}`);
     }

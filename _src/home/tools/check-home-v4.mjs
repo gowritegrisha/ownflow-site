@@ -273,17 +273,17 @@ await Promise.all([[844, 390], [667, 375], [720, 450], [640, 350], [568, 320], [
   await p.context().close();
 }));
 
-// The first screen and the jobs share one sky, and the moon is whole and clear of the line above it. On a phone it
+// The first screen and the jobs share one sky, and the pill is whole and clear of the line above it. On a phone it
 // keeps the place it had.
 await Promise.all([[1497, 900], [2400, 1300], [1920, 1080], [1280, 720], [1440, 800], [820, 1180], [600, 900], [390, 844], [320, 640]].map(async ([w, h]) => {
   const p = await page(w, h);
   await p.waitForTimeout(500);
   const m = await p.evaluate(() => {
-    const box = s => document.querySelector(s).getBoundingClientRect(), moon = box('.hero>.sun'), line = box('.hero .fine'), hero = box('.hero');
-    return { cut: moon.bottom - hero.bottom, gap: moon.top - line.bottom, middle: moon.top + moon.height / 2 - hero.top, hero: hero.height };
+    const box = s => document.querySelector(s).getBoundingClientRect(), moon = box('.hero .pill'), line = box('.hero .fine'), hero = box('.hero');
+    return { cut: Math.max(moon.bottom - hero.bottom, moon.right - innerWidth, -moon.left), gap: moon.top - line.bottom, middle: moon.top + moon.height / 2 - hero.top, hero: hero.height };
   });
-  ok(`${w}x${h} the moon is whole and clear of the line under the button`, m.cut <= 0 && m.gap > 0, JSON.stringify(m));
-  if (w <= 600) ok(`${w}x${h} the moon keeps its place on a phone`, Math.abs(m.middle - (m.hero - Math.min(176, Math.max(132, h * 0.19)))) <= 1, JSON.stringify(m));
+  ok(`${w}x${h} the pill is whole and clear of the line under the button`, m.cut <= 0 && m.gap > 0, JSON.stringify(m));
+  if (w <= 600) ok(`${w}x${h} the pill keeps its place on a phone`, Math.abs(m.middle - (m.hero - Math.min(176, Math.max(132, h * 0.19)))) <= 1, JSON.stringify(m));
   await shot(p, `first-${w}x${h}`);
   const step = await seam(p);
   ok(`${w}x${h} no step in colour where the first screen meets the jobs`, step <= 1, String(step));
