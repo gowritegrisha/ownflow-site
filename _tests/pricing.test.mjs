@@ -25,12 +25,12 @@ const SECTIONS = ["plans", "included", "max", "compare", "data"];
 // every link, button and summary of the page, in the order it has in the markup; the last three are in the notes
 const CTA_IDS = [
   "skip_link", "header_logo", "header_jobs", "header_pricing", "header_log_in", "header_download", "header_send_link",
-  "currency_eur", "currency_usd", "replay", "free_download", "free_send_link", "pro_checkout", "max_checkout",
+  "currency_eur", "currency_usd", "replay", "free_download", "free_send_link", "pro_checkout",
   "write_fix", "write_shorter", "write_formal", "write_friendly", "write_warmer", "write_bullet_points",
   "compare", "terms_link", "privacy_link", "data_local", "data_cloud",
   "footer_pricing", "footer_support", "footer_changelog", "footer_log_in", "footer_privacy", "footer_terms", "footer_legal",
 ].map((slot) => `pricing-${slot}`);
-const NOTE_IDS = ["pricing-pro_note_download", "pricing-max_note_download", "pricing-max_note_write"];
+const NOTE_IDS = ["pricing-pro_note_download"];
 const NOTHING_CHARGED = "Payments aren’t open yet, so nothing is charged.";
 
 const markup = html.replace(/<script\b[\s\S]*?<\/script>/g, "");
@@ -86,15 +86,16 @@ describe("the pricing page's files", () => {
     }
   });
 
-  test("payments are off: no checkout hook and no billing script, and the paid buttons lead to the download", () => {
+  test("payments are off: no checkout hook and no billing script, and the one paid button leads to the download", () => {
     assert.doesNotMatch(html, /data-checkout|data-price-of/);
     assert.doesNotMatch(html, /<script[^>]+billing\.js/);
-    for (const plan of ["pro", "max"]) {
-      const button = tags.find((t) => t.attrs["data-buy"] === plan);
-      assert.deepEqual([button.name, button.attrs.href, button.attrs["data-cta-id"]], ["a", "download.html", `pricing-${plan}_checkout`]);
-    }
-    const { supportEmail } = JSON.parse(read("support.json"));
-    assert.ok(js.includes(`mailto:${supportEmail}?`), "'write to us' goes to the site's support address");
+    const buttons = tags.filter((t) => "data-buy" in t.attrs);
+    assert.deepEqual(buttons.map((t) => [t.name, t.attrs["data-buy"], t.attrs.href, t.attrs["data-cta-id"]]),
+      [["a", "pro", "download.html", "pricing-pro_checkout"]]);
+    const max = /<article class="stop max">[\s\S]*?<\/article>/.exec(html)[0];
+    assert.doesNotMatch(max, /<a\b|<button\b/, "nothing on Max sells");
+    assert.match(max, /<div class="nmr"><h2 class="nm">Max<\/h2><p class="later">Coming later<\/p><\/div><p class="pr">/, "the label stands beside the name");
+    assert.equal(max.match(/Coming later/g).length, 1);
   });
 
   test("heatmaps and recordings stay off here", () => {
@@ -117,7 +118,7 @@ describe("the pricing page's files", () => {
   });
 
   test("Free, Pro and Max, with the amounts of the home page", () => {
-    const amounts = [...html.matchAll(/<h2 class="nm">(\w+)<\/h2><p class="pr"><small data-u>€<\/small>(\d+)/g)].map((m) => [m[1], m[2]]);
+    const amounts = [...html.matchAll(/<h2 class="nm">(\w+)<\/h2>(?:<p class="later">[^<]*<\/p><\/div>)?<p class="pr"><small data-u>€<\/small>(\d+)/g)].map((m) => [m[1], m[2]]);
     assert.deepEqual(amounts, [["Free", "0"], ["Pro", "18"], ["Max", "69"]]);
     const home = [...read("index.html").matchAll(/<h3>(\w+)<\/h3><p>[^<]*<\/p><\/div><b>€(\d+)/g)].map((m) => [m[1], m[2]]);
     assert.deepEqual(amounts, home);
@@ -128,6 +129,7 @@ describe("the pricing page's files", () => {
     for (const line of [
       "Euro prices include VAT. Dollar prices are plus US sales tax where it applies.",
       "Any time. You keep the plan to the end of the paid month.",
+      "Your notes stay open. Transcripts older than 30 days open again with Pro. We keep both for 12 months after Pro ends.",
       "Ask within 14 days and the first payment comes back in full.",
       "A call never stops part-way. New hours come with the next month.",
       "We sell in the EU and the US.",
@@ -136,11 +138,11 @@ describe("the pricing page's files", () => {
       assert.ok(text.includes(line), line);
   });
 
-  test("structured data offers the three plans, none of the paid ones as in stock, and only lines of the page", () => {
+  test("structured data offers Free and Pro, the paid one not as in stock, and only lines of the page", () => {
     const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
     assert.deepEqual(blocks.map((b) => b["@type"]), ["SoftwareApplication"]);
     const [app] = blocks;
-    assert.deepEqual(app.offers.map((o) => [o.name, o.price, o.priceCurrency]), [["Free", "0", "EUR"], ["Pro", "18", "EUR"], ["Max", "69", "EUR"]]);
+    assert.deepEqual(app.offers.map((o) => [o.name, o.price, o.priceCurrency]), [["Free", "0", "EUR"], ["Pro", "18", "EUR"]]);
     assert.doesNotMatch(JSON.stringify(blocks), /InStock|availability|trial|iPhone|iOS/);
     const page = visible(markup);
     for (const offer of app.offers)
@@ -155,12 +157,12 @@ describe("the pricing page's files", () => {
     assert.equal(meta("og:image"), `${SITE}og-word.png`);
     assert.equal(meta("twitter:image"), `${SITE}og-word.png`);
     for (const name of ["og:description", "twitter:description"]) assert.equal(meta(name), meta("description"), name);
-    assert.match(read("sitemap.xml"), /<loc>https:\/\/ownflow\.ai\/pricing\.html<\/loc>\s*<lastmod>2026-12-22<\/lastmod>/);
+    assert.match(read("sitemap.xml"), /<loc>https:\/\/ownflow\.ai\/pricing\.html<\/loc>\s*<lastmod>2026-12-23<\/lastmod>/);
   });
 
   test("llms.txt and llms-full.txt name the three plans, in lines of the page", () => {
     const bullet = read("llms.txt").match(/^- \[Pricing\]\(https:\/\/ownflow\.ai\/pricing\.html\): (.*)$/m)[1];
-    assert.match(bullet, /Free.*Pro at €18 or \$18 a month.*Max at €69 or \$69 a month/);
+    assert.match(bullet, /Free.*Pro at €18 or \$18 a month.*Max, at €69 or \$69 a month, is coming later\./);
     assert.match(bullet, /nothing is charged/);
 
     const full = read("llms-full.txt");
@@ -244,14 +246,14 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
   };
   const note = (plan) => page.js(`document.querySelector('[data-buy-note=${plan}]').textContent`);
 
-  test("a reader loads nothing from another host and stores nothing, and the paid buttons only answer", async () => {
+  test("a reader loads nothing from another host and stores nothing, and the paid button only answers", async () => {
     await visit("/pricing");
-    for (const plan of ["pro", "max"]) {
+    for (const plan of ["pro"]) {
       await press(`[data-buy=${plan}]`);
       assert.ok((await note(plan)).startsWith(NOTHING_CHARGED), `${plan}: by mouse`);
     }
     await visit("/pricing");
-    for (const plan of ["pro", "max"]) {
+    for (const plan of ["pro"]) {
       await page.js(`document.querySelector('[data-buy=${plan}]').focus()`);
       await key("Enter", 13);
       assert.ok((await note(plan)).startsWith(NOTHING_CHARGED), `${plan}: by keyboard`);
@@ -285,8 +287,8 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
       page.js(`({ signs: [...document.querySelectorAll('[data-u]')].map((e) => e.textContent).join(''),
         tax: [...document.querySelectorAll('[data-tax-line]')].map((e) => e.textContent),
         pressed: document.querySelector('[data-currency][aria-pressed=true]').dataset.currency })`);
-    const euro = { signs: "€€€", tax: ["VAT included", "VAT included"], pressed: "eur" };
-    const dollar = { signs: "$$$", tax: ["Plus sales tax where due", "Plus sales tax where due"], pressed: "usd" };
+    const euro = { signs: "€€€", tax: ["VAT included"], pressed: "eur" };
+    const dollar = { signs: "$$$", tax: ["Plus sales tax where due"], pressed: "usd" };
     await answered("/pricing", { timezone: "Europe/Madrid" });
     assert.deepEqual(await shown(), euro);
     await answered("/pricing", { timezone: "America/New_York" });
@@ -453,9 +455,9 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
         buy: [...document.querySelectorAll('[data-buy]')].map((a) => a.getAttribute('href')),
         cloud: shown(document.querySelector('.up li')), local: [...document.querySelectorAll('.here li')].filter(shown).map((li) => li.textContent),
         switches: [...document.querySelectorAll('.cur, .sw')].filter(shown).length } })()`);
-  const plain = { js: false, buy: ["download.html", "download.html"], cloud: true, local: ["The sound of your dictation"], switches: 0 };
+  const plain = { js: false, buy: ["download.html"], cloud: true, local: ["The sound of your dictation"], switches: 0 };
 
-  test("without JavaScript the paid buttons download, and every line about the cloud is shown", async () => {
+  test("without JavaScript the paid button downloads, and every line about the cloud is shown", async () => {
     await visit("/pricing");
     await page.send("Emulation.setScriptExecutionDisabled", { value: true });
     try {

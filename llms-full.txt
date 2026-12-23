@@ -8,7 +8,7 @@ Source: https://ownflow.ai/
 
 # Just say the word
 
-One app that types for you, takes notes on your calls and gets the next steps done. Dictation is free on your Mac. No account. Mac with Apple silicon, macOS 14.4 or later.
+One app that types for you, takes notes on your calls and writes the follow-up. Dictation is free on your Mac. No account. Mac with Apple silicon, macOS 14.4 or later.
 
 [Download for Mac](https://ownflow.ai/download.html)
 
@@ -89,6 +89,8 @@ Writes it for you, and remembers your calls.
 
 €69 a month
 
+Coming later
+
 ## Before you pay
 
 Payments aren’t open yet, so nothing is charged.
@@ -98,6 +100,10 @@ VAT included, cancel any time
 Euro prices include VAT. Dollar prices are plus US sales tax where it applies.
 
 Any time. You keep the plan to the end of the paid month.
+
+### After you cancel
+
+Your notes stay open. Transcripts older than 30 days open again with Pro. We keep both for 12 months after Pro ends.
 
 Ask within 14 days and the first payment comes back in full.
 

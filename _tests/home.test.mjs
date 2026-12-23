@@ -29,7 +29,7 @@ const SOURCES = fs
 const SITE = "https://ownflow.ai/";
 const RELEASES = "https://github.com/gowritegrisha/ownflow-releases/releases/latest";
 const MAIL = "mailto:?subject=Ownflow%20for%20Mac&body=https%3A%2F%2Fownflow.ai%2Fdownload.html";
-const SECTIONS = ["top", "jobs", "agents", "iphone", "price", "close"];
+const SECTIONS = ["top", "jobs", "agents", "price", "close"];
 const JOBS = ["dictation", "rewrite", "meetings", "ask", "done"];
 // every link, button and summary of the page, in the order it has in the markup
 const CTA_IDS = [
@@ -48,7 +48,6 @@ const CTA_IDS = [
   "jobs_ask",
   "jobs_done",
   "connect_ai_link",
-  "iphone_replay",
   "plan_free_download",
   "plan_free_send_link",
   "plan_compare",
@@ -110,10 +109,12 @@ describe("the home page's files", () => {
     assert.doesNotMatch(html, /home\.(css|js)\b/, "the page uses the versioned files");
   });
 
-  test("no draft mark, no logo tile, no Google Fonts and no label for what is coming", () => {
+  test("no draft mark, no logo tile, no Google Fonts, and only Max is labelled as coming", () => {
     const marks = /Draft, |drawings with scripted|This drawing|landing v3|claude:search|lg-slot|data-logo|fonts\.googleapis|fonts\.gstatic|\{\{|\[\[[a-z]+ /;
     for (const name of BUILT) assert.doesNotMatch(read(name), marks, name);
-    assert.doesNotMatch(visible(html), /coming next|coming soon|soon on/);
+    const max = "<h3>Max</h3><p>Coming later. Does it for you, after your yes, all week.</p>";
+    assert.ok(html.includes(max), "Max says it is coming later");
+    assert.doesNotMatch(visible(html.replace(max, "")), /coming next|coming soon|coming later|soon on/);
   });
 
   test("nothing claims that a call's audio is never kept", () => {
@@ -230,7 +231,7 @@ describe("the home page's files", () => {
     const title = html.match(/<title>([^<]*)<\/title>/)[1];
     assert.equal(title, "Ownflow. Just say the word");
     const description = meta("name", "description");
-    assert.equal(description, "One app that types for you, takes notes on your calls and gets the next steps done.");
+    assert.equal(description, "One app that types for you, takes notes on your calls and writes the follow-up.");
     assert.equal(tags.find((t) => t.name === "link" && t.attrs.rel === "canonical").attrs.href, SITE);
     for (const value of [meta("property", "og:title"), meta("name", "twitter:title")]) assert.equal(value, title);
     for (const value of [meta("property", "og:description"), meta("name", "twitter:description")]) assert.equal(value, description);
@@ -253,7 +254,6 @@ describe("the home page's files", () => {
     assert.deepEqual(headings, [
       "Just say the word",
       "We can’t read your mind yet.",
-      "And in your pocket.",
       "Say it once. Choose how far it goes.",
       "Say something.",
     ]);
@@ -263,25 +263,26 @@ describe("the home page's files", () => {
     const start = html.indexOf(">", html.indexOf('data-job="done"')) + 1;
     const scene = visible(html.slice(start, html.indexOf('<div class="pill" aria-hidden')));
     for (const line of [
-      "you promised three things.", "notes ready", "30 min", "shared folders pilot", "nothing is created until you click.",
-      "follow-up email", "to mira and leo", "open draft", "second pilot call", "fri, jan 15, 10:00 am", "created in your calendar",
-      "add", "undo", "check old folder links", "fix moved folders", "linear, team pilot", "create", "open notes", "keep in tasks",
+      "you promised two things.", "notes ready", "30 min", "shared folders pilot", "nothing is sent until you press send.",
+      "follow-up email", "opens in mail", "open draft", "send the plan", "you promised, today", "done",
+      "ask the five teams", "you promised, this week", "open notes", "keep in tasks",
     ])
       assert.ok(scene.includes(line), `"${line}" is not in the scene`);
     assert.ok(visible(html).includes("what you promised, ready when you hang up. you look, then click."));
     assert.match(html, /<span class="rd">Nothing sent yet<\/span>/);
-    assert.match(html, /aria-label="You promised three things on the call\. The Ownflow card after the call, Notes ready: a follow-up email, an event and two tickets\. A click on Add puts the call into the calendar\."/);
+    assert.match(html, /aria-label="You promised two things on the call\. The Ownflow card after the call, Notes ready: a follow-up email and your two promises as next steps\."/);
+    // the card makes no event and no ticket
+    assert.doesNotMatch(scene, /calendar|linear|ticket/);
     // the drawn cards of other apps are gone
     assert.doesNotMatch(html, /class="(apps|ap [gbv])"|Do all three|3 things ready|Draft ready|Time found|Mira and Leo are free/);
   });
 
   test("under the button, in Free and on recordings: what is free, and where the audio goes", () => {
-    const free = "Writes down what you say. Dictation and calls, on your Mac and iPhone, without an account.";
-    assert.ok(html.includes('<p class="fine">Dictation and calls are free on Mac and iPhone. No account.</p>'), "under the button");
+    const free = "Writes down what you say. Dictation and calls, on your Mac, without an account.";
+    assert.ok(html.includes('<p class="fine">Dictation and calls are free on your Mac. No account.</p>'), "under the button");
     assert.ok(html.includes(`<h3>Free</h3><p>${free}</p>`), "Free");
     const [app] = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
-    // the structured data is about the Mac app, and names no iPhone
-    assert.equal(app.offers[0].description, free.replace(" and iPhone", ""), "the structured data gives Free's line");
+    assert.equal(app.offers[0].description, free, "the structured data gives Free's line");
     const answer = html.match(/data-cta-id="home-faq_recordings">[\s\S]*?<\/summary><p>([^<]*)<\/p>/)[1];
     assert.equal(answer, "With a local model, nobody but you. If you choose the cloud for a call, the audio goes to our speech service to be written down.");
   });
@@ -291,11 +292,11 @@ describe("the home page's files", () => {
     assert.deepEqual(plans, [["Free", "0", false], ["Pro", "18", true], ["Max", "69", true]]);
   });
 
-  test("structured data offers the three plans, and promises nothing the page does not say", () => {
+  test("structured data offers Free and Pro, and promises nothing the page does not say", () => {
     const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
     assert.deepEqual(blocks.map((b) => b["@type"]), ["SoftwareApplication", "Organization"]);
     const [app] = blocks;
-    assert.deepEqual(app.offers.map((o) => [o.name, o.price, o.priceCurrency]), [["Free", "0", "EUR"], ["Pro", "18", "EUR"], ["Max", "69", "EUR"]]);
+    assert.deepEqual(app.offers.map((o) => [o.name, o.price, o.priceCurrency]), [["Free", "0", "EUR"], ["Pro", "18", "EUR"]]);
     assert.equal(app.image, `${SITE}og-word.png`, "the structured data names the same share picture as the page's tags");
     assert.match(app.downloadUrl, /\/releases\/latest\/download\/Ownflow-arm64\.dmg$/);
     assert.doesNotMatch(JSON.stringify(blocks), /Business"|trial|coming soon|\b30\b|iOS|iPhone/);
@@ -306,7 +307,7 @@ describe("the home page's files", () => {
 
   test("llms.txt and llms-full.txt say what the page says about the home page", () => {
     // the text copies still give the line about dictation on the Mac alone, which the page's line about dictation and calls covers
-    const narrower = visible(html).includes("dictation and calls are free on mac and iphone") ? " dictation is free on your mac" : "";
+    const narrower = visible(html).includes("dictation and calls are free on your mac") ? " dictation is free on your mac" : "";
     const page = visible(html) + narrower;
     const bullet = read("llms.txt").match(/^- \[Home\]\(https:\/\/ownflow\.ai\/\): (.*)$/m)[1];
     for (const clause of clauses(bullet)) assert.ok(page.includes(clause), `llms.txt: "${clause}" is not on the page`);
@@ -318,15 +319,16 @@ describe("the home page's files", () => {
     for (const clause of clauses(sentences)) assert.ok(page.includes(clause), `llms-full.txt: "${clause}" is not on the page`);
   });
 
-  test("download, meetings and connect-ai say of the iPhone what Home says", () => {
-    for (const page of ["download.html", "meetings.html", "connect-ai.html"]) {
-      assert.match(read(page), /Also on your iPhone, as a keyboard\./, page);
-      assert.doesNotMatch(read(page), /iPhone is coming soon/, page);
+  test("no page names the iPhone, and no footer says soon", () => {
+    const pages = ["index", "account", "billing/done", "bot", "connect-ai", "download", "dpa", "legal", "meetings", "pricing", "privacy", "support", "terms"];
+    for (const page of pages) {
+      assert.doesNotMatch(read(`${page}.html`), /iPhone/, page);
+      assert.match(read(`${page}.html`), page === "index" || page === "pricing" ? /<footer/ : /macOS 14\.4 or later\.<\/p>/, page);
     }
   });
 
   test("the sitemap carries the date of this page", () => {
-    assert.match(read("sitemap.xml"), /<loc>https:\/\/ownflow\.ai\/<\/loc>\s*<lastmod>2026-12-22<\/lastmod>/);
+    assert.match(read("sitemap.xml"), /<loc>https:\/\/ownflow\.ai\/<\/loc>\s*<lastmod>2026-12-23<\/lastmod>/);
   });
 
   test("the three files weigh 70,000 bytes or less, gzipped", () => {
@@ -391,13 +393,11 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
   };
   const opened = () => page.js(`[...document.querySelectorAll('.desk')].findIndex((d) => d.classList.contains('on'))`);
   const running = () => page.js(`document.getAnimations().filter((a) => a.playState === 'running').length`);
-  // The calendar row of the "Done." card: what shows before the click, what shows after it, and the pointer.
-  const card = () =>
-    page.js(`(() => { const o = (s) => [...document.querySelectorAll('.nt ' + s)].map((e) => +getComputedStyle(e).opacity);
-      return { before: o('.o'), after: o('.z'), pointer: o('.cur') } })()`);
-  const NOT_ADDED = { before: [1, 1], after: [0, 0], pointer: [0] };
-  const ADDED = { before: [0, 0], after: [1, 1], pointer: [0] };
-  const phoneFrame =() => page.js(`[...document.querySelectorAll('.phone img')].findIndex((i) => i.classList.contains('on'))`);
+  // The pointer of the "Done." card: how much of it shows, and whether its tip is on the button before it.
+  const pointer = () =>
+    page.js(`(() => { const c = document.querySelector('.nt .cur'), r = c.getBoundingClientRect(), b = c.previousElementSibling.getBoundingClientRect();
+      return { seen: +getComputedStyle(c).opacity, on: r.left >= b.left && r.left <= b.right && r.top >= b.top && r.top <= b.bottom,
+        button: c.previousElementSibling.textContent } })()`);
   // Where the scenes stand one below the other, the browser's own jump has to land on the scene, so a job's anchor
   // stands where its scene does. A script that scrolled on load lost that race, and the visitor saw the top of the jobs.
   const anchorsAtScenes = () =>
@@ -486,7 +486,7 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
         await top();
         await page.wait(100);
         assert.equal((await state()).opacity, "0", `${size}: and for the hero`);
-        for (const hash of ["#agents", "#iphone", "#price", "#close"]) {
+        for (const hash of ["#agents", "#price", "#close"]) {
           await openFresh(hash);
           assert.ok(await shows(), `${size}: asked at once at ${hash}`);
         }
@@ -589,7 +589,7 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     await page.send("Emulation.clearDeviceMetricsOverride");
   });
 
-  test("Pause stops all motion: the hero, the close, every scene and the phone come to rest", async () => {
+  test("Pause stops all motion: the hero, the close, every scene come to rest", async () => {
     await answered("/");
     const clock = () => page.js("document.getElementById('clk').textContent");
     await page.wait(400);
@@ -615,12 +615,7 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
       assert.equal(rest.faded, 0, `scene ${n}: nothing is left out`);
       assert.equal(await running(), 0, `scene ${n}: nothing runs`);
     }
-    assert.deepEqual(await card(), ADDED, "the card stands on its last state");
-    await page.js("document.querySelector('#phone').scrollIntoView({ block: 'center', behavior: 'instant' })");
-    await page.wait(1800);
-    assert.equal(await phoneFrame(), 4, "the phone stands on its last screen");
-    await page.wait(1000);
-    assert.equal(await phoneFrame(), 4, "and stays there");
+    assert.equal((await pointer()).seen, 0, "the card stands on its last state, with no pointer");
     assert.equal(await running(), 0);
     // the close's button starts them again, and both say so
     await press(".stop");
@@ -631,21 +626,6 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     );
     await page.send("Emulation.clearDeviceMetricsOverride");
     assert.deepEqual(page.problems, []);
-  });
-
-  test("Pause while the phone is playing takes it to its last screen", async () => {
-    await answered("/");
-    await page.js("document.querySelector('#phone').scrollIntoView({ block: 'center', behavior: 'instant' })");
-    assert.ok(await page.until("document.querySelector('.phone img:nth-child(2).on') || document.querySelector('.phone img:nth-child(3).on')", 5000), "playing");
-    await page.js("document.querySelector('.stop').click()");
-    assert.equal(await phoneFrame(), 4);
-    await page.wait(2500);
-    assert.equal(await phoneFrame(), 4, "no timer moves it");
-    // "Show me again" is the visitor's own request and plays once, even while the rest is paused
-    await press("#again");
-    assert.equal(await phoneFrame(), 0);
-    assert.ok(await page.until("document.querySelector('.phone img:last-child').classList.contains('on')", 7000), "it ends on the last screen");
-    await page.send("Emulation.clearDeviceMetricsOverride");
   });
 
   // The pages behind the ways out sign visitors in and take payments through other hosts; the tests reach none of them.
@@ -816,15 +796,17 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     await page.send("Emulation.clearDeviceMetricsOverride");
   });
 
-  test("the Done card offers Add first, and then says the call is in the calendar", async () => {
+  test("the Done card brings in its three rows, and then the pointer goes to Open draft", async () => {
     await answered("/");
     await scene(4);
     assert.ok(await page.until("document.querySelector('[data-job=done]').classList.contains('on')"));
     await page.wait(500);
-    assert.deepEqual(await card(), NOT_ADDED, "while the promises light up");
-    assert.ok(await page.until("getComputedStyle(document.querySelector('.nt .bt.z')).opacity === '1'", 10000), "after the click");
-    await page.wait(1200);
-    assert.deepEqual(await card(), ADDED);
+    assert.equal((await pointer()).seen, 0, "no pointer while the promises light up");
+    assert.ok(await page.until(`(() => { const c = document.querySelector('.nt .cur'), r = c.getBoundingClientRect(), b = c.previousElementSibling.getBoundingClientRect();
+      return getComputedStyle(c).opacity === '1' && r.left >= b.left && r.left <= b.right && r.top >= b.top && r.top <= b.bottom })()`, 10000), "it reaches the button");
+    assert.equal((await pointer()).button, "Open draft");
+    assert.deepEqual(await page.js("[...document.querySelectorAll('.nt li')].map((e) => getComputedStyle(e).opacity)"), ["1", "1", "1"]);
+    assert.ok(await page.until("getComputedStyle(document.querySelector('.nt .cur')).opacity === '0'", 5000), "and leaves");
     await page.send("Emulation.clearDeviceMetricsOverride");
     assert.deepEqual(page.problems, []);
   });
@@ -887,35 +869,22 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     }
   });
 
-  test("the phone plays five screens when it comes into view, and Show me again plays them again", async () => {
-    await answered("/");
-    assert.equal(await phoneFrame(), 0);
-    await page.js("document.querySelector('#phone').scrollIntoView({ block: 'center', behavior: 'instant' })");
-    assert.ok(await page.until("document.querySelector('.phone img:last-child').classList.contains('on')", 8000), "the last screen");
-    await press("#again");
-    assert.equal(await phoneFrame(), 0, "it starts over");
-    assert.ok(await page.until("document.querySelector('.phone img:last-child').classList.contains('on')", 8000));
-    await page.send("Emulation.clearDeviceMetricsOverride");
-  });
-
   // Without JavaScript, with reduced motion and with ?still=1 the page is its finished picture: the five scenes stand
-  // one below the other in their last frame, and the phone shows its last screen.
+  // one below the other in their last frame.
   test("without JavaScript the page shows the finished picture, the same as ?still=1 and reduced motion", async () => {
     const picture = () =>
       page.js(`(() => {
         const desks = [...document.querySelectorAll('.desk')];
-        const shown = (e) => getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none';
         return {
           js: document.documentElement.classList.contains('js'),
           desks: desks.map((d) => getComputedStyle(d).opacity),
           stacked: desks.every((d, n) => n === 0 || d.getBoundingClientRect().top >= desks[n - 1].getBoundingClientRect().bottom),
           faded: [...document.querySelectorAll('.desk .wl span, .desk .wd span, .desk .oc, .desk .d, .desk .nt li, .orb span')].filter((e) => getComputedStyle(e).opacity !== '1').length,
-          added: ['.z', '.o', '.cur'].map((s) => [...document.querySelectorAll('.nt ' + s)].map((e) => getComputedStyle(e).opacity).join('')).join(),
-          phone:[...document.querySelectorAll('.phone img')].map((i) => shown(i)),
-          controls: [...document.querySelectorAll('#hold, .stop, .again')].filter((e) => e.offsetWidth).length,
+          pointer: getComputedStyle(document.querySelector('.nt .cur')).opacity,
+          controls: [...document.querySelectorAll('#hold, .stop')].filter((e) => e.offsetWidth).length,
         };
       })()`);
-    const want = { js: false, desks: ["1", "1", "1", "1", "1"], stacked: true, faded: 0, added: "11,00,0", phone:[false, false, false, false, true], controls: 0 };
+    const want = { js: false, desks: ["1", "1", "1", "1", "1"], stacked: true, faded: 0, pointer: "0", controls: 0 };
     await page.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     await clear();
     await page.send("Emulation.setScriptExecutionDisabled", { value: true });

@@ -1,7 +1,7 @@
 /*
  * The pricing page. _src/home/build.py writes it to pricing-v2.js.
  *
- * Payments are off, so "Get Pro" and "Get Max" only answer in place. Nothing here signs anyone in, loads anything from
+ * Payments are off, so "Get Pro" only answers in place. Nothing here signs anyone in, loads anything from
  * another host, or stores more than the currency the visitor picks. billing.js does not run on this page: it still
  * sells Pro at the old price, and could offer a checkout that someone began before.
  */
@@ -62,15 +62,13 @@
   );
   showCurrency(firstCurrency());
 
-  // ---- the two paid buttons, while payments are off ------------------------
+  // ---- the paid button, while payments are off -----------------------------
 
   // Without JavaScript both open the download page. With payments on, this part goes and "Get Pro" becomes
   // data-checkout="pro" for billing.js.
   const download = (plan) => '<a href="download.html" data-cta-id="pricing-' + plan + '_note_download">Download for Mac</a>';
-  const write = '<a href="mailto:support@ownflow.ai?subject=Ownflow%20Max" data-cta-id="pricing-max_note_write">write to us about Max</a>';
   const NOTE = {
     pro: "Payments aren’t open yet, so nothing is charged. " + download("pro") + " and start free.",
-    max: "Payments aren’t open yet, so nothing is charged. " + download("max") + ", or " + write + ".",
   };
   all("[data-buy]").forEach((button) =>
     button.addEventListener("click", (event) => {
