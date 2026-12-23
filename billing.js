@@ -996,9 +996,9 @@
     let opening = false;
 
     /** A sentence of the word files with one link where it says {link}. */
-    function sentence(node, key, linkText, attrs) {
+    function sentence(node, key, linkText, slot, attrs) {
       const parts = t(key).split("{link}");
-      node.replaceChildren(parts[0], el("a", Object.assign({ text: linkText }, attrs)), parts.slice(1).join(""));
+      node.replaceChildren(parts[0], el("a", Object.assign({ "data-cta-id": ctaId(slot), text: linkText }, attrs)), parts.slice(1).join(""));
     }
 
     function draw() {
@@ -1009,11 +1009,9 @@
       one("[data-buy-price]").textContent = state.offer ? formatPrice(state.offer.price, "narrowSymbol") : "";
       one("[data-buy-tax]").textContent = state.offer ? t(state.offer.price.currency === "usd" ? "tax_usd" : "tax_eur") : "";
       all("[data-buy-conditions]").forEach((node) => {
-        sentence(node, "buy_conditions", t("buy_withdraw_link"), { href: "withdraw", "data-cta-id": ctaId("withdraw") });
+        sentence(node, "buy_conditions", t("buy_withdraw_link"), "withdraw", { href: "withdraw" });
       });
-      sentence(one("[data-buy-agree]"), "buy_box", t("buy_box_terms"), {
-        href: "terms.html", target: "_blank", rel: "noopener", "data-cta-id": ctaId("terms"),
-      });
+      sentence(one("[data-buy-agree]"), "buy_box", t("buy_box_terms"), "terms", { href: "terms.html", target: "_blank", rel: "noopener" });
       syncBox();
     }
 
