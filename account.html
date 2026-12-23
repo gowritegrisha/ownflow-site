@@ -12,10 +12,11 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="billing/pay.css">
 </head>
 <body data-billing-page="account">
   <a class="skip" href="#content" data-cta-id="account-skip_link">Skip to content</a>
-  <header class="site-header">
+  <header class="site-header" lang="en">
     <div class="nav-pill">
       <a class="mark" href="index.html" data-cta-id="account-header_logo"><img src="lockup-paper.svg" alt="Ownflow" width="120" height="18"></a>
       <nav class="nav-bar" aria-label="Pages">
@@ -47,22 +48,25 @@
     </div>
   </header>
   <main id="content">
-    <h1>Your account</h1>
+    <div class="lang-switch" role="group" aria-label="Language · Idioma" data-lang-switch></div>
+    <h1 data-word="account_title">Your account</h1>
     <div class="billing-message" data-billing-message role="status" aria-live="polite" hidden></div>
     <section data-account-signed-out hidden>
-      <p>Sign in with the Google account you use in the Ownflow app to see your plan and billing.</p>
-      <p><button type="button" class="btn" data-action="sign_in" data-cta-id="account-sign_in">Sign in with Google</button></p>
+      <p data-word="account_signed_out_lead"></p>
+      <div data-signin></div>
     </section>
     <section data-account-signed-in hidden>
       <div class="billing-who" data-billing-who hidden></div>
-      <h2>Plan</h2>
+      <h2 data-word="account_plan_heading">Plan</h2>
       <div class="plan-box" data-plan-box></div>
-      <p class="fine">Manage billing opens Stripe, where you update your card, billing address and tax ID, download invoices, and cancel. A cancelled plan stays until the end of the paid month.</p>
+      <p class="fine" data-word="account_portal_line"></p>
+      <h2 data-word="account_withdrawal_heading"></h2>
+      <div class="plan-box" data-withdrawal-row></div>
     </section>
     <noscript><p>This page needs JavaScript to sign in.</p></noscript>
   </main>
   <footer class="site-footer">
-    <div class="foot-brand">
+    <div class="foot-brand" lang="en">
       <img src="lockup-paper.svg" alt="Ownflow" width="120" height="18">
       <p>Ownflow for Mac. Apple silicon, macOS 14.4 or later. iPhone is coming soon.</p>
     </div>
@@ -76,6 +80,7 @@
         <li><a href="https://github.com/gowritegrisha/ownflow-releases/releases/latest" data-cta-id="account-footer_release_notes">Release notes</a></li>
         <li><a href="privacy.html" data-cta-id="account-footer_privacy">Privacy</a></li>
         <li><a href="terms.html" data-cta-id="account-footer_terms">Terms</a></li>
+        <li><a href="withdraw.html" data-cta-id="account-footer_withdraw" data-word="withdraw_here">Withdraw from contract here</a></li>
         <li><a href="legal.html" data-cta-id="account-footer_legal">Legal</a></li>
       </ul>
     </nav>

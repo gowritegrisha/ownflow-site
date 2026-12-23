@@ -12,10 +12,11 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../tokens.css">
   <link rel="stylesheet" href="../site.css">
+  <link rel="stylesheet" href="pay.css">
 </head>
 <body data-billing-page="billing_done" data-site-root="../">
   <a class="skip" href="#content" data-cta-id="billing_done-skip_link">Skip to content</a>
-  <header class="site-header">
+  <header class="site-header" lang="en">
     <div class="nav-pill">
       <a class="mark" href="../index.html" data-cta-id="billing_done-header_logo"><img src="../lockup-paper.svg" alt="Ownflow" width="120" height="18"></a>
       <nav class="nav-bar" aria-label="Pages">
@@ -47,22 +48,23 @@
     </div>
   </header>
   <main id="content">
+    <div class="lang-switch" role="group" aria-label="Language · Idioma" data-lang-switch></div>
     <h1 data-done-title>Confirming your payment</h1>
-    <p data-done-detail role="status" aria-live="polite">We're waiting for Stripe to confirm. This takes a few seconds.</p>
+    <p data-done-detail role="status" aria-live="polite"></p>
     <div class="billing-message" data-billing-message role="status" aria-live="polite" hidden></div>
     <div class="billing-who" data-billing-who hidden></div>
-    <p data-done-sign-in hidden><button type="button" class="btn" data-action="sign_in" data-cta-id="billing_done-sign_in">Sign in with Google</button></p>
-    <h2>Next steps</h2>
+    <h2 data-word="done_next">Next steps</h2>
     <ol>
-      <li><a href="../download.html" data-cta-id="billing_done-download">Download Ownflow for free</a>, if it isn't on your Mac yet.</li>
-      <li>Open Ownflow and sign in with Google, with the same account<span data-done-email-line hidden>: <strong data-done-email></strong></span>. The plan belongs to that account.</li>
-      <li>See your plan and billing any time on <a href="../account.html" data-cta-id="billing_done-account_link">your account page</a>.</li>
+      <li><a href="../download.html" data-cta-id="billing_done-download" data-word="done_download"></a><span data-word="done_download_tail"></span></li>
+      <li><span data-word="done_open_step"></span><span data-done-email-line hidden> <strong data-done-email></strong></span></li>
+      <li><a href="../account.html" data-cta-id="billing_done-account_link" data-word="done_account_step"></a></li>
     </ol>
-    <p class="support-act"><a class="btn btn-secondary" href="ownflow://billing/done" data-cta-id="billing_done-open_app">Open Ownflow</a></p>
-    <p class="fine">Open Ownflow works once the app is installed.</p>
+    <p class="support-act"><a class="btn btn-secondary" href="ownflow://billing/done" data-cta-id="billing_done-open_app" data-word="done_open_app">Open Ownflow</a></p>
+    <p class="fine" data-word="done_open_note"></p>
+    <noscript><p>This page needs JavaScript to sign in.</p></noscript>
   </main>
   <footer class="site-footer">
-    <div class="foot-brand">
+    <div class="foot-brand" lang="en">
       <img src="../lockup-paper.svg" alt="Ownflow" width="120" height="18">
       <p>Ownflow for Mac. Apple silicon, macOS 14.4 or later. iPhone is coming soon.</p>
     </div>
@@ -76,6 +78,7 @@
         <li><a href="https://github.com/gowritegrisha/ownflow-releases/releases/latest" data-cta-id="billing_done-footer_release_notes">Release notes</a></li>
         <li><a href="../privacy.html" data-cta-id="billing_done-footer_privacy">Privacy</a></li>
         <li><a href="../terms.html" data-cta-id="billing_done-footer_terms">Terms</a></li>
+        <li><a href="../withdraw.html" data-cta-id="billing_done-footer_withdraw" data-word="withdraw_here">Withdraw from contract here</a></li>
         <li><a href="../legal.html" data-cta-id="billing_done-footer_legal">Legal</a></li>
       </ul>
     </nav>

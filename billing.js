@@ -1,31 +1,35 @@
 /*
- * Sign-in and billing on the site (Stripe offer spec, slice W5): the pricing
- * page, /account and /billing/done. One plain script; each page says which
- * part runs with data-billing-page on <body>.
+ * Sign-in and billing on the site: /buy, /withdraw, /account and /billing/done.
+ * One plain script; each page says which part runs with data-billing-page on
+ * <body>.
  *
- * - Sign-in is Google through the app's own Supabase project, so the same
- *   Google account is the same Ownflow account. supabase-js comes from a
- *   pinned jsDelivr build with a subresource integrity hash, and only when it
- *   is needed: on the pricing page that is a click on "Get Pro" or a sign-in
- *   already stored in this browser. A visitor who only reads the
- *   pricing page loads nothing from another host and stores nothing.
+ * - Sign-in is Google or an emailed code, through the app's own Supabase
+ *   project, so the same sign-in is the same Ownflow account. supabase-js
+ *   comes from a pinned jsDelivr build with a subresource integrity hash.
  * - Supabase sends the browser back with ?code=… (PKCE). This script takes the
  *   code out of the address bar before anything else runs, so it never reaches
  *   a page view, then exchanges it.
- * - The billing routes live on the api function (ops/billing-test-mode.md in
- *   voice-app). They allow https://ownflow.ai on /v1/billing only. The site
- *   sends the Supabase access token; no key or secret is in this file. The
- *   publishable key below is public by design: it only starts a sign-in.
+ * - The billing routes live on the api function, which allows
+ *   https://ownflow.ai on /v1/billing only. The site sends the Supabase access
+ *   token; no key or secret is in this file. The publishable key below is
+ *   public by design: it only starts a sign-in. Withdrawing without sign-in
+ *   sends no token at all.
+ * - The words a buyer reads come from billing/words.en.json and
+ *   words.es.json. Every price comes from the server.
+ * - sales_open is the site's switch. While it is false no page starts a
+ *   payment. The server has its own switch and refuses a checkout without it.
  * - Nothing here grants a plan. The webhook does, when Stripe confirms.
  *
  * Events, only after the visitor allowed analytics (analytics.js):
  *   checkout_started  plan_id, currency, trial_days, before going to Stripe
  *   checkout_done     plan_id, currency, status, once Stripe reports the plan
+ * No name or email address goes into an event.
  */
 (function () {
   "use strict";
 
   const BILLING_CONFIG = {
+    sales_open: false,
     supabase_url: "https://vppwhrhiegiqijxupxvn.supabase.co",
     supabase_publishable_key: "sb_publishable_vfFjoG0zXtejDeXUX7goxg_Z6NoHKa2",
     api_base: "https://vppwhrhiegiqijxupxvn.supabase.co/functions/v1/api/v1",
@@ -34,41 +38,19 @@
   };
 
   const config = BILLING_CONFIG;
-  // The page part of the CTA ids of the links and buttons made here.
-  const PAGE_NAME = document.body.getAttribute("data-billing-page");
-  const ctaId = (slot) => PAGE_NAME + "-" + slot;
-  const PROJECT_REF = new URL(config.supabase_url).hostname.split(".")[0];
-  // supabase-js's default storage key; read only to decide whether to load it.
-  const SESSION_KEY = "sb-" + PROJECT_REF + "-auth-token";
-  const PENDING_KEY = "ownflow_pending_checkout";
+  const page = document.body.getAttribute("data-billing-page");
+  const SESSION_KEY = "sb-" + new URL(config.supabase_url).hostname.split(".")[0] + "-auth-token";
   const CURRENCY_KEY = "ownflow_currency";
-  const DONE_SENT_KEY = "ownflow_checkout_done_sent";
+  const LANG_KEY = "ownflow_lang";
+  const DONE_SENT_KEY = "ownflow_checkout_done";
   const REQUEST_TIMEOUT_MS = 20000;
   const CONFIRM_POLL_MS = 3000;
   const CONFIRM_WAIT_MS = 60000;
-
-  // Pro is the one paid plan. Business was folded into Pro on 7 Dec 2026, so
-  // an older Upgrade link (?plan=business) lands on the Pro card, and a
-  // subscription the billing routes still report as business reads as Pro.
-  const PLANS = {
-    pro: { name: "Pro", eur: "€15", usd: "$15" },
-  };
-  const PLAN_ALIASES = { business: "pro" };
+  const SUPPORT_EMAIL = "support@ownflow.ai";
+  const LANGS = ["en", "es"];
   const CURRENCIES = ["eur", "usd"];
-
-  const MESSAGES = {
-    network: "We couldn't reach Ownflow. Check your connection and try again.",
-    unauthorized: "Your sign-in has expired. Sign in again.",
-    forbidden: "Sign in with Google to buy a plan.",
-    account_disabled: "This account is disabled. Write to support if you think that's a mistake.",
-    subscription_exists: "This account already has a plan. See it on your account page.",
-    subscription_missing: "This account has no billing yet. Choose a plan on the pricing page.",
-    billing_not_configured: "Payments aren't open yet. Try again later.",
-    unavailable: "Payments are unavailable for a moment. Try again in a few minutes.",
-    sign_in_failed: "Sign-in didn't finish. Try again.",
-    sign_in_unavailable: "Sign-in couldn't load. Check your connection, or turn off a blocker for this site, and try again.",
-    fallback: "Something went wrong. Try again.",
-  };
+  const PLAN_NAMES = { pro: "plan_pro" };
+  const PLAN_ALIASES = { business: "pro" };
 
   // ---- address bar ---------------------------------------------------------
 
@@ -136,41 +118,6 @@
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
-  function formatDate(iso) {
-    if (!iso) return null;
-    const date = new Date(iso);
-    if (isNaN(date.getTime())) return null;
-    return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(date);
-  }
-
-  /** The plan an id stands for: a key of PLANS, or null. */
-  function planIdOf(value) {
-    const id = typeof value === "string" ? value.toLowerCase() : "";
-    const planId = Object.prototype.hasOwnProperty.call(PLAN_ALIASES, id) ? PLAN_ALIASES[id] : id;
-    return Object.prototype.hasOwnProperty.call(PLANS, planId) ? planId : null;
-  }
-
-  /**
-   * The price of a plan the site sells, or null. It takes the id as the
-   * server sent it, so a subscription on an older price shows no price
-   * rather than Pro's.
-   */
-  function priceOf(planId, currency) {
-    const plan = Object.prototype.hasOwnProperty.call(PLANS, planId) ? PLANS[planId] : null;
-    return plan && plan[currency] ? plan[currency] : null;
-  }
-
-  function planName(planId) {
-    const known = planIdOf(planId);
-    return known ? PLANS[known].name : "A paid plan";
-  }
-
-  /** Where Supabase sends the browser back: the page itself, without .html. */
-  function returnUrl() {
-    const path = window.location.pathname.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
-    return window.location.origin + path;
-  }
-
   function el(tag, attrs, children) {
     const node = document.createElement(tag);
     Object.keys(attrs || {}).forEach((key) => {
@@ -183,6 +130,13 @@
     return node;
   }
 
+  const one = (selector) => document.querySelector(selector);
+  const all = (selector) => Array.from(document.querySelectorAll(selector));
+
+  function show(node, visible) {
+    if (node) node.hidden = !visible;
+  }
+
   function setBusy(button, busy) {
     if (!button) return;
     if (busy) button.setAttribute("aria-disabled", "true");
@@ -193,52 +147,180 @@
     return !!button && button.getAttribute("aria-disabled") === "true";
   }
 
-  /** Shows one message in the page's live region. `parts` are strings and nodes. */
-  function say(parts, tone) {
-    const box = document.querySelector("[data-billing-message]");
-    if (!box) return;
-    box.replaceChildren();
-    if (!parts || !parts.length) {
-      box.hidden = true;
-      return;
-    }
-    const p = el("p", {}, parts);
-    box.appendChild(p);
-    box.setAttribute("data-tone", tone || "info");
-    box.hidden = false;
-  }
-
-  function sayError(error) {
-    const code = error && error.code ? error.code : "fallback";
-    const text = MESSAGES[code] || (error && error.status === 409 && error.message) || MESSAGES.fallback;
-    const parts = [text];
-    if (code === "subscription_exists") {
-      parts.push(" ", el("a", { href: accountHref(), "data-cta-id": ctaId("go_to_account"), text: "Go to your account" }));
-    } else if (code === "subscription_missing" && document.body.getAttribute("data-billing-page") !== "pricing") {
-      parts.push(" ", el("a", { href: pricingHref(), "data-cta-id": ctaId("error_see_plans"), text: "See plans" }));
-    }
-    say(parts, "error");
+  function focusOn(node) {
+    if (!node) return;
+    node.setAttribute("tabindex", "-1");
+    node.focus();
   }
 
   function siteRoot() {
     return document.body.getAttribute("data-site-root") || "";
   }
 
-  function accountHref() {
-    return siteRoot() + "account.html";
+  /** Where Supabase sends the browser back: the page itself, without .html. */
+  function returnUrl() {
+    const path = window.location.pathname.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
+    return window.location.origin + path;
   }
 
-  function pricingHref() {
-    return siteRoot() + "pricing.html";
+  const ctaId = (slot) => page + "-" + slot;
+
+  // ---- words and language --------------------------------------------------
+
+  let lang = "en";
+  let words = {};
+  const renderers = [];
+
+  function pickLanguage() {
+    const saved = storageGet(window.localStorage, LANG_KEY);
+    if (LANGS.indexOf(saved) >= 0) return saved;
+    return /^es\b/i.test(navigator.language || "") ? "es" : "en";
+  }
+
+  function t(key, params) {
+    const text = typeof words[key] === "string" ? words[key] : "[[words: " + key + "]]";
+    return text.replace(/\{(\w+)\}/g, (match, name) => (params && params[name] !== undefined ? String(params[name]) : match));
+  }
+
+  const loaded = {};
+
+  async function loadWords(which) {
+    if (!loaded[which]) {
+      try {
+        const response = await fetch(siteRoot() + "billing/words." + which + ".json", { credentials: "omit" });
+        if (!response.ok) return {};
+        loaded[which] = await response.json();
+      } catch (e) {
+        return {};
+      }
+    }
+    return loaded[which];
+  }
+
+  /** Writes the fixed text of the page and runs what each part drew itself. */
+  function redraw() {
+    all("[data-word]").forEach((node) => {
+      node.textContent = t(node.getAttribute("data-word"));
+    });
+    const title = document.body.getAttribute("data-title-word");
+    if (title) document.title = t(title) + " · Ownflow";
+    renderers.forEach((render) => render());
+  }
+
+  async function setLanguage(which) {
+    lang = which;
+    words = await loadWords(which);
+    if (lang !== which) return;
+    document.documentElement.lang = which;
+    all("[data-lang]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.getAttribute("data-lang") === which));
+    });
+    redraw();
+  }
+
+  function languageSwitch() {
+    const box = one("[data-lang-switch]");
+    if (!box) return;
+    const names = { en: "English", es: "Español" };
+    LANGS.forEach((code) => {
+      box.appendChild(
+        el("button", { type: "button", "data-action": "language", "data-lang": code, lang: code, "data-cta-id": ctaId("lang_" + code), text: names[code] })
+      );
+    });
+  }
+
+  const locale = () => (lang === "es" ? "es-ES" : "en-GB");
+
+  /** A calendar day ("2027-01-14") is shown as that day in every time zone. */
+  function formatDate(value) {
+    if (!value) return "";
+    const date = new Date(value);
+    if (isNaN(date.getTime())) return "";
+    const options = { day: "numeric", month: "short", year: "numeric" };
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) options.timeZone = "UTC";
+    return new Intl.DateTimeFormat(locale(), options).format(date);
+  }
+
+  function formatTime(value) {
+    const date = new Date(value);
+    if (isNaN(date.getTime())) return "";
+    return new Intl.DateTimeFormat(locale(), {
+      day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short",
+    }).format(date);
+  }
+
+  /** The server's { amount, currency } in cents, or "" for anything else. */
+  function formatPrice(price) {
+    if (!price || !Number.isInteger(price.amount) || price.amount <= 0 || CURRENCIES.indexOf(price.currency) < 0) return "";
+    const digits = price.amount % 100 ? 2 : 0;
+    return new Intl.NumberFormat(locale(), {
+      style: "currency", currency: price.currency.toUpperCase(), minimumFractionDigits: digits, maximumFractionDigits: digits,
+    }).format(price.amount / 100);
+  }
+
+  function planName(planId) {
+    const id = typeof planId === "string" ? planId.toLowerCase() : "";
+    const known = Object.prototype.hasOwnProperty.call(PLAN_ALIASES, id) ? PLAN_ALIASES[id] : id;
+    return t(Object.prototype.hasOwnProperty.call(PLAN_NAMES, known) ? PLAN_NAMES[known] : "plan_paid");
+  }
+
+  // ---- the page's message --------------------------------------------------
+
+  let message = null;
+
+  /** `build` returns strings and nodes, again after a change of language. */
+  function say(build, tone) {
+    message = build ? { build: build, tone: tone || "info" } : null;
+    drawMessage();
+  }
+
+  function drawMessage() {
+    const box = one("[data-billing-message]");
+    if (!box) return;
+    box.replaceChildren();
+    if (!message) {
+      box.hidden = true;
+      return;
+    }
+    box.appendChild(el("p", {}, message.build()));
+    box.setAttribute("data-tone", message.tone);
+    box.hidden = false;
+  }
+
+  renderers.push(drawMessage);
+
+  const MESSAGE_KEYS = {
+    network: "err_network",
+    unauthorized: "err_unauthorized",
+    account_disabled: "err_account_disabled",
+    subscription_exists: "err_subscription_exists",
+    subscription_missing: "err_subscription_missing",
+    billing_not_configured: "payments_closed",
+    unavailable: "err_unavailable",
+    sign_in_failed: "err_sign_in_failed",
+    sign_in_unavailable: "err_sign_in_unavailable",
+  };
+
+  function sayKey(key, tone) {
+    say(() => [t(key)], tone);
+  }
+
+  function sayError(error) {
+    const code = error && error.code ? error.code : "";
+    say(() => {
+      const parts = [t(MESSAGE_KEYS[code] || "err_fallback")];
+      if (code === "subscription_exists") {
+        parts.push(" ", el("a", { href: siteRoot() + "account.html", "data-cta-id": ctaId("go_to_account"), text: t("go_to_account") }));
+      } else if (code === "subscription_missing") {
+        parts.push(" ", el("a", { href: siteRoot() + "pricing.html", "data-cta-id": ctaId("error_see_plans"), text: t("see_plans") }));
+      }
+      return parts;
+    }, "error");
   }
 
   // ---- Supabase sign-in ----------------------------------------------------
 
   let clientPromise = null;
-
-  function hasStoredSession() {
-    return !!storageGet(window.localStorage, SESSION_KEY);
-  }
 
   function loadClient() {
     if (clientPromise) return clientPromise;
@@ -287,7 +369,7 @@
     }
   }
 
-  /** The signed-in Google session, or null. Loads supabase-js. */
+  /** The signed-in session, or null. Loads supabase-js. */
   async function currentSession() {
     const client = await loadClient();
     const result = await client.auth.getSession();
@@ -300,32 +382,149 @@
     return (session && session.user && session.user.email) || "";
   }
 
-  async function signIn(button) {
-    setBusy(button, true);
-    try {
-      const client = await loadClient();
-      const result = await client.auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo: returnUrl(), scopes: "openid email profile" },
-      });
-      if (result.error) throw new BillingError("sign_in_failed");
-      // supabase-js navigates to Google; nothing else runs on this page.
-    } catch (e) {
-      setBusy(button, false);
-      sayError(e instanceof BillingError ? e : new BillingError("sign_in_failed"));
-    }
-  }
-
-  async function signOut() {
-    storageSet(window.sessionStorage, PENDING_KEY, null);
+  async function dropSession() {
     try {
       const client = await loadClient();
       await client.auth.signOut({ scope: "local" });
     } catch (e) {
-      // Fall through: the stored session goes below either way.
+      // The stored session goes below either way.
     }
     storageSet(window.localStorage, SESSION_KEY, null);
-    window.location.reload();
+  }
+
+  /**
+   * The sign-in block, the same on every page that has one: Google, or a code
+   * sent by email. `onSession` runs once a typed code signed the person in; a
+   * Google sign-in and the email's button come back through ?code= instead.
+   */
+  function signInPanel(box, onSession) {
+    const state = { step: "start", email: "", error: "" };
+
+    async function google(button) {
+      if (isBusy(button)) return;
+      setBusy(button, true);
+      try {
+        const client = await loadClient();
+        const result = await client.auth.signInWithOAuth({
+          provider: "google",
+          options: { redirectTo: returnUrl(), scopes: "openid email profile", queryParams: { prompt: "select_account" } },
+        });
+        if (result.error) throw new BillingError("sign_in_failed");
+        // supabase-js navigates to Google; nothing else runs on this page.
+      } catch (e) {
+        setBusy(button, false);
+        sayError(e instanceof BillingError ? e : new BillingError("sign_in_failed"));
+      }
+    }
+
+    function fail(key) {
+      state.error = key;
+      draw();
+      const input = box.querySelector("input");
+      if (input) input.focus();
+    }
+
+    async function sendCode(email, button) {
+      if (isBusy(button)) return;
+      state.email = email;
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        fail("err_email_invalid");
+        return;
+      }
+      setBusy(button, true);
+      button.textContent = t("sign_in_sending");
+      try {
+        const client = await loadClient();
+        const result = await client.auth.signInWithOtp({ email: email, options: { emailRedirectTo: returnUrl(), shouldCreateUser: true } });
+        if (result.error) {
+          fail(result.error.status === 429 ? "err_too_many_emails" : "err_sign_in_failed");
+          return;
+        }
+        state.step = "code";
+        state.error = "";
+        draw();
+        box.querySelector("input").focus();
+      } catch (e) {
+        fail("err_sign_in_unavailable");
+      }
+    }
+
+    async function verify(code, button) {
+      if (isBusy(button)) return;
+      setBusy(button, true);
+      try {
+        const client = await loadClient();
+        const result = await client.auth.verifyOtp({ email: state.email, token: code.replace(/\s/g, ""), type: "email" });
+        if (result.error) {
+          fail("err_code_wrong");
+          return;
+        }
+        state.step = "start";
+        state.error = "";
+        draw();
+        say(null);
+        onSession(await currentSession());
+      } catch (e) {
+        fail("err_sign_in_unavailable");
+      }
+    }
+
+    function field(id, labelKey, attrs) {
+      const input = el("input", Object.assign({ id: id, name: id }, attrs));
+      if (state.error) {
+        input.setAttribute("aria-invalid", "true");
+        input.setAttribute("aria-describedby", "signin-error");
+      }
+      return [el("label", { for: id, text: t(labelKey) }), input];
+    }
+
+    function draw() {
+      const typed = box.querySelector("input");
+      if (typed && typed.id === "signin-email" && state.step === "start") state.email = typed.value;
+      box.replaceChildren();
+      const form = el("form", { class: "pay-form", novalidate: "" });
+      const error = state.error ? [el("p", { class: "field-error", id: "signin-error", role: "alert", text: t(state.error) })] : [];
+      if (state.step === "start") {
+        const googleButton = el("button", { type: "button", class: "btn", "data-action": "sign_in_google", "data-cta-id": ctaId("sign_in"), text: t("sign_in_google") });
+        googleButton.addEventListener("click", () => google(googleButton));
+        box.appendChild(el("p", {}, [googleButton]));
+        const [label, input] = field("signin-email", "sign_in_email_label", { type: "email", autocomplete: "email", value: state.email });
+        const send = el("button", { type: "submit", class: "btn btn-secondary", "data-cta-id": ctaId("send_code"), text: t("sign_in_send_code") });
+        [label, input].concat(error, [el("p", {}, [send])]).forEach((node) => form.appendChild(node));
+        form.addEventListener("submit", (event) => {
+          event.preventDefault();
+          sendCode(input.value.trim(), send);
+        });
+      } else {
+        form.appendChild(el("p", { role: "status", text: t("sign_in_code_sent", { email: state.email }) }));
+        const [label, input] = field("signin-code", "sign_in_code_label", { type: "text", inputmode: "numeric", autocomplete: "one-time-code" });
+        const submit = el("button", { type: "submit", class: "btn", "data-cta-id": ctaId("verify_code"), text: t("sign_in_code_submit") });
+        const other = el("button", { type: "button", class: "link-button", "data-cta-id": ctaId("other_email"), text: t("sign_in_other_email") });
+        other.addEventListener("click", () => {
+          state.step = "start";
+          state.error = "";
+          draw();
+          box.querySelector("#signin-email").focus();
+        });
+        [label, input].concat(error, [el("p", { class: "pay-actions" }, [submit, other])]).forEach((node) => form.appendChild(node));
+        form.addEventListener("submit", (event) => {
+          event.preventDefault();
+          verify(input.value, submit);
+        });
+      }
+      box.appendChild(form);
+    }
+
+    renderers.push(draw);
+    return {
+      reset() {
+        state.step = "start";
+        state.error = "";
+        state.email = "";
+        box.replaceChildren();
+        draw();
+      },
+    };
   }
 
   // ---- billing routes ------------------------------------------------------
@@ -336,14 +535,19 @@
     this.message = message || code;
   }
 
-  async function api(method, path, body) {
-    const session = await currentSession();
-    if (!session) throw new BillingError("unauthorized", 401);
-    const headers = { authorization: "Bearer " + session.access_token };
+  /** `anonymous`: no token and no sign-in library, for the open withdrawal form. */
+  async function api(method, path, body, anonymous) {
+    const headers = {};
+    if (!anonymous) {
+      const session = await currentSession();
+      if (!session) throw new BillingError("unauthorized", 401);
+      headers.authorization = "Bearer " + session.access_token;
+    }
     if (body) headers["content-type"] = "application/json";
     const controller = typeof AbortController === "function" ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS) : null;
     let response;
+    let data = null;
     try {
       response = await fetch(config.api_base + path, {
         method: method,
@@ -353,60 +557,389 @@
         cache: "no-store",
         signal: controller ? controller.signal : undefined,
       });
+      try {
+        data = await response.json();
+      } catch (e) {
+        data = null;
+      }
     } catch (e) {
       throw new BillingError("network");
     } finally {
       if (timer) clearTimeout(timer);
-    }
-    let data = null;
-    try {
-      data = await response.json();
-    } catch (e) {
-      data = null;
     }
     if (!response.ok) {
       const error = data && data.error ? data.error : {};
       const code = typeof error.code === "string" ? error.code : "http_" + response.status;
       throw new BillingError(code, response.status, typeof error.message === "string" ? error.message : "");
     }
+    if (!data) throw new BillingError("fallback", response.status);
     return data;
+  }
+
+  function redirectUrl(out) {
+    if (!out || typeof out.url !== "string" || out.url.indexOf("https://") !== 0) throw new BillingError("fallback");
+    return out.url;
   }
 
   /** A 401 means the stored session is no good: drop it so the page offers sign-in. */
   async function handleAuthError(error) {
     if (error && error.code === "unauthorized") {
-      try {
-        const client = await loadClient();
-        await client.auth.signOut({ scope: "local" });
-      } catch (e) {
-        storageSet(window.localStorage, SESSION_KEY, null);
-      }
+      await dropSession();
       return true;
     }
     return false;
   }
 
-  // ---- shared signed-in line -------------------------------------------------
+  // ---- signed-in line ------------------------------------------------------
 
-  function showWho(session) {
-    const box = document.querySelector("[data-billing-who]");
+  function drawWho(session, signOut) {
+    const box = one("[data-billing-who]");
     if (!box) return;
     box.replaceChildren();
-    if (!session) {
-      box.hidden = true;
-      return;
-    }
-    const out = el("button", { type: "button", class: "link-button", "data-action": "sign_out", "data-cta-id": ctaId("sign_out"), text: "Sign out" });
-    const parts = ["Signed in as ", el("strong", { text: emailOf(session) }), " · "];
-    if (document.body.getAttribute("data-billing-page") !== "account") {
-      parts.push(el("a", { href: accountHref(), "data-cta-id": ctaId("your_account"), text: "Your account" }), " · ");
+    show(box, !!session);
+    if (!session) return;
+    const out = el("button", { type: "button", class: "link-button", "data-action": "sign_out", "data-cta-id": ctaId("sign_out"), text: t("sign_out") });
+    out.addEventListener("click", signOut);
+    const parts = [t("signed_in_as") + " ", el("strong", { text: emailOf(session) }), " · "];
+    if (page !== "account") {
+      parts.push(el("a", { href: siteRoot() + "account.html", "data-cta-id": ctaId("your_account"), text: t("your_account") }), " · ");
     }
     parts.push(out);
     box.appendChild(el("p", {}, parts));
-    box.hidden = false;
   }
 
-  // ---- pricing page --------------------------------------------------------
+  async function signOutAndReload() {
+    await dropSession();
+    window.location.reload();
+  }
+
+  /**
+   * The session this page starts with: finishes a sign-in that came back, then
+   * reads the stored one. Says why when it can't.
+   */
+  async function startingSession() {
+    // A visitor with no stored sign-in and none coming back loads nothing.
+    if (!landing.code && !landing.error && storageGet(window.localStorage, SESSION_KEY) === null) return null;
+    if (!(await finishSignIn())) {
+      sayKey("err_sign_in_failed", "error");
+      return null;
+    }
+    try {
+      return await currentSession();
+    } catch (e) {
+      sayError(e instanceof BillingError ? e : new BillingError("sign_in_unavailable"));
+      return null;
+    }
+  }
+
+  // ---- /account ------------------------------------------------------------
+
+  // The plan, Manage billing (Stripe's portal: card, invoices, cancel), a
+  // cancel that is coming, and withdrawing.
+  function accountPage() {
+    const state = { session: null, status: null, failed: false };
+    const planBox = one("[data-plan-box]");
+    const withdrawalBox = one("[data-withdrawal-row]");
+
+    function line(text, cls) {
+      return el("p", cls ? { class: cls, text: text } : { text: text });
+    }
+
+    function manageButton(secondary) {
+      const button = el("button", {
+        type: "button",
+        class: secondary ? "btn btn-secondary" : "btn",
+        "data-action": "portal",
+        "data-cta-id": "account-manage_billing",
+        text: t("manage_billing"),
+      });
+      button.addEventListener("click", () => openPortal(button));
+      return button;
+    }
+
+    function drawPlan() {
+      planBox.replaceChildren();
+      if (state.failed) {
+        planBox.appendChild(line(t("account_load_failed"), "plan-alert"));
+        return;
+      }
+      const status = state.status;
+      if (!status) {
+        planBox.appendChild(line(t("account_loading"), "fine"));
+        return;
+      }
+      const sub = status.subscription;
+      const actions = el("div", { class: "plan-actions" });
+
+      if (!sub) {
+        planBox.appendChild(el("p", { class: "plan-name", text: t("plan_free") }));
+        planBox.appendChild(line(t("account_free_line")));
+        planBox.appendChild(
+          el("p", {}, [
+            t("pro_includes") + " ",
+            el("a", { href: "pricing.html", "data-cta-id": ctaId("see_plans"), text: t("see_plans") }),
+          ])
+        );
+        if (config.sales_open) {
+          actions.appendChild(el("a", { class: "btn", href: "buy.html", "data-cta-id": ctaId("get_pro"), text: t("get_pro") }));
+        } else {
+          planBox.appendChild(line(t("payments_closed"), "plan-closed"));
+        }
+        actions.appendChild(manageButton(true));
+        planBox.appendChild(actions);
+        planBox.appendChild(line(t("account_past_invoices"), "fine"));
+        if (status.stale) planBox.appendChild(line(t("account_stale"), "fine"));
+        return;
+      }
+
+      const name = planName(sub.plan_id);
+      const price = formatPrice(status.price);
+      const priceText = price ? t("price_month", { price: price }) + ". " : "";
+      const periodEnd = formatDate(sub.current_period_end);
+      const trialEnd = formatDate(sub.trial_end);
+      planBox.appendChild(el("p", { class: "plan-name", text: name }));
+
+      if (sub.status === "trialing") {
+        planBox.appendChild(
+          line(
+            sub.cancel_at_period_end
+              ? t("account_trial_cancelled", { plan: name, date: trialEnd })
+              : priceText + t("account_first_payment", { date: trialEnd })
+          )
+        );
+      } else if (sub.status === "active") {
+        planBox.appendChild(
+          line(
+            sub.cancel_at_period_end
+              ? t("account_cancelled", { plan: name, date: periodEnd })
+              : priceText + t("account_renews", { date: periodEnd })
+          )
+        );
+      } else if (sub.status === "past_due" || sub.status === "unpaid") {
+        planBox.appendChild(line(t("account_payment_failed"), "plan-alert"));
+      } else if (sub.status === "incomplete") {
+        planBox.appendChild(line(t("account_confirm_needed"), "plan-alert"));
+        planBox.appendChild(line(t("still_checking")));
+      } else if (sub.status === "paused") {
+        planBox.appendChild(line(t("account_paused")));
+      }
+
+      if (sub.pending_payment_url) {
+        planBox.appendChild(line(t("account_open_invoice")));
+        actions.appendChild(
+          el("a", { class: "btn btn-secondary", href: sub.pending_payment_url, rel: "noopener", "data-cta-id": ctaId("pay_invoice"), "data-cta-private": "", text: t("account_pay_invoice") })
+        );
+      }
+
+      actions.appendChild(manageButton(false));
+      planBox.appendChild(actions);
+      planBox.appendChild(line(t("account_link_line"), "fine"));
+      if (!config.sales_open) planBox.appendChild(line(t("payments_closed"), "plan-closed"));
+      if (status.stale) planBox.appendChild(line(t("account_stale"), "fine"));
+    }
+
+    // Three states from the server: possible until a date, asked for, sent
+    // back. Without them the row keeps its button, so that withdrawing is
+    // never hidden; the server decides whether it is in time.
+    function drawWithdrawal() {
+      withdrawalBox.replaceChildren();
+      const status = state.status || {};
+      const withdrawal = status.withdrawal || null;
+      const until = status.subscription ? formatDate(status.refund_until) : "";
+      const link = el("a", { class: "btn btn-secondary", href: "withdraw.html", "data-cta-id": ctaId("withdraw"), text: t("withdraw_here") });
+      if (until) {
+        withdrawalBox.appendChild(line(t("account_withdrawal_until", { date: until })));
+      } else if (withdrawal && withdrawal.state === "requested") {
+        withdrawalBox.appendChild(line(t("account_withdrawal_requested", { date: formatDate(withdrawal.received_at) })));
+        if (withdrawal.refund_by) {
+          withdrawalBox.appendChild(line(t("account_withdrawal_refund_by", { date: formatDate(withdrawal.refund_by) })));
+        }
+        return;
+      } else if (withdrawal && withdrawal.state === "returned") {
+        withdrawalBox.appendChild(line(t("account_withdrawal_returned")));
+        return;
+      }
+      withdrawalBox.appendChild(el("p", {}, [link]));
+    }
+
+    function draw() {
+      drawWho(state.session, signOutAndReload);
+      show(one("[data-account-signed-out]"), state.session === false);
+      show(one("[data-account-signed-in]"), !!state.session);
+      if (!state.session) return;
+      drawPlan();
+      drawWithdrawal();
+    }
+
+    function signedOut() {
+      state.session = false;
+      state.status = null;
+      draw();
+    }
+
+    async function refresh() {
+      state.failed = false;
+      try {
+        state.status = await api("GET", "/billing/status");
+      } catch (e) {
+        if (await handleAuthError(e)) {
+          signedOut();
+          sayKey("err_unauthorized", "error");
+          return;
+        }
+        state.failed = true;
+        sayError(e);
+      }
+      draw();
+    }
+
+    async function openPortal(button) {
+      if (isBusy(button)) return;
+      setBusy(button, true);
+      sayKey("opening_billing");
+      try {
+        window.location.assign(redirectUrl(await api("POST", "/billing/portal")));
+      } catch (e) {
+        setBusy(button, false);
+        if (await handleAuthError(e)) {
+          signedOut();
+          sayKey("err_unauthorized", "error");
+          return;
+        }
+        sayError(e);
+      }
+    }
+
+    async function signedIn(session) {
+      state.session = session;
+      draw();
+      await refresh();
+    }
+
+    signInPanel(one("[data-signin]"), signedIn);
+    renderers.push(draw);
+
+    return async function boot() {
+      const session = await startingSession();
+      if (!session) signedOut();
+      else await signedIn(session);
+    };
+  }
+
+  // ---- /billing/done -------------------------------------------------------
+
+  function donePage() {
+    const state = { view: "waiting", sub: null, price: null };
+    let session = null;
+
+    function draw() {
+      const title = one("[data-done-title]");
+      const detail = one("[data-done-detail]");
+      const sub = state.sub;
+      let heading = t("done_confirming");
+      let parts = [t("done_waiting")];
+      if (state.view === "on") {
+        const price = formatPrice(state.price);
+        heading = t("done_on", { plan: planName(sub.plan_id) });
+        parts = [
+          sub.status === "trialing"
+            ? (price ? t("price_month", { price: price }) + ". " : "") + t("done_first_payment", { date: formatDate(sub.trial_end) })
+            : t("done_received"),
+        ];
+      } else if (state.view === "confirm") {
+        heading = t("done_confirm_title");
+        parts = [
+          t("done_confirm_text") + " ",
+          el("a", { href: sub.pending_payment_url, rel: "noopener", "data-cta-id": ctaId("confirm_payment"), "data-cta-private": "", text: t("done_confirm_link") }),
+          " " + t("still_checking"),
+        ];
+      } else if (state.view === "still") {
+        heading = t("done_still_title");
+        parts = [t("still_checking")];
+      } else if (state.view === "sign_in") {
+        heading = t("done_thanks");
+        parts = [
+          t("done_sign_in") + " ",
+          el("a", { href: "../account.html", "data-cta-id": ctaId("sign_in"), text: t("your_account") }),
+        ];
+      } else if (state.view === "stopped") {
+        parts = [];
+      }
+      title.textContent = heading;
+      detail.replaceChildren(...parts.map((p) => (typeof p === "string" ? document.createTextNode(p) : p)));
+      drawWho(session, signOutAndReload);
+      const email = emailOf(session);
+      one("[data-done-email]").textContent = email;
+      show(one("[data-done-email-line]"), !!email);
+    }
+
+    function set(view, sub, price) {
+      state.view = view;
+      state.sub = sub || null;
+      state.price = price || null;
+      draw();
+    }
+
+    function confirmed(status) {
+      const sub = status.subscription;
+      set("on", sub, status.price);
+      const key = [sub.plan_id, sub.currency, sub.status].join("-");
+      if (storageGet(window.sessionStorage, DONE_SENT_KEY) !== key) {
+        if (track("checkout_done", { plan_id: sub.plan_id, currency: sub.currency, status: sub.status })) {
+          storageSet(window.sessionStorage, DONE_SENT_KEY, key);
+        }
+      }
+    }
+
+    async function poll() {
+      const start = Date.now();
+      for (;;) {
+        let status = null;
+        try {
+          status = await api("GET", "/billing/status");
+        } catch (e) {
+          if (await handleAuthError(e)) {
+            session = null;
+            set("sign_in");
+            return;
+          }
+          if (e.code !== "network" && e.code !== "unavailable") {
+            set("stopped");
+            sayError(e);
+            return;
+          }
+        }
+        const sub = status && status.subscription;
+        if (sub && (sub.status === "trialing" || sub.status === "active")) {
+          confirmed(status);
+          return;
+        }
+        if (sub && sub.status === "incomplete" && sub.pending_payment_url) {
+          set("confirm", sub);
+          return;
+        }
+        if (Date.now() - start >= CONFIRM_WAIT_MS) {
+          set("still");
+          return;
+        }
+        await wait(CONFIRM_POLL_MS);
+      }
+    }
+
+    renderers.push(draw);
+
+    return async function boot() {
+      session = await startingSession();
+      if (!session) {
+        set("sign_in");
+        return;
+      }
+      draw();
+      await poll();
+    };
+  }
+
+  // ---- /buy ----------------------------------------------------------------
 
   function guessCurrency() {
     const asked = (landing.currency || "").toLowerCase();
@@ -428,524 +961,385 @@
     return us ? "usd" : "eur";
   }
 
-  function pricingPage() {
-    const state = {
-      currency: guessCurrency(),
-      session: null,
-      status: null,
-    };
-
-    function renderCurrency() {
-      document.querySelectorAll("[data-currency]").forEach((button) => {
-        button.setAttribute("aria-pressed", String(button.getAttribute("data-currency") === state.currency));
-      });
-      document.querySelectorAll("[data-price-of]").forEach((node) => {
-        const price = priceOf(node.getAttribute("data-price-of"), state.currency);
-        if (price) node.textContent = price;
-      });
-      document.querySelectorAll("[data-tax-line]").forEach((node) => {
-        node.textContent = state.currency === "usd" ? "per month, plus sales tax where due" : "per month, VAT included";
-      });
-      document.querySelectorAll("[data-free-price]").forEach((node) => {
-        node.textContent = state.currency === "usd" ? "$0" : "€0";
-      });
-      renderPlans();
-    }
-
-    // "Download for free" is the page's one call to action. Buying is a small
-    // "Already on Ownflow? Get Pro" link. With one paid plan, an account that
-    // has a subscription sees "Your plan", which leads to its account page.
-    function renderPlans() {
-      const held = state.status && state.status.subscription;
-      document.querySelectorAll("[data-checkout]").forEach((button) => {
-        const planId = button.getAttribute("data-checkout");
-        const lead = document.querySelector('[data-buy="' + planId + '"] [data-buy-lead]');
-        if (held) {
-          button.textContent = "Your plan";
-          if (lead) lead.textContent = "On your account: ";
-        } else {
-          button.textContent = "Get " + planName(planId);
-          if (lead) lead.textContent = "Already on Ownflow? ";
-        }
-      });
-    }
-
-    // The Mac app's Upgrade link (?plan=pro) comes from someone who already
-    // has the app, so that card's buy link takes the download's place as the
-    // one filled button, and the other downloads turn secondary. An older
-    // app's ?plan=business picks the Pro card through PLAN_ALIASES.
-    function pickPlanFromLink() {
-      const planId = planIdOf(landing.plan);
-      if (!planId) return;
-      const card = document.querySelector('[data-plan-card="' + planId + '"]');
-      const buy = card && card.querySelector("[data-checkout]");
-      const act = card && card.querySelector(".tier-act");
-      if (!card || !buy || !act) return;
-      card.classList.add("is-picked");
-      document.querySelectorAll("[data-download]").forEach((link) => link.classList.add("btn-secondary"));
-      buy.className = "btn";
-      act.replaceChildren(buy);
-      const row = card.querySelector('[data-buy="' + planId + '"]');
-      if (row) row.replaceChildren("Use the Google account you use in the app.");
-    }
-
-    async function loadStatus() {
-      try {
-        state.status = await api("GET", "/billing/status");
-      } catch (e) {
-        state.status = null;
-        if (await handleAuthError(e)) {
-          state.session = null;
-          showWho(null);
-        }
-      }
-      renderPlans();
-    }
-
-    async function startCheckout(planId, button) {
-      if (isBusy(button)) return;
-      if (state.status && state.status.subscription) {
-        window.location.href = accountHref();
-        return;
-      }
-      setBusy(button, true);
-      say(["Opening checkout…"], "info");
-      try {
-        const out = await api("POST", "/billing/checkout", { plan_id: planId, currency: state.currency });
-        if (!out || typeof out.url !== "string" || out.url.indexOf("https://") !== 0) {
-          throw new BillingError("fallback");
-        }
-        storageSet(window.sessionStorage, PENDING_KEY, null);
-        if (track("checkout_started", { plan_id: planId, currency: state.currency, trial_days: out.trial_days })) {
-          await wait(250);
-        }
-        window.location.assign(out.url);
-      } catch (e) {
-        setBusy(button, false);
-        if (await handleAuthError(e)) {
-          state.session = null;
-          showWho(null);
-          rememberPending(planId);
-          say(
-            [MESSAGES.unauthorized + " ", el("button", { type: "button", class: "link-button", "data-action": "sign_in", "data-cta-id": ctaId("sign_in_again"), text: "Sign in with Google" })],
-            "error"
-          );
-          return;
-        }
-        sayError(e);
-      }
-    }
-
-    function rememberPending(planId) {
-      storageSet(window.sessionStorage, PENDING_KEY, JSON.stringify({ plan_id: planId, currency: state.currency }));
-    }
-
-    function readPending() {
-      try {
-        const pending = JSON.parse(storageGet(window.sessionStorage, PENDING_KEY) || "null");
-        // Only a plan the page sells: a pending Business checkout from before
-        // the change is dropped, never turned into a different purchase.
-        if (
-          pending &&
-          Object.prototype.hasOwnProperty.call(PLANS, pending.plan_id) &&
-          CURRENCIES.indexOf(pending.currency) >= 0
-        ) {
-          return pending;
-        }
-      } catch (e) {
-        // A broken value is dropped below.
-      }
-      storageSet(window.sessionStorage, PENDING_KEY, null);
-      return null;
-    }
-
-    /** After Google: say who is signed in and let them continue, never charge silently. */
-    function offerPending(pending) {
-      state.currency = pending.currency;
-      renderCurrency();
-      if (state.status && state.status.subscription) {
-        storageSet(window.sessionStorage, PENDING_KEY, null);
-        sayError(new BillingError("subscription_exists"));
-        return;
-      }
-      const go = el("button", {
-        type: "button",
-        class: "btn",
-        "data-action": "continue_checkout",
-        "data-plan": pending.plan_id,
-        "data-cta-id": "pricing-continue_checkout",
-        text: "Continue to checkout: " + planName(pending.plan_id) + ", " + priceOf(pending.plan_id, pending.currency) + " a month",
-      });
-      say(["Signed in as ", el("strong", { text: emailOf(state.session) }), ". ", el("br"), go], "info");
-      go.focus();
-    }
-
-    async function onCheckoutClick(planId, button) {
-      if (isBusy(button)) return;
-      if (!state.session) {
-        setBusy(button, true);
-        try {
-          state.session = await currentSession();
-        } catch (e) {
-          setBusy(button, false);
-          sayError(e instanceof BillingError ? e : new BillingError("sign_in_unavailable"));
-          return;
-        }
-        setBusy(button, false);
-      }
-      if (!state.session) {
-        rememberPending(planId);
-        signIn(button);
-        return;
-      }
-      startCheckout(planId, button);
-    }
-
-    document.addEventListener("click", (event) => {
-      const target = event.target instanceof Element ? event.target : null;
-      if (!target) return;
-      const currency = target.closest("[data-currency]");
-      if (currency) {
-        state.currency = currency.getAttribute("data-currency");
-        storageSet(window.localStorage, CURRENCY_KEY, state.currency);
-        renderCurrency();
-        return;
-      }
-      const checkout = target.closest("[data-checkout]");
-      if (checkout) {
-        onCheckoutClick(checkout.getAttribute("data-checkout"), checkout);
-        return;
-      }
-      const action = target.closest("[data-action]");
-      if (!action) return;
-      const name = action.getAttribute("data-action");
-      if (name === "continue_checkout") startCheckout(action.getAttribute("data-plan"), action);
-      else if (name === "sign_in") signIn(action);
-      else if (name === "sign_out") signOut();
-    });
-
-    pickPlanFromLink();
-    renderCurrency();
-
-    (async function boot() {
-      const pending = readPending();
-      // A reader with no stored sign-in and no sign-in coming back loads nothing.
-      if (!landing.code && !landing.error && !hasStoredSession()) return;
-      const finished = await finishSignIn();
-      if (!finished) {
-        storageSet(window.sessionStorage, PENDING_KEY, null);
-        say([MESSAGES.sign_in_failed], "error");
-        return;
-      }
-      try {
-        state.session = await currentSession();
-      } catch (e) {
-        sayError(e instanceof BillingError ? e : new BillingError("sign_in_unavailable"));
-        return;
-      }
-      showWho(state.session);
-      if (!state.session) return;
-      await loadStatus();
-      if (pending && state.session) offerPending(pending);
-    })();
+  /**
+   * What the page may sell, from the status answer: the price in the visitor's
+   * currency and the version of the terms in force. Null when either is
+   * missing, and then nothing is sold.
+   */
+  function offerOf(status) {
+    const prices = Array.isArray(status.prices) ? status.prices.filter((p) => formatPrice(p)) : [];
+    const currency = guessCurrency();
+    const price = prices.find((p) => p.currency === currency) || prices[0] || null;
+    const terms = typeof status.terms_version === "string" ? status.terms_version : "";
+    return price && terms ? { price: price, terms_version: terms } : null;
   }
 
-  // ---- account page --------------------------------------------------------
+  function buyPage() {
+    // view: loading, closed, signed_out, ready, held, checking, failed
+    const state = { view: "loading", session: null, offer: null };
+    const box = one("[data-buy-box]");
+    const boxError = one("[data-buy-box-error]");
+    const go = one("[data-buy-continue]");
+    let panel = null;
 
-  // The plan, Manage billing (Stripe's portal: card, invoices, cancel) and a
-  // cancel that is coming. Pro is the one paid plan, so there is no plan to
-  // change to, and this page never calls POST /billing/change_plan.
-  function accountPage() {
-    const state = { session: null, status: null };
-    const signedOut = document.querySelector("[data-account-signed-out]");
-    const signedIn = document.querySelector("[data-account-signed-in]");
-    const planBox = document.querySelector("[data-plan-box]");
-
-    function showSignedOut() {
-      state.session = null;
-      showWho(null);
-      if (signedIn) signedIn.hidden = true;
-      if (signedOut) signedOut.hidden = false;
+    function draw() {
+      ["loading", "closed", "signed_out", "ready", "held", "checking", "failed"].forEach((view) => {
+        all('[data-buy-view="' + view + '"]').forEach((node) => show(node, state.view === view));
+      });
+      // The facts, the seller and the terms stand on the page whenever it can sell.
+      show(one("[data-buy-facts]"), state.view === "signed_out" || state.view === "ready");
+      drawWho(state.view === "ready" ? null : state.session, signOutAndReload);
+      one("[data-buy-account]").textContent = t("buy_for_account", { email: emailOf(state.session) });
+      const price = state.offer ? formatPrice(state.offer.price) : "";
+      one("[data-buy-price]").textContent = price ? t("price_month", { price: price }) : "";
+      one("[data-buy-tax]").textContent = state.offer ? t(state.offer.price.currency === "usd" ? "tax_usd" : "tax_eur") : "";
+      syncBox();
     }
 
-    function line(text, cls) {
-      return el("p", cls ? { class: cls, text: text } : { text: text });
+    function syncBox() {
+      go.setAttribute("aria-disabled", String(!box.checked));
+      if (box.checked) {
+        show(boxError, false);
+        box.removeAttribute("aria-invalid");
+      }
     }
 
-    function payLink(url, text) {
-      return el("a", { class: "btn btn-secondary", href: url, rel: "noopener", "data-cta-id": ctaId("pay_invoice"), "data-cta-private": "", text: text });
+    function view(name) {
+      state.view = name;
+      draw();
     }
 
-    function render() {
-      if (!planBox) return;
-      planBox.replaceChildren();
-      const status = state.status;
-      if (!status) {
-        planBox.appendChild(line("Loading your plan…", "fine"));
+    async function loadOffer() {
+      view("loading");
+      let status;
+      try {
+        status = await api("GET", "/billing/status");
+      } catch (e) {
+        if (await handleAuthError(e)) {
+          state.session = null;
+          view("signed_out");
+          sayKey("err_unauthorized", "error");
+          return;
+        }
+        view("failed");
+        sayError(e);
         return;
       }
       const sub = status.subscription;
-      const actions = el("div", { class: "plan-actions" });
-      const manage = el("button", {
-        type: "button",
-        class: "btn",
-        "data-action": "portal",
-        "data-cta-id": "account-manage_billing",
-        text: "Manage billing",
-      });
-
-      if (!sub) {
-        planBox.appendChild(el("p", { class: "plan-name", text: "Free" }));
-        planBox.appendChild(
-          line("Unlimited dictation on your Mac, and meeting history and your own AI for the last 30 days.")
-        );
-        planBox.appendChild(
-          el("p", {}, [
-            "Pro adds 6 h of meetings a month in cloud quality and keeps your full history. ",
-            el("a", { href: pricingHref(), "data-cta-id": ctaId("see_plans"), text: "See plans" }),
-          ])
-        );
-        manage.className = "btn btn-secondary";
-        actions.appendChild(manage);
-        planBox.appendChild(actions);
-        planBox.appendChild(line("Manage billing shows past invoices once you've paid for a plan.", "fine"));
-        if (status.stale) planBox.appendChild(line("Stripe didn't answer just now, so this may be out of date.", "fine"));
+      if (sub) {
+        view(sub.status === "incomplete" ? "checking" : "held");
         return;
       }
-
-      const price = priceOf(sub.plan_id, sub.currency);
-      const periodEnd = formatDate(sub.current_period_end);
-      const trialEnd = formatDate(sub.trial_end);
-      planBox.appendChild(el("p", { class: "plan-name", text: planName(sub.plan_id) }));
-
-      if (sub.status === "trialing") {
-        planBox.appendChild(
-          line(
-            sub.cancel_at_period_end
-              ? "Cancelled. " + planName(sub.plan_id) + " stays until " + trialEnd + ", and you won't be charged."
-              : (price ? price + " a month. " : "") + "First payment on " + trialEnd + "."
-          )
-        );
-      } else if (sub.status === "active") {
-        planBox.appendChild(
-          line(
-            sub.cancel_at_period_end
-              ? "Cancelled. " + planName(sub.plan_id) + " stays until " + periodEnd + "."
-              : (price ? price + " a month. " : "") + "Renews on " + periodEnd + "."
-          )
-        );
-      } else if (sub.status === "past_due" || sub.status === "unpaid") {
-        planBox.appendChild(line("Payment failed. Update your card in Manage billing to keep your plan.", "plan-alert"));
-      } else if (sub.status === "incomplete") {
-        planBox.appendChild(line("Your payment needs confirming before the plan starts.", "plan-alert"));
-      } else if (sub.status === "paused") {
-        planBox.appendChild(line("Paused. Resume it in Manage billing."));
-      }
-
-      // An open invoice: a first payment that needs confirming, a failed
-      // renewal, or an older upgrade that was never paid. A plan change a
-      // test subscription may still have scheduled is not shown: with one
-      // paid plan there is nothing to switch to.
-      if (sub.pending_payment_url) {
-        planBox.appendChild(line("There's an open invoice."));
-        actions.appendChild(payLink(sub.pending_payment_url, "Pay the open invoice"));
-      }
-
-      actions.appendChild(manage);
-      planBox.appendChild(actions);
-
-      if (status.stale) planBox.appendChild(line("Stripe didn't answer just now, so this may be out of date.", "fine"));
+      state.offer = offerOf(status);
+      view(state.offer ? "ready" : "closed");
     }
 
-    async function refresh() {
+    async function signedIn(session) {
+      state.session = session;
+      if (!session) {
+        view("signed_out");
+        return;
+      }
+      await loadOffer();
+    }
+
+    async function otherAccount() {
+      await dropSession();
+      state.session = null;
+      state.offer = null;
+      box.checked = false;
+      say(null);
+      panel.reset();
+      view("signed_out");
+      focusOn(one("[data-buy-signed-out-lead]"));
+    }
+
+    // One checkout at a time: a second press while the first runs does nothing.
+    let opening = false;
+
+    async function checkout() {
+      if (opening || !state.offer || state.view !== "ready") return;
+      if (!box.checked) {
+        show(boxError, true);
+        box.setAttribute("aria-invalid", "true");
+        box.focus();
+        return;
+      }
+      opening = true;
+      setBusy(go, true);
+      sayKey("buy_opening");
+      const currency = state.offer.price.currency;
       try {
-        state.status = await api("GET", "/billing/status");
-        render();
+        const out = await api("POST", "/billing/checkout", {
+          plan_id: "pro",
+          currency: currency,
+          consent: { terms_version: state.offer.terms_version, starts_now: true },
+        });
+        const url = redirectUrl(out);
+        if (track("checkout_started", { plan_id: "pro", currency: currency, trial_days: out.trial_days })) await wait(250);
+        window.location.assign(url);
       } catch (e) {
+        opening = false;
+        syncBox();
         if (await handleAuthError(e)) {
-          showSignedOut();
-          say([MESSAGES.unauthorized], "error");
-          return;
+          state.session = null;
+          view("signed_out");
+          sayKey("err_unauthorized", "error");
+        } else if (e.code === "subscription_exists") {
+          say(null);
+          view("held");
+        } else if (e.code === "billing_not_configured") {
+          say(null);
+          view("closed");
+        } else if (/consent|terms/.test(e.code)) {
+          box.checked = false;
+          await loadOffer();
+          sayKey("buy_terms_changed", "error");
+        } else {
+          sayError(e);
         }
-        if (planBox) planBox.replaceChildren(line("We couldn't load your plan.", "plan-alert"));
-        sayError(e);
       }
     }
 
-    async function openPortal(button) {
-      if (isBusy(button)) return;
-      setBusy(button, true);
-      say(["Opening billing…"], "info");
-      try {
-        const out = await api("POST", "/billing/portal");
-        if (!out || typeof out.url !== "string" || out.url.indexOf("https://") !== 0) throw new BillingError("fallback");
-        window.location.assign(out.url);
-      } catch (e) {
-        setBusy(button, false);
-        if (await handleAuthError(e)) {
-          showSignedOut();
-          say([MESSAGES.unauthorized], "error");
-          return;
-        }
-        sayError(e);
-      }
-    }
-
-    document.addEventListener("click", (event) => {
-      const target = event.target instanceof Element ? event.target.closest("[data-action]") : null;
-      if (!target) return;
-      const name = target.getAttribute("data-action");
-      if (name === "sign_in") signIn(target);
-      else if (name === "sign_out") signOut();
-      else if (name === "portal") openPortal(target);
+    box.addEventListener("change", syncBox);
+    go.addEventListener("click", checkout);
+    one("[data-buy-other]").addEventListener("click", otherAccount);
+    one("[data-buy-retry]").addEventListener("click", () => {
+      say(null);
+      loadOffer();
     });
+    // Back from the payment page, the browser may show this page as it was left.
+    window.addEventListener("pageshow", (event) => {
+      if (!event.persisted) return;
+      opening = false;
+      say(null);
+      syncBox();
+    });
+    renderers.push(draw);
+    panel = signInPanel(one("[data-signin]"), signedIn);
 
-    (async function boot() {
-      const finished = await finishSignIn();
-      if (!finished) {
-        showSignedOut();
-        say([MESSAGES.sign_in_failed], "error");
+    return async function boot() {
+      if (!config.sales_open) {
+        view("closed");
         return;
       }
-      try {
-        state.session = await currentSession();
-      } catch (e) {
-        showSignedOut();
-        sayError(e instanceof BillingError ? e : new BillingError("sign_in_unavailable"));
-        return;
-      }
-      if (!state.session) {
-        showSignedOut();
-        return;
-      }
-      showWho(state.session);
-      if (signedOut) signedOut.hidden = true;
-      if (signedIn) signedIn.hidden = false;
-      render();
-      await refresh();
-    })();
+      await signedIn(await startingSession());
+    };
   }
 
-  // ---- /billing/done -------------------------------------------------------
+  // ---- /withdraw -----------------------------------------------------------
 
-  function donePage() {
-    const title = document.querySelector("[data-done-title]");
-    const detail = document.querySelector("[data-done-detail]");
-    const signInBox = document.querySelector("[data-done-sign-in]");
-    const emailSlot = document.querySelector("[data-done-email]");
+  // Two steps: what happens, then the name, the contract and the email for the
+  // confirmation. No reason is asked and nothing is offered to stay.
+  function withdrawPage() {
+    const state = { session: null, step: "first", done: null, error: "" };
+    const form = one("[data-withdraw-form]");
+    const inputs = {
+      name: one("#withdraw-name"),
+      account_email: one("#withdraw-account-email"),
+      email: one("#withdraw-email"),
+    };
+    const confirm = one("[data-withdraw-confirm]");
+    let sending = false;
+    let panel = null;
 
-    function show(heading, text, parts) {
-      if (title) title.textContent = heading;
-      if (detail) {
-        detail.replaceChildren();
-        detail.appendChild(document.createTextNode(text));
-        (parts || []).forEach((part) => detail.appendChild(part));
-      }
+    function prefill() {
+      const user = (state.session && state.session.user) || {};
+      const meta = user.user_metadata || {};
+      if (!inputs.name.value) inputs.name.value = meta.full_name || meta.name || "";
+      if (!inputs.email.value) inputs.email.value = emailOf(state.session);
     }
 
-    function confirmed(sub) {
-      const price = priceOf(sub.plan_id, sub.currency);
-      if (sub.status === "trialing") {
-        show(
-          planName(sub.plan_id) + " is on",
-          (price ? price + " a month. " : "") + "Your first payment is on " + formatDate(sub.trial_end) + "."
+    function drawDone() {
+      const done = state.done;
+      const title = one("[data-done-heading]");
+      const box = one("[data-done-lines]");
+      box.replaceChildren();
+      if (!done) return;
+      const add = (key, params) => box.appendChild(el("p", { "data-done-line": key, text: t(key, params) }));
+      const recorded = () => add("withdraw_done_recorded", { time: formatTime(done.received_at) });
+      let heading = "withdraw_done_title";
+      if (done.form) {
+        // The same for every address: nothing here depends on what was found.
+        recorded();
+        add("withdraw_done_form");
+      } else if (done.state === "late") {
+        heading = "withdraw_late_title";
+        recorded();
+        add("withdraw_late_text", { date: formatDate(done.last_day) });
+      } else if (done.state === "no_payment") {
+        heading = "withdraw_no_payment_title";
+        recorded();
+        add("withdraw_no_payment_text");
+      } else {
+        if (done.state === "already") heading = "withdraw_already_title";
+        recorded();
+        if (done.plan_ended) add("withdraw_done_plan_ended");
+        else if (done.refund_by) add("withdraw_done_plan_ending");
+        if (done.refund_by) add("withdraw_done_refund_by", { date: formatDate(done.refund_by) });
+        add("withdraw_done_email");
+      }
+      title.textContent = t(heading);
+    }
+
+    function draw() {
+      ["first", "second", "done"].forEach((step) => {
+        all('[data-withdraw-step="' + step + '"]').forEach((node) => show(node, state.step === step));
+      });
+      const signedIn = !!state.session;
+      show(one("[data-withdraw-sign-in]"), !signedIn && state.step !== "done");
+      drawWho(state.session, signOutAndReload);
+      all("[data-signed-out-only]").forEach((node) => show(node, !signedIn));
+      show(one("[data-signed-in-only]"), signedIn);
+      inputs.account_email.required = !signedIn;
+      one("[data-withdraw-contract]").textContent = t("withdraw_contract_value", { email: emailOf(state.session) });
+      drawDone();
+      drawError();
+    }
+
+    const ERRORS = {
+      withdraw_name_wrong: "name",
+      withdraw_email_wrong: "email",
+      withdraw_too_many: null,
+      withdraw_unreached: null,
+      withdraw_session_ended: null,
+    };
+
+    function drawError() {
+      const box = one("[data-withdraw-error]");
+      box.replaceChildren();
+      show(box, !!state.error);
+      Object.keys(inputs).forEach((name) => inputs[name].removeAttribute("aria-invalid"));
+      if (!state.error) return;
+      const text = t(state.error, {});
+      const at = text.indexOf(SUPPORT_EMAIL);
+      if (at >= 0) {
+        box.append(
+          text.slice(0, at),
+          el("a", { href: "mailto:" + SUPPORT_EMAIL, "data-cta-id": ctaId("support"), text: SUPPORT_EMAIL }),
+          text.slice(at + SUPPORT_EMAIL.length)
         );
       } else {
-        show(planName(sub.plan_id) + " is on", "Payment received.");
+        box.textContent = text;
       }
-      const key = [sub.plan_id, sub.currency, sub.status].join("-");
-      if (storageGet(window.sessionStorage, DONE_SENT_KEY) !== key) {
-        if (track("checkout_done", { plan_id: sub.plan_id, currency: sub.currency, status: sub.status })) {
-          storageSet(window.sessionStorage, DONE_SENT_KEY, key);
-        }
-      }
-    }
-
-    async function poll() {
-      const start = Date.now();
-      for (;;) {
-        let status = null;
-        try {
-          status = await api("GET", "/billing/status");
-        } catch (e) {
-          if (await handleAuthError(e)) {
-            askSignIn();
-            return;
-          }
-          if (e.code !== "network" && e.code !== "unavailable") {
-            sayError(e);
-            return;
-          }
-        }
-        const sub = status && status.subscription;
-        if (sub && (sub.status === "trialing" || sub.status === "active")) {
-          confirmed(sub);
-          return;
-        }
-        if (sub && sub.status === "incomplete" && sub.pending_payment_url) {
-          show("Confirm your payment", "Your bank asks you to confirm the payment. ", [
-            el("a", { href: sub.pending_payment_url, rel: "noopener", "data-cta-id": ctaId("confirm_payment"), "data-cta-private": "", text: "Confirm the payment" }),
-          ]);
-          return;
-        }
-        if (Date.now() - start >= CONFIRM_WAIT_MS) {
-          show("Still confirming", "We'll update this when Stripe confirms. Your account page shows the plan once it's confirmed.");
-          return;
-        }
-        await wait(CONFIRM_POLL_MS);
+      const field = ERRORS[state.error];
+      if (field === "name") inputs.name.setAttribute("aria-invalid", "true");
+      if (field === "email") {
+        inputs.email.setAttribute("aria-invalid", "true");
+        if (!state.session) inputs.account_email.setAttribute("aria-invalid", "true");
       }
     }
 
-    function askSignIn() {
-      show("Thanks", "Sign in with the Google account you used at checkout to see your plan.");
-      if (signInBox) signInBox.hidden = false;
+    function fail(key, input) {
+      state.error = key;
+      drawError();
+      if (input) input.focus();
+      else focusOn(one("[data-withdraw-error]"));
     }
 
-    document.addEventListener("click", (event) => {
-      const target = event.target instanceof Element ? event.target.closest("[data-action]") : null;
-      if (!target) return;
-      const name = target.getAttribute("data-action");
-      if (name === "sign_in") signIn(target);
-      else if (name === "sign_out") signOut();
-    });
+    function step(name) {
+      state.step = name;
+      state.error = "";
+      draw();
+      focusOn(one('[data-step-heading="' + name + '"]'));
+    }
 
-    (async function boot() {
-      const finished = await finishSignIn();
-      if (!finished) {
-        askSignIn();
-        say([MESSAGES.sign_in_failed], "error");
-        return;
-      }
-      let session = null;
+    const looksLikeEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
+    async function send() {
+      if (sending) return;
+      const name = inputs.name.value.trim();
+      const email = inputs.email.value.trim();
+      const accountEmail = inputs.account_email.value.trim();
+      const signedIn = !!state.session;
+      if (!name || name.length > 80) return fail("withdraw_name_wrong", inputs.name);
+      if (!signedIn && !looksLikeEmail(accountEmail)) return fail("withdraw_email_wrong", inputs.account_email);
+      if (email && !looksLikeEmail(email)) return fail("withdraw_email_wrong", inputs.email);
+      sending = true;
+      setBusy(confirm, true);
+      confirm.textContent = t("withdraw_sending");
+      state.error = "";
+      drawError();
+      const body = { name: name };
+      if (!signedIn) body.account_email = accountEmail;
+      if (email) body.email = email;
       try {
-        session = await currentSession();
+        const out = signedIn
+          ? await api("POST", "/billing/withdraw", body)
+          : await api("POST", "/billing/withdraw_form", body, true);
+        if (signedIn ? !out.state : out.received !== true) throw new BillingError("fallback");
+        state.done = signedIn ? out : { form: true, received_at: out.received_at };
+        say(null);
+        step("done");
       } catch (e) {
-        askSignIn();
-        sayError(e instanceof BillingError ? e : new BillingError("sign_in_unavailable"));
-        return;
+        // A sign-in the server no longer takes: the open form still works.
+        if (signedIn && (e.status === 401 || e.status === 403 || e.status === 409)) {
+          await dropSession();
+          if (!inputs.account_email.value) inputs.account_email.value = emailOf(state.session);
+          state.session = null;
+          panel.reset();
+          draw();
+          fail("withdraw_session_ended");
+        } else if (e.status === 429) {
+          fail("withdraw_too_many");
+        } else if (e.status === 400 && /name/i.test(e.message)) {
+          fail("withdraw_name_wrong", inputs.name);
+        } else if (e.status === 400 && /email/i.test(e.message)) {
+          fail("withdraw_email_wrong", inputs.email);
+        } else {
+          fail("withdraw_unreached");
+        }
+      } finally {
+        sending = false;
+        setBusy(confirm, false);
+        confirm.textContent = t("withdraw_confirm");
       }
-      if (!session) {
-        askSignIn();
-        return;
-      }
-      showWho(session);
-      if (emailSlot && emailOf(session)) {
-        emailSlot.textContent = emailOf(session);
-        if (emailSlot.parentNode) emailSlot.parentNode.hidden = false;
-      }
-      await poll();
-    })();
+    }
+
+    function signedIn(session) {
+      state.session = session;
+      if (session) prefill();
+      draw();
+    }
+
+    one("[data-withdraw-start]").addEventListener("click", () => step("second"));
+    one("[data-withdraw-back]").addEventListener("click", () => step("first"));
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      send();
+    });
+    renderers.push(draw);
+    panel = signInPanel(one("[data-signin]"), signedIn);
+
+    return async function boot() {
+      if (!config.sales_open) show(one("[data-withdraw-closed]"), true);
+      // The form works while the sign-in loads, and without it.
+      draw();
+      const session = await startingSession();
+      if (session) signedIn(session);
+    };
   }
 
   // ---- start ---------------------------------------------------------------
 
-  function init() {
-    const page = document.body.getAttribute("data-billing-page");
-    if (page === "pricing") pricingPage();
-    else if (page === "account") accountPage();
-    else if (page === "billing_done") donePage();
-  }
+  const PAGES = { account: accountPage, billing_done: donePage, buy: buyPage, withdraw: withdrawPage };
+  if (!Object.prototype.hasOwnProperty.call(PAGES, page)) return;
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
-  else init();
+  languageSwitch();
+  document.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target.closest('[data-action="language"]') : null;
+    if (!target) return;
+    const which = target.getAttribute("data-lang");
+    storageSet(window.localStorage, LANG_KEY, which);
+    setLanguage(which);
+  });
+
+  (async function start() {
+    lang = pickLanguage();
+    words = await loadWords(lang);
+    const boot = PAGES[page]();
+    await setLanguage(lang);
+    document.body.setAttribute("data-billing-ready", "");
+    await boot();
+  })();
 })();
