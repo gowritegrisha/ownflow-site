@@ -129,7 +129,7 @@ describe("the pricing page's files", () => {
     for (const line of [
       "Euro prices include VAT. Dollar prices are plus US sales tax where it applies.",
       "Any time. You keep the plan to the end of the paid month.",
-      "Your notes stay open. Transcripts older than 30 days open again with Pro. We keep both for 12 months.",
+      "Your notes stay open. Transcripts older than 30 days open again with Pro. We keep both for 12 months after Pro ends.",
       "Ask within 14 days and the first payment comes back in full.",
       "A call never stops part-way. New hours come with the next month.",
       "We sell in the EU and the US.",
