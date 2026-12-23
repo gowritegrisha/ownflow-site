@@ -127,7 +127,7 @@ describe("buy, sales open", { skip }, () => {
     assert.deepEqual(calls[0].body, {
       plan_id: "pro",
       currency: "eur",
-      consent: { terms_version: "2027-01-15.1", starts_now: true },
+      consent: { terms_version: "2027-01-15.1", starts_now: true, language: "en" },
     });
     assert.deepEqual(t.events(), [["checkout_started", { plan_id: "pro", currency: "eur", trial_days: 0 }]]);
   });
@@ -143,6 +143,16 @@ describe("buy, sales open", { skip }, () => {
     await t.click(GO);
     assert.ok(await t.page.until("location.host === 'checkout.stripe.test'", 5000));
     assert.equal(t.calls("/billing/checkout").at(-1).body.consent.terms_version, "2027-02-01.1");
+  });
+
+  test("the consent names the page's language, and terms withdrawn meanwhile close the sale", async () => {
+    await ready({ language: "es-ES" });
+    await t.click(BOX);
+    t.srv.state.terms_version = null;
+    await t.click(GO);
+    await t.sees(word("payments_closed", {}, "es"));
+    assert.equal(t.calls("/billing/checkout")[0].body.consent.language, "es");
+    assert.equal(await t.visible(GO), false);
   });
 
   test("already on Pro: says so, with the account page and no way to pay", async () => {
@@ -177,7 +187,7 @@ describe("buy, sales open", { skip }, () => {
     assert.deepEqual(t.stripePages, []);
   });
 
-  for (const [name, change] of [["a price", { prices: undefined }], ["a terms version", { terms_version: undefined }]]) {
+  for (const [name, change] of [["a price", { prices: undefined }], ["accepted terms", { terms_version: null }]]) {
     test(`without ${name} from the server nothing is sold`, async () => {
       await t.fresh({ session: SESSION });
       Object.assign(t.srv.state, change);

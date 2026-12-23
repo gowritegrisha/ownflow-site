@@ -962,15 +962,15 @@
   }
 
   /**
-   * What the page may sell, from the status answer: the price in the visitor's
-   * currency and the version of the terms in force. Null when either is
-   * missing, and then nothing is sold.
+   * What the page may sell: the price in the visitor's currency, from the
+   * status answer, and the version of the terms in force, from /billing/terms.
+   * Null when either is missing, and then nothing is sold.
    */
-  function offerOf(status) {
+  function offerOf(status, accepted) {
     const prices = Array.isArray(status.prices) ? status.prices.filter((p) => formatPrice(p)) : [];
     const currency = guessCurrency();
     const price = prices.find((p) => p.currency === currency) || prices[0] || null;
-    const terms = typeof status.terms_version === "string" ? status.terms_version : "";
+    const terms = typeof accepted.terms_version === "string" ? accepted.terms_version : "";
     return price && terms ? { price: price, terms_version: terms } : null;
   }
 
@@ -1012,8 +1012,10 @@
     async function loadOffer() {
       view("loading");
       let status;
+      let terms = {};
       try {
         status = await api("GET", "/billing/status");
+        if (!status.subscription) terms = await api("GET", "/billing/terms");
       } catch (e) {
         if (await handleAuthError(e)) {
           state.session = null;
@@ -1030,7 +1032,7 @@
         view(sub.status === "incomplete" ? "checking" : "held");
         return;
       }
-      state.offer = offerOf(status);
+      state.offer = offerOf(status, terms);
       view(state.offer ? "ready" : "closed");
     }
 
@@ -1073,7 +1075,7 @@
         const out = await api("POST", "/billing/checkout", {
           plan_id: "pro",
           currency: currency,
-          consent: { terms_version: state.offer.terms_version, starts_now: true },
+          consent: { terms_version: state.offer.terms_version, starts_now: true, language: lang },
         });
         const url = redirectUrl(out);
         if (track("checkout_started", { plan_id: "pro", currency: currency, trial_days: out.trial_days })) await wait(250);
@@ -1088,10 +1090,10 @@
         } else if (e.code === "subscription_exists") {
           say(null);
           view("held");
-        } else if (e.code === "billing_not_configured") {
+        } else if (e.code === "billing_not_configured" || e.code === "terms_unavailable") {
           say(null);
           view("closed");
-        } else if (/consent|terms/.test(e.code)) {
+        } else if (e.code === "terms_outdated" || e.code === "consent_required") {
           box.checked = false;
           await loadOffer();
           sayKey("buy_terms_changed", "error");

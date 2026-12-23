@@ -1,10 +1,10 @@
 // What buy, withdraw and billing tests share: a temporary copy of the site, a
 // fake supabase-js, a pretend billing server and headless Chrome.
 //
-// The pretend server follows the voice-app api's /v1/billing routes (checkout,
-// portal, status, withdraw, withdraw_form). The fields it adds to the status
-// answer (terms_version, prices, price, refund_until, withdrawal) are what the
-// site reads and the server still has to send; without them nothing is sold.
+// The pretend server follows the voice-app api's /v1/billing routes (terms,
+// checkout, portal, status, withdraw, withdraw_form). The fields it adds to the
+// status answer (prices, price, refund_until, withdrawal) are what the site
+// reads and the server does not send yet; without prices nothing is sold.
 
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
@@ -147,15 +147,17 @@ function answer(state, method, route, auth, body) {
         subscription: state.sub,
         trial_available: false,
         stale: state.stale,
-        terms_version: state.terms_version,
         prices: state.prices,
         ...state.extra,
       });
+    case "GET /billing/terms":
+      return ok({ terms_version: state.terms_version });
     case "POST /billing/checkout": {
       if (!state.sales) return error(503, "billing_not_configured", "Payments aren't open");
       if (state.sub) return error(409, "subscription_exists");
       const consent = body.consent || {};
-      if (consent.starts_now !== true) return error(400, "consent_required");
+      if (consent.starts_now !== true || !consent.terms_version) return error(400, "consent_required");
+      if (!state.terms_version) return error(503, "terms_unavailable");
       if (consent.terms_version !== state.terms_version) return error(409, "terms_outdated");
       return ok({ url: "https://checkout.stripe.test/c/1", trial_days: 0 });
     }
