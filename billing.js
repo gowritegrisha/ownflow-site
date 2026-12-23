@@ -780,18 +780,19 @@
       const withdrawal = status.withdrawal || null;
       const until = status.subscription ? formatDate(status.refund_until) : "";
       const link = el("a", { class: "btn btn-secondary", href: "withdraw.html", "data-cta-id": ctaId("withdraw"), text: t("withdraw_here") });
-      if (until) {
-        withdrawalBox.appendChild(line(t("account_withdrawal_until", { date: until })));
-      } else if (withdrawal && withdrawal.state === "requested") {
+      // Asked for or sent back comes first: the server may still send the date.
+      if (withdrawal && withdrawal.state === "requested") {
         withdrawalBox.appendChild(line(t("account_withdrawal_requested", { date: formatDate(withdrawal.received_at) })));
         if (withdrawal.refund_by) {
           withdrawalBox.appendChild(line(t("account_withdrawal_refund_by", { date: formatDate(withdrawal.refund_by) })));
         }
         return;
-      } else if (withdrawal && withdrawal.state === "returned") {
+      }
+      if (withdrawal && withdrawal.state === "returned") {
         withdrawalBox.appendChild(line(t("account_withdrawal_returned")));
         return;
       }
+      if (until) withdrawalBox.appendChild(line(t("account_withdrawal_until", { date: until })));
       withdrawalBox.appendChild(el("p", {}, [link]));
     }
 

@@ -250,6 +250,16 @@ describe("account and done", { skip }, () => {
     await t.sees(word("account_withdrawal_returned"), "[data-withdrawal-row]");
   });
 
+  test("a withdrawal already asked for or sent back wins over the last day", async () => {
+    await account({ sub: PRO, extra: { refund_until: "2027-01-14", withdrawal: { state: "requested", received_at: "2027-01-02T09:30:00.000Z" } } });
+    await t.sees(word("account_withdrawal_requested", { date: "2 Jan 2027" }), "[data-withdrawal-row]");
+    assert.equal(await t.visible("[data-cta-id=account-withdraw]"), false);
+    assert.ok(!(await t.text("[data-withdrawal-row]")).includes(word("account_withdrawal_until", { date: "14 Jan 2027" })));
+    await account({ sub: PRO, extra: { refund_until: "2027-01-14", withdrawal: { state: "returned" } } });
+    await t.sees(word("account_withdrawal_returned"), "[data-withdrawal-row]");
+    assert.equal(await t.visible("[data-cta-id=account-withdraw]"), false);
+  });
+
   test("an older Business subscription reads as Pro; a failed payment and an unconfirmed one say so", async () => {
     await account({ sub: { ...PRO, plan_id: "business", status: "past_due" } });
     assert.equal(await t.text(".plan-name"), "Pro");
