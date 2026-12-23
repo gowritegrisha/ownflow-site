@@ -367,6 +367,7 @@ async function launchChrome() {
       "--headless=new",
       "--disable-gpu",
       "--no-first-run",
+      "--mute-audio",
       "--no-default-browser-check",
       "--remote-debugging-port=0",
       "--host-resolver-rules=MAP ownflow.test 127.0.0.1",
@@ -728,7 +729,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
       await page.open(`${base}/on/${name}`);
       assert.ok(await page.until(BANNER), `${name}: banner shown`);
       const found = await page.js(
-        `[...document.querySelectorAll(${JSON.stringify(ELEMENTS)})].map((el) => [el.dataset.ctaId || "", el.outerHTML.slice(0, 120)])`
+        `[...document.querySelectorAll(${JSON.stringify(ELEMENTS)})].filter((el) => !el.hasAttribute("data-try")).map((el) => [el.dataset.ctaId || "", el.outerHTML.slice(0, 120)])`
       );
       const pageName = pageNames[name] || name.replace(".html", "");
       assert.ok(found.length > 10, `${name}: elements found`);
@@ -748,7 +749,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     );
     assert.ok(made.length >= 9, `${made.length} found`);
     for (const call of made) assert.match(call, /"data-cta-id"/, call.slice(0, 100));
-    for (const name of ["_src/home/v4.js", "home-v4.js", "_src/home/v3.js", "_src/home/core.js", "home.js"]) {
+    for (const name of ["_src/home/v5.js", "_src/home/voice.js", "_src/home/scene1.js", "_src/home/scenes.js", "home-v4.js", "_src/home/v3.js", "_src/home/core.js", "home.js"]) {
       for (const [tag] of fs.readFileSync(path.join(SITE, name), "utf8").matchAll(/<(a|button)[ >][^']*'?[^>]*>/g)) {
         assert.match(tag, /data-cta-id=/, `${name}: ${tag}`);
       }
@@ -770,7 +771,8 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
           const sent = () => window.__ph.calls.filter((c) => c[0] === "capture" && ours.includes(c[1]));
           for (const el of document.querySelectorAll(${JSON.stringify(ELEMENTS)})) {
             // A demo replaces some of its buttons once one is clicked; a removed one can't be clicked.
-            if (!el.isConnected || el.disabled || el.closest("[data-analytics-banner]")) continue;
+            // The buttons that only try the home page send nothing; the test below holds them to that.
+            if (!el.isConnected || el.disabled || el.hasAttribute("data-try") || el.closest("[data-analytics-banner]")) continue;
             if (el.tagName === "A" && !el.getAttribute("href")) continue;
             const id = el.dataset.ctaId;
             const before = sent().length;
@@ -792,6 +794,22 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
       await page.send("Network.setBlockedURLs", { urls: [] });
       await page.send("Network.disable");
     }
+  });
+
+  test("the buttons that only try the home page send no click event, in the page and inside its scenes", async () => {
+    await fresh();
+    await allowOn(`${base}/on/index.html`);
+    await page.js(NO_NAVIGATION);
+    const tried = await page.js(`(() => {
+      const sent = () => window.__ph.calls.filter((c) => c[0] === "capture" && /_click$/.test(c[1])).length;
+      const before = sent();
+      const own = [...document.querySelectorAll("button[data-try]")];
+      const inside = [...document.querySelectorAll(".app, #phone > div")].flatMap((host) => [...(host.shadowRoot?.querySelectorAll("button") ?? [])]);
+      for (const el of [...own, ...inside]) if (el.isConnected && !el.disabled) el.click();
+      return { own: own.length, inside: inside.length, sent: sent() - before };
+    })()`);
+    assert.ok(tried.own >= 16 && tried.inside >= 5, JSON.stringify(tried));
+    assert.equal(tried.sent, 0);
   });
 
   test("a middle click counts on a link and not on a button", async () => {
@@ -1745,7 +1763,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     // billing.js reads these before analytics.js takes them out of the address.
     const signIn = ["code", "error", "error_description"];
     const read = new Set();
-    for (const name of ["analytics.js", "billing.js", "site.js", "contact.js", "legal.js", "_src/home/v4.js", "_src/home/v3.js", "_src/home/core.js"]) {
+    for (const name of ["analytics.js", "billing.js", "site.js", "contact.js", "legal.js", "_src/home/v5.js", "home-v5.js", "_src/home/v3.js", "_src/home/core.js"]) {
       const script = fs.readFileSync(path.join(SITE, name), "utf8");
       for (const [, param] of script.matchAll(/(?:searchParams\.get|URLSearchParams\([^)]*\)\.get|OF\.param)\(\s*["']([^"']+)["']/g)) {
         read.add(param);
