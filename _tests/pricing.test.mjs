@@ -86,7 +86,7 @@ describe("the pricing page's files", () => {
     }
   });
 
-  test("payments are off: no checkout hook and no billing script, and the the one paid button leads to the download", () => {
+  test("payments are off: no checkout hook and no billing script, and the one paid button leads to the download", () => {
     assert.doesNotMatch(html, /data-checkout|data-price-of/);
     assert.doesNotMatch(html, /<script[^>]+billing\.js/);
     const buttons = tags.filter((t) => "data-buy" in t.attrs);
