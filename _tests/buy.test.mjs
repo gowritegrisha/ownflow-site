@@ -228,6 +228,16 @@ describe("buy, sales open", { skip }, () => {
     }
   });
 
+  test("a failed payment or a paused plan goes to /account", async () => {
+    for (const status of ["past_due", "unpaid", "paused"]) {
+      await t.fresh({ session: SESSION });
+      t.srv.state.sub = { ...PRO, status };
+      await t.page.open(`${t.base}/buy`);
+      assert.ok(await t.page.until("/^\\/account(\\.html)?$/.test(location.pathname) && !!document.querySelector('[data-plan-box] .plan-name')"), status);
+      assert.deepEqual(t.calls("/billing/checkout"), []);
+    }
+  });
+
   test("without the box, Continue to payment only asks for it", async () => {
     await ready();
     assert.equal(await t.page.js("document.querySelector('#buy-consent').checked"), false);

@@ -1086,6 +1086,11 @@
       }
       const sub = status.subscription;
       if (sub) {
+        // /account explains a failed payment and a pause, and has the way on.
+        if (["past_due", "unpaid", "paused"].indexOf(sub.status) >= 0) {
+          window.location.replace("account.html");
+          return;
+        }
         view(sub.status === "incomplete" ? "checking" : "held");
         return;
       }
