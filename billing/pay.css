@@ -1,5 +1,4 @@
-/* The pages that sell, manage and withdraw: /buy, /withdraw, /account and
-   /billing/done. They use the site's tokens and the account page's boxes. */
+/* /account and /billing/done. They use the site's tokens and the account page's boxes. */
 
 [hidden] {
   display: none !important;
@@ -74,30 +73,9 @@
   margin-top: var(--space-3);
 }
 
-.pay-account,
 .pay-contract,
 [data-done-lines] p {
   overflow-wrap: anywhere;
-}
-
-.pay-seller {
-  margin-bottom: var(--space-3);
-  font-style: normal;
-}
-
-.pay-consent {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
-}
-
-.pay-consent input {
-  flex: none;
-  width: 1.25rem;
-  height: 1.25rem;
-  margin: 0.15rem 0 0;
-  accent-color: var(--color-ink);
 }
 
 .pay-sign-in {

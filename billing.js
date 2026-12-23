@@ -212,9 +212,12 @@
     words = await loadWords(which);
     if (lang !== which) return;
     document.documentElement.lang = which;
-    all("[data-lang]").forEach((button) => {
-      button.setAttribute("aria-pressed", String(button.getAttribute("data-lang") === which));
-    });
+    // /buy has one button, for the other language: nothing there is "pressed".
+    if (page !== "buy") {
+      all("[data-lang]").forEach((button) => {
+        button.setAttribute("aria-pressed", String(button.getAttribute("data-lang") === which));
+      });
+    }
     redraw();
   }
 
@@ -222,6 +225,18 @@
     const box = one("[data-lang-switch]");
     if (!box) return;
     const names = { en: "English", es: "Español" };
+    if (page === "buy") {
+      const other = el("button", { type: "button", "data-action": "language", "data-cta-id": ctaId("lang_es") });
+      box.appendChild(other);
+      renderers.push(() => {
+        const code = LANGS.find((which) => which !== lang);
+        other.setAttribute("data-lang", code);
+        other.setAttribute("lang", code);
+        other.setAttribute("data-cta-id", ctaId("lang_" + code));
+        other.textContent = names[code];
+      });
+      return;
+    }
     LANGS.forEach((code) => {
       box.appendChild(
         el("button", { type: "button", "data-action": "language", "data-lang": code, lang: code, "data-cta-id": ctaId("lang_" + code), text: names[code] })
@@ -241,12 +256,15 @@
     return new Intl.DateTimeFormat(locale(), options).format(date);
   }
 
-  /** The server's { amount, currency } in cents, or "" for anything else. */
-  function formatPrice(price) {
+  /**
+   * The server's { amount, currency } in cents, or "" for anything else. With
+   * "narrowSymbol", dollars read "$" and not "US$".
+   */
+  function formatPrice(price, currencyDisplay) {
     if (!price || !Number.isInteger(price.amount) || price.amount <= 0 || CURRENCIES.indexOf(price.currency) < 0) return "";
     const digits = price.amount % 100 ? 2 : 0;
     return new Intl.NumberFormat(locale(), {
-      style: "currency", currency: price.currency.toUpperCase(), minimumFractionDigits: digits, maximumFractionDigits: digits,
+      style: "currency", currency: price.currency.toUpperCase(), currencyDisplay: currencyDisplay || "symbol", minimumFractionDigits: digits, maximumFractionDigits: digits,
     }).format(price.amount / 100);
   }
 
@@ -972,28 +990,48 @@
     const box = one("[data-buy-box]");
     const boxError = one("[data-buy-box-error]");
     const go = one("[data-buy-continue]");
+    const form = one("[data-buy-form]");
     let panel = null;
+    // One checkout at a time: a second press while the first runs does nothing.
+    let opening = false;
+
+    /** A sentence of the word files with one link where it says {link}. */
+    function sentence(node, key, linkText, attrs) {
+      const parts = t(key).split("{link}");
+      node.replaceChildren(parts[0], el("a", Object.assign({ text: linkText }, attrs)), parts.slice(1).join(""));
+    }
 
     function draw() {
       ["loading", "closed", "signed_out", "ready", "held", "checking", "failed"].forEach((view) => {
         all('[data-buy-view="' + view + '"]').forEach((node) => show(node, state.view === view));
       });
-      // The facts, the seller and the terms stand on the page whenever it can sell.
-      show(one("[data-buy-facts]"), state.view === "signed_out" || state.view === "ready");
-      drawWho(state.view === "ready" ? null : state.session, signOutAndReload);
       one("[data-buy-account]").textContent = t("buy_for_account", { email: emailOf(state.session) });
-      const price = state.offer ? formatPrice(state.offer.price) : "";
-      one("[data-buy-price]").textContent = price;
+      one("[data-buy-price]").textContent = state.offer ? formatPrice(state.offer.price, "narrowSymbol") : "";
       one("[data-buy-tax]").textContent = state.offer ? t(state.offer.price.currency === "usd" ? "tax_usd" : "tax_eur") : "";
+      all("[data-buy-conditions]").forEach((node) => {
+        sentence(node, "buy_conditions", t("buy_withdraw_link"), { href: "withdraw", "data-cta-id": ctaId("withdraw") });
+      });
+      sentence(one("[data-buy-agree]"), "buy_box", t("buy_box_terms"), {
+        href: "terms.html", target: "_blank", rel: "noopener", "data-cta-id": ctaId("terms"),
+      });
       syncBox();
     }
 
-    function syncBox() {
-      go.setAttribute("aria-disabled", String(!box.checked));
-      if (box.checked) {
-        show(boxError, false);
+    function boxMissing(missing) {
+      show(boxError, missing);
+      if (missing) {
+        box.setAttribute("aria-invalid", "true");
+        box.setAttribute("aria-describedby", boxError.id);
+      } else {
         box.removeAttribute("aria-invalid");
+        box.removeAttribute("aria-describedby");
       }
+    }
+
+    // The button is always active: without the tick it says so (checkout).
+    function syncBox() {
+      if (!opening) setBusy(go, false);
+      if (box.checked) boxMissing(false);
     }
 
     function view(name) {
@@ -1042,20 +1080,17 @@
       state.session = null;
       state.offer = null;
       box.checked = false;
+      boxMissing(false);
       say(null);
       panel.reset();
       view("signed_out");
       focusOn(one("[data-buy-signed-out-lead]"));
     }
 
-    // One checkout at a time: a second press while the first runs does nothing.
-    let opening = false;
-
     async function checkout() {
       if (opening || !state.offer || state.view !== "ready") return;
       if (!box.checked) {
-        show(boxError, true);
-        box.setAttribute("aria-invalid", "true");
+        boxMissing(true);
         box.focus();
         return;
       }
@@ -1087,6 +1122,7 @@
           view("closed");
         } else if (e.code === "terms_outdated" || e.code === "consent_required") {
           box.checked = false;
+          boxMissing(false);
           await loadOffer();
           sayKey("buy_terms_changed", "error");
         } else {
@@ -1096,7 +1132,10 @@
     }
 
     box.addEventListener("change", syncBox);
-    go.addEventListener("click", checkout);
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      checkout();
+    });
     one("[data-buy-other]").addEventListener("click", otherAccount);
     one("[data-buy-retry]").addEventListener("click", () => {
       say(null);

@@ -7,130 +7,73 @@
   <meta name="description" content="Ownflow Pro.">
   <meta name="robots" content="noindex">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#f7f5f0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#0a0f1f">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="tokens.css">
-  <link rel="stylesheet" href="site.css">
-  <link rel="stylesheet" href="billing/pay.css">
+  <link rel="stylesheet" href="billing/sky.css">
+  <link rel="stylesheet" href="billing/buy.css">
 </head>
-<body data-billing-page="buy" data-title-word="buy_title">
-  <a class="skip" href="#content" data-cta-id="buy-skip_link">Skip to content</a>
-  <header class="site-header" lang="en">
-    <div class="nav-pill">
-      <a class="mark" href="index.html" data-cta-id="buy-header_logo"><img src="lockup-paper.svg" alt="Ownflow" width="120" height="18"></a>
-      <nav class="nav-bar" aria-label="Pages">
+<body data-billing-page="buy">
+  <a class="skip" href="#content" data-cta-id="buy-skip_link" data-word="skip_link">Skip to content</a>
+  <div class="sky">
+    <header class="wrap">
+      <a class="logo" href="index.html" data-cta-id="buy-header_logo"><img src="lockup-dark.svg" alt="Ownflow" width="122" height="18"></a>
+      <div class="lang" data-lang-switch></div>
+    </header>
+    <main class="wrap" id="content">
+      <!-- The mark: one part, swapped here and in billing/buy.css. -->
+      <div class="mark" aria-hidden="true"><i></i></div>
+      <h1 data-word="buy_title">Ownflow Pro</h1>
+      <div class="card">
+        <div class="billing-message" data-billing-message role="status" aria-live="polite" hidden></div>
+
+        <p class="msg" data-buy-view="loading" data-word="buy_loading" role="status"></p>
+        <p class="msg" data-buy-view="closed" data-word="buy_closed" role="status" hidden></p>
+        <p class="msg" data-buy-view="held" data-word="buy_already_pro" role="status" hidden></p>
+        <section data-buy-view="checking" hidden>
+          <p class="msg" data-word="still_checking"></p>
+          <a class="btn" href="account.html" data-cta-id="buy-check_account" data-word="go_to_account"></a>
+        </section>
+        <section data-buy-view="failed" hidden>
+          <button type="button" class="btn" data-buy-retry data-cta-id="buy-retry" data-word="retry"></button>
+        </section>
+        <section data-buy-view="signed_out" hidden>
+          <p class="get" data-word="buy_get"></p>
+          <p class="renew" data-buy-conditions></p>
+          <div class="sign-in">
+            <p data-buy-signed-out-lead data-word="buy_signed_out_lead"></p>
+            <div data-signin></div>
+          </div>
+        </section>
+        <form data-buy-view="ready" data-buy-form novalidate hidden>
+          <p class="price"><span data-buy-price></span> <small data-word="buy_price_month"></small></p>
+          <p class="vat" data-buy-tax></p>
+          <p class="get" data-word="buy_get"></p>
+          <p class="renew" data-buy-conditions></p>
+          <label class="agree">
+            <input type="checkbox" id="buy-consent" data-buy-box>
+            <span data-buy-agree></span>
+          </label>
+          <p class="err" id="buy-box-error" data-buy-box-error data-word="buy_box_needed" role="alert" hidden></p>
+          <button type="submit" class="btn" data-buy-continue data-cta-id="buy-continue" data-word="continue_to_payment">Continue to payment</button>
+          <p class="acct"><span data-buy-account></span> <button type="button" class="link-button" data-buy-other data-cta-id="buy-other_account" data-word="buy_other_account"></button></p>
+        </form>
+        <noscript><p>This page needs JavaScript to sign in.</p></noscript>
+      </div>
+    </main>
+  </div>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p class="seller"><span data-word="buy_provided_by"></span> <span class="ph">[[seller: name]]</span>, Ownflow, <span class="ph">[[seller: address]]</span>, <span class="ph">[[seller: phone]]</span>, support@ownflow.ai</p>
+      <nav aria-label="Footer">
         <ul>
-          <li><a href="index.html#dictation" data-cta-id="buy-header_dictation">Dictation</a></li>
-          <li><a href="meetings.html" data-cta-id="buy-header_meetings">Meetings</a></li>
-          <li><a href="pricing.html" data-cta-id="buy-header_pricing">Pricing</a></li>
-          <li><a href="privacy.html" data-cta-id="buy-header_privacy">Privacy</a></li>
+          <li><a href="terms.html" data-cta-id="buy-footer_terms" data-word="terms_link">Terms</a></li>
+          <li><a href="privacy.html" data-cta-id="buy-footer_privacy" data-word="privacy_link">Privacy</a></li>
+          <li><a href="legal.html" data-cta-id="buy-footer_legal" data-word="legal_link">Legal notice</a></li>
         </ul>
       </nav>
-      <a class="btn" href="download.html" data-cta-id="buy-header_download">Download for free</a>
-      <details class="nav-menu">
-        <summary aria-label="Menu" data-cta-id="buy-menu_toggle">
-          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-            <path d="M2 4.5h14M2 9h14M2 13.5h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-          </svg>
-        </summary>
-        <nav aria-label="Menu">
-          <ul>
-            <li><a href="index.html#dictation" data-cta-id="buy-menu_dictation">Dictation</a></li>
-            <li><a href="meetings.html" data-cta-id="buy-menu_meetings">Meetings</a></li>
-            <li><a href="pricing.html" data-cta-id="buy-menu_pricing">Pricing</a></li>
-            <li><a href="privacy.html" data-cta-id="buy-menu_privacy">Privacy</a></li>
-            <li><a href="connect-ai.html" data-cta-id="buy-menu_connect_your_ai">Connect your AI</a></li>
-            <li><a href="support.html" data-cta-id="buy-menu_support">Support</a></li>
-          </ul>
-        </nav>
-      </details>
     </div>
-  </header>
-  <main id="content">
-    <div class="lang-switch" role="group" aria-label="Language · Idioma" data-lang-switch></div>
-    <h1 data-word="buy_title"></h1>
-    <div class="billing-message" data-billing-message role="status" aria-live="polite" hidden></div>
-    <div class="billing-who" data-billing-who hidden></div>
-
-    <p data-buy-view="loading" data-word="buy_loading" role="status"></p>
-    <section data-buy-view="closed" hidden>
-      <p class="plan-alert" data-word="payments_closed"></p>
-    </section>
-    <section data-buy-view="held" hidden>
-      <p data-word="buy_already_pro"></p>
-      <p><a class="btn" href="account.html" data-cta-id="buy-go_to_account" data-word="go_to_account"></a></p>
-    </section>
-    <section data-buy-view="checking" hidden>
-      <p class="plan-alert" data-word="still_checking"></p>
-      <p><a class="btn" href="account.html" data-cta-id="buy-check_account" data-word="go_to_account"></a></p>
-    </section>
-    <section data-buy-view="failed" hidden>
-      <p><button type="button" class="btn" data-buy-retry data-cta-id="buy-retry" data-word="retry"></button></p>
-    </section>
-    <section data-buy-view="signed_out" hidden>
-      <p data-buy-signed-out-lead data-word="buy_signed_out_lead"></p>
-      <div data-signin></div>
-    </section>
-
-    <section class="plan-box" data-buy-view="ready" hidden>
-      <p class="pay-account" data-buy-account></p>
-      <p><button type="button" class="link-button" data-buy-other data-cta-id="buy-other_account" data-word="buy_other_account"></button></p>
-      <p class="plan-name" data-buy-price></p>
-      <p class="fine" data-buy-tax></p>
-    </section>
-
-    <div data-buy-facts hidden>
-      <ul class="pay-facts">
-        <li data-word="buy_renewal"></li>
-        <li data-word="buy_cancel"></li>
-        <li data-word="buy_fourteen_days"></li>
-      </ul>
-      <h2 data-word="buy_includes_heading"></h2>
-      <p data-word="pro_includes"></p>
-      <h2 data-word="buy_seller_heading"></h2>
-      <address class="pay-seller">
-        [[seller: name]]<br>
-        [[seller: address]]<br>
-        [[seller: phone]]<br>
-        [[seller: tax_number]]<br>
-        <a href="mailto:support@ownflow.ai" data-cta-id="buy-support">support@ownflow.ai</a>
-      </address>
-      <p data-word="buy_link"></p>
-    </div>
-
-    <section data-buy-view="ready" hidden>
-      <p class="pay-consent">
-        <input type="checkbox" id="buy-consent" data-buy-box aria-describedby="buy-box-error">
-        <label for="buy-consent" data-word="buy_box"></label>
-      </p>
-      <p><a href="terms.html" target="_blank" rel="noopener" data-cta-id="buy-terms" data-word="terms_link"></a></p>
-      <p class="field-error" id="buy-box-error" data-buy-box-error data-word="buy_box_needed" role="alert" hidden></p>
-      <p><button type="button" class="btn" data-buy-continue aria-disabled="true" data-cta-id="buy-continue" data-word="continue_to_payment">Continue to payment</button></p>
-    </section>
-    <noscript><p>This page needs JavaScript to sign in.</p></noscript>
-  </main>
-  <footer class="site-footer">
-    <div class="foot-brand" lang="en">
-      <img src="lockup-paper.svg" alt="Ownflow" width="120" height="18">
-      <p>Ownflow for Mac. Apple silicon, macOS 14.4 or later. iPhone is coming soon.</p>
-    </div>
-    <nav aria-label="Footer">
-      <ul>
-        <li><a href="meetings.html" data-cta-id="buy-footer_meetings">Meetings</a></li>
-        <li><a href="pricing.html" data-cta-id="buy-footer_pricing">Pricing</a></li>
-        <li><a href="connect-ai.html" data-cta-id="buy-footer_connect_your_ai">Connect your AI</a></li>
-        <li><a href="download.html" data-cta-id="buy-footer_download">Download</a></li>
-        <li><a href="support.html" data-cta-id="buy-footer_support">Support</a></li>
-        <li><a href="https://github.com/gowritegrisha/ownflow-releases/releases/latest" data-cta-id="buy-footer_release_notes">Release notes</a></li>
-        <li><a href="privacy.html" data-cta-id="buy-footer_privacy">Privacy</a></li>
-        <li><a href="terms.html" data-cta-id="buy-footer_terms">Terms</a></li>
-        <li><a href="withdraw.html" data-cta-id="buy-footer_withdraw" data-word="withdraw_here">Withdraw from contract here</a></li>
-        <li><a href="legal.html" data-cta-id="buy-footer_legal">Legal</a></li>
-      </ul>
-    </nav>
   </footer>
-  <script src="site.js"></script>
   <script src="billing.js"></script>
   <script src="analytics.js"></script>
 </body>

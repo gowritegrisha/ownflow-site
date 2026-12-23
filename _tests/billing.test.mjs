@@ -107,7 +107,7 @@ describe("words and publishing", () => {
   test("publish-ready fails while a mark is left", () => {
     const run = spawnSync(process.execPath, [path.join(SITE, "_tests/publish-ready.mjs")], { encoding: "utf8" });
     assert.equal(run.status, 1);
-    for (const part of ["buy.html", "[[seller: tax_number]]", "billing/words.es.json"]) assert.ok(run.stderr.includes(part), part);
+    for (const part of ["buy.html", "[[seller: name]]", "billing/words.es.json"]) assert.ok(run.stderr.includes(part), part);
   });
 
   test("the sales switch is off in the repository", () => {

@@ -1,0 +1,58 @@
+/* /buy, the short page before the payment. Sky, header, card colours, fields and
+   footer come from sky.css; this file holds what only this page has. */
+
+body { font-size: 17px; line-height: 1.45; }
+.sky { display: flex; flex-direction: column; min-height: calc(100vh - 92px); padding: 22px 0 56px; }
+.logo { display: flex; align-items: center; min-height: 44px; }
+.logo img { display: block; width: 122px; height: auto; }
+.lang button { padding: 0 6px; font-size: 15px; font-weight: 500; }
+
+main { flex: 1; display: grid; grid-template-columns: minmax(0, 420px); place-content: center; justify-items: center; padding-top: 24px; }
+
+/* The mark above the title: one replaceable part. Our logo, half filled. */
+.mark { display: block; position: relative; width: 84px; min-height: 0; aspect-ratio: 1; border-radius: 50%; background: #f4f1ea; }
+.mark i { position: absolute; left: 32.4%; top: 17.6%; width: 55.56%; height: 55.56%; border-radius: 50%; background: linear-gradient(#2b2b66 50%, #ef8a78 50.5%, #d9566a); }
+
+h1 { margin: 20px 0 28px; font-size: 40px; text-align: center; outline-offset: 8px; }
+.card { width: 100%; margin: 0; padding: 30px 30px 18px; border-radius: 26px; }
+.card a { text-underline-offset: 3px; }
+
+.price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 7px; font-size: 54px; font-weight: 600; letter-spacing: -0.05em; line-height: 1; }
+.price small { font-size: 20px; font-weight: 500; letter-spacing: -0.02em; }
+.vat { margin-top: 8px; color: var(--soft); font-size: 15px; }
+.get { margin-top: 20px; text-wrap: pretty; }
+.renew { margin-top: 10px; color: var(--soft); font-size: 15px; text-wrap: pretty; }
+
+.agree { display: grid; grid-template-columns: 26px 1fr; align-items: center; gap: 12px; min-height: 48px; margin-top: 16px; cursor: pointer; }
+.agree input { appearance: none; display: grid; place-items: center; width: 26px; height: 26px; margin: 0; border: 2px solid var(--edge); border-radius: 7px; background: transparent; cursor: pointer; }
+.agree input:checked { border-color: var(--button); background: var(--button); }
+.agree input:checked::after { content: ""; width: 12px; height: 7px; border: solid var(--on-button); border-width: 0 0 2.5px 2.5px; transform: translateY(-2px) rotate(-45deg); }
+.agree input[aria-invalid="true"] { border-color: var(--bad); }
+.err { padding-left: 38px; color: var(--bad); font-size: 15px; font-weight: 500; }
+
+.card .btn { min-height: 56px; margin-top: 10px; font-size: 17px; text-decoration: none; }
+.acct { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 8px; min-height: 44px; margin-top: 6px; color: var(--soft); font-size: 14.5px; }
+.acct span { min-width: 0; overflow-wrap: anywhere; }
+.acct .link-button { min-width: 44px; color: var(--ink); font-weight: 400; }
+
+.msg { padding-bottom: 12px; font-size: 20px; font-weight: 500; line-height: 1.4; }
+.sign-in { margin-top: 20px; }
+.sign-in .pay-form { margin-top: 14px; }
+
+.site-footer { min-height: 92px; padding: 12px 0; font-size: 14px; }
+.site-footer .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 40px; }
+.site-footer ul { gap: 0 22px; }
+.seller { min-width: 0; overflow-wrap: anywhere; }
+.ph { border-radius: 4px; background: #ffffff1f; }
+
+@media (max-width: 860px) {
+  .sky { min-height: calc(100vh - 118px); padding: 12px 0 32px; }
+  main { padding-top: 8px; }
+  .mark { width: 68px; }
+  h1 { margin: 16px 0 22px; font-size: 34px; }
+  .card { padding: 26px 22px 14px; }
+  .get, .agree { font-size: 16px; }
+  .agree { gap: 10px; }
+  .err { padding-left: 36px; }
+  .site-footer { min-height: 118px; }
+}
