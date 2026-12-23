@@ -138,6 +138,19 @@ describe("the pricing page's files", () => {
       assert.ok(text.includes(line), line);
   });
 
+  test("calls: written down on the Mac without an account, in the cloud with one", () => {
+    const text = visible(markup);
+    for (const line of [
+      "Calls written down on your Mac, no account No limit No limit No limit",
+      "Calls written down in the cloud, with an account",
+      "Calls you keep on your Mac",
+      "Sound of calls in the cloud",
+      "Calls in the cloud and AI need an account.",
+    ])
+      assert.ok(text.includes(line), line);
+    assert.doesNotMatch(text, /Calls and AI need an account|Calls written down, with an account/);
+  });
+
   test("structured data offers the three plans, none of the paid ones as in stock, and only lines of the page", () => {
     const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
     assert.deepEqual(blocks.map((b) => b["@type"]), ["SoftwareApplication"]);
@@ -415,7 +428,7 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
     // where the words are, and the viewport with their letters made invisible
     const behind = async () => {
       assert.equal(await page.js(`getComputedStyle(document.querySelector('${LINE}')).color`), "rgb(255, 255, 255)", "white words");
-      const boxes = await page.js(`(() => { const e = document.querySelector('${LINE}'); e.scrollIntoView({ block: 'center', behavior: 'instant' }); e.style.color = 'transparent';
+      const boxes = await page.js(`(() => { const e = document.querySelector('${LINE}'); e.scrollIntoView({ block: 'center', behavior: 'instant' }); document.querySelectorAll('.here *').forEach((c) => (c.style.color = 'transparent'));
         const r = document.createRange(); r.selectNodeContents(e); return [...r.getClientRects()].map((b) => [b.left, b.top, b.width, b.height].map(Math.round)) })()`);
       assert.ok(boxes.length, "the line is shown");
       await page.wait(100);
@@ -616,7 +629,7 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
         buy: [...document.querySelectorAll('[data-buy]')].map((a) => a.getAttribute('href')),
         cloud: shown(document.querySelector('.up li')), local: [...document.querySelectorAll('.here li')].filter(shown).map((li) => li.textContent),
         switches: [...document.querySelectorAll('.cur, .sw')].filter(shown).length } })()`);
-  const plain = { js: false, buy: ["download", "download"], cloud: true, local: ["The sound of your dictation"], switches: 0 };
+  const plain = { js: false, buy: ["download", "download"], cloud: true, local: ["The sound of your dictation", "Calls you keep on your Mac"], switches: 0 };
 
   test("without JavaScript the paid buttons download, and every line about the cloud is shown", async () => {
     await visit("/pricing");

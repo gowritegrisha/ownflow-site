@@ -105,7 +105,7 @@ A call never stops part-way. New hours come with the next month.
 
 We sell in the EU and the US.
 
-Calls and AI need an account.
+Calls in the cloud and AI need an account.
 
 Read the [terms](https://ownflow.ai/terms) and the [privacy notice](https://ownflow.ai/privacy).
 
