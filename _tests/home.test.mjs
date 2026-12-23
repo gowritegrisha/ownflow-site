@@ -829,6 +829,30 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     await page.send("Emulation.clearDeviceMetricsOverride");
   });
 
+  // White words over the night-to-rose sky and the pill's light: the headline, the line under it and the small print.
+  test("the first screen's words keep 4.5:1 on phones and in short and tall windows", async () => {
+    const low = [];
+    for (const [width, height] of [[320, 568], [393, 852], [430, 932], [1280, 720], [1536, 730], [1920, 861], [1440, 900]]) {
+      await answered("/", { width, height });
+      await page.wait(200);
+      const boxes = await page.js(`[...document.querySelectorAll('.hero h1, .hero .sub, .hero .fine')].map((e) => { const r = document.createRange(); r.selectNodeContents(e);
+        return [e.className || e.tagName, [...r.getClientRects()].map((b) => [b.left, b.top, b.width, b.height].map(Math.round)).filter((b) => b[2] > 1 && b[3] > 1)] })`);
+      await page.js("document.querySelectorAll('.hero h1, .hero h1 *, .hero .sub, .hero .fine').forEach((e) => { e.style.color = 'transparent'; e.style.textShadow = 'none' })");
+      await page.wait(100);
+      const { data } = await page.send("Page.captureScreenshot", { format: "png" });
+      // white against the lightest pixel behind each
+      const ratios = await page.js(`new Promise((done, fail) => { const img = new Image(); img.onerror = () => fail(new Error('no picture')); img.onload = () => { try {
+        const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+        const linear = (v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        done(${JSON.stringify(boxes)}.map(([name, rects]) => { let lightest = 0;
+          for (const r of rects) { const d = x.getImageData(...r).data; for (let i = 0; i < d.length; i += 4) lightest = Math.max(lightest, 0.2126 * linear(d[i]) + 0.7152 * linear(d[i + 1]) + 0.0722 * linear(d[i + 2])) }
+          return [name, 1.05 / (lightest + 0.05)] })) } catch (e) { fail(e) } }; img.src = 'data:image/png;base64,${data}' })`);
+      for (const [name, ratio] of ratios) if (!(ratio >= 4.5)) low.push(`${width}x${height} ${name}: ${ratio.toFixed(2)}`);
+    }
+    await page.send("Emulation.clearDeviceMetricsOverride");
+    assert.deepEqual(low, []);
+  });
+
   // Below 600 px and below 350 px the jobs' columns are closer; the space between the rows stays.
   test("in a narrow short window the five jobs keep 24 px between them", async () => {
     for (const [width, height] of [[568, 320], [320, 480]]) {

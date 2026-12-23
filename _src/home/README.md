@@ -40,7 +40,7 @@ The pricing page keeps the home page's rules below, except that its sections car
 
 The older `home.css` and `home.js` stay in the repo root too: a visitor's cached `index.html` may still ask for them, and they make a quick rollback.
 
-The font is `fonts/onest.woff2`, the five phone screens are `assets/home/*.webp`, the header logo is `lockup-dark.svg` and the share picture is `og-word.png`. No `data:` URLs.
+The font is `fonts/onest.woff2`, the five phone screens are `assets/home/*.webp`, the icon among the agents is `assets/home/app-icon.svg`, the header logo is `lockup-dark.svg` and the share picture is `og-word.png`. No `data:` URLs.
 
 ## Build
 
