@@ -143,7 +143,8 @@ describe("the home page's files", () => {
     assert.ok(targets.length > 20);
     for (const target of targets) {
       assert.ok(target !== "" && target !== "#" && !target.startsWith("/"), `"${target}": a real, relative target`);
-      const [file, anchor] = target.split("#");
+      const [short, anchor] = target.split("#");
+      const file = short === "" ? "" : short === "./" ? "index.html" : path.extname(short) ? short : `${short}.html`;
       if (file) assert.ok(fs.existsSync(path.join(ROOT, file)), `${target}: no such file`);
       else assert.ok(ids.has(anchor), `${target}: no such id`);
     }

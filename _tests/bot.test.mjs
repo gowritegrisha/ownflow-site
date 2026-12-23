@@ -78,7 +78,9 @@ describe("the bot page's file", () => {
     const targets = tags.flatMap((t) => [t.attrs.href, t.attrs.src]).filter((v) => v !== undefined && !/^(https?:|mailto:)/.test(v));
     for (const target of targets) {
       assert.ok(target !== "" && target !== "#" && !target.startsWith("/"), `"${target}": a real, relative target`);
-      const [file, anchor] = target.split("#");
+      const [short, anchor] = target.split("#");
+      // as GitHub Pages answers it: ./ is the home page and dpa is dpa.html
+      const file = short === "" ? "" : short === "./" ? "index.html" : path.extname(short) ? short : `${short}.html`;
       if (!file) assert.ok(ids.has(anchor), `${target}: no such id`);
       else {
         assert.ok(fs.existsSync(path.join(ROOT, file)), `${target}: no such file`);
@@ -190,7 +192,7 @@ describe("the processor terms list Recall.ai", () => {
 
 describe("the bot page is findable", () => {
   test("in sitemap.xml and llms.txt, next to the other legal pages", () => {
-    assert.match(read("sitemap.xml"), /<loc>https:\/\/ownflow\.ai\/bot\.html<\/loc>/);
+    assert.match(read("sitemap.xml"), /<loc>https:\/\/ownflow\.ai\/bot<\/loc>/);
     const llms = read("llms.txt");
     assert.match(llms, /\(https:\/\/ownflow\.ai\/bot\)/);
     assert.doesNotMatch(llms, /without a bot|No bot joins a call you're in/, "llms.txt doesn't say there is no bot at all");

@@ -458,7 +458,7 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
   const PHONES = [320, 393, 430, 600];
   const at = (width) => ({ width, height: width === 320 ? 568 : 844 });
 
-  test("up to 600 px each plan shows name and price, its moon on the right, the sentence, the card, the button", async () => {
+  test("up to 600 px each plan shows name and price, the mark on the right, the sentence, the card, the button", async () => {
     for (const width of PHONES) {
       await answered("/pricing?still=1", at(width));
       const plans = await page.js(`[...document.querySelectorAll('.stop')].map((stop) => {
@@ -467,22 +467,22 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
           return Math.max(...[...r.getClientRects()].map((c) => c.right)) };
         const s = stop.getBoundingClientRect(), nm = box('h2'), pr = box('.pr'), mk = box('.mk'), wh = box('.wh'), card = box('.pp, .dn'), go = box('.go'), fine = box('.fine');
         return { plan: stop.classList[1], left: [nm, pr, wh, card, go, fine].every((b) => Math.abs(b.left - s.left) <= 3),
-          moon: [Math.round(mk.width), Math.round(s.right - mk.right), mk.top < pr.bottom && mk.bottom > nm.top],
+          mark: [Math.round(mk.width), Math.round(s.right - mk.right), mk.top < pr.bottom && mk.bottom > nm.top],
           clear: words('.pr') <= mk.left, down: [nm.bottom <= pr.top + 1, pr.bottom <= wh.top, wh.bottom <= card.top, card.bottom <= go.top, go.bottom <= fine.top] };
       })`);
       for (const { plan, ...seen } of plans)
-        assert.deepEqual(seen, { left: true, moon: [92, 0, true], clear: true, down: [true, true, true, true, true] }, `${width} ${plan}`);
+        assert.deepEqual(seen, { left: true, mark: [92, 0, true], clear: true, down: [true, true, true, true, true] }, `${width} ${plan}`);
     }
   });
 
-  test("above 600 px the three plans keep the moon and card on top and the names on one line", async () => {
+  test("above 600 px the three plans keep the mark and card on top and the names on one line", async () => {
     for (const width of [768, 1440]) {
       await answered("/pricing?still=1", { width, height: 900 });
       const plans = await page.js(`[...document.querySelectorAll('.stop')].map((stop) => {
         const box = (s) => stop.querySelector(s).getBoundingClientRect();
-        return { above: box('.sc').bottom <= box('h2').top + 1, name: Math.round(box('h2').top), moon: box('.mk').bottom > box('.pp, .dn').top && box('.mk').top < box('.pp, .dn').top };
+        return { above: box('.sc').bottom <= box('h2').top + 1, name: Math.round(box('h2').top), mark: box('.mk').bottom > box('.pp, .dn').top && box('.mk').top < box('.pp, .dn').top };
       })`);
-      assert.deepEqual(plans.map((p) => [p.above, p.moon]), [[true, true], [true, true], [true, true]], String(width));
+      assert.deepEqual(plans.map((p) => [p.above, p.mark]), [[true, true], [true, true], [true, true]], String(width));
       assert.equal(new Set(plans.map((p) => p.name)).size, 1, `${width}: ${plans.map((p) => p.name)}`);
     }
   });
@@ -530,18 +530,19 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
   });
 
   // Where the night turns to rose, Pro's last line is still white on the purple and Max already begins in ink on the
-  // rose, so both have to be checked against the picture.
-  test("on phones the words where the night turns to rose keep 4.5:1: Pro's last line, Max's name and price", async () => {
+  // rose; the privacy card's big words stand on the same light. All of them have to be checked against the picture.
+  test("on phones the words on the rose light keep 4.5:1: Pro's last line, Max's name and price, the privacy card", async () => {
     const low = [];
     for (const width of [320, 393, 430, 440]) {
       await answered("/pricing?still=1", at(width));
-      for (const selector of [".pro .fine", ".max h2", ".max .pr"]) {
-        // the words' colour, then the screen with no word anywhere in the sky: with such tight lines a price's box
-        // reaches into the name above it
-        const { ink, boxes } = await page.js(`(() => { const e = document.querySelector('${selector}'); e.scrollIntoView({ block: 'center', behavior: 'instant' });
-          const ink = getComputedStyle(e).color, r = document.createRange(); r.selectNodeContents(e);
-          const boxes = [...r.getClientRects()].map((b) => [b.left, b.top, b.width, b.height].map(Math.round)).filter((b) => b[2] > 0 && b[3] > 0);
-          document.querySelectorAll('.sky, .sky *').forEach((c) => (c.style.color = 'transparent')); return { ink, boxes } })()`);
+      for (const selector of [".pro .fine", ".max h2", ".max .pr", ".here li"]) {
+        // the words' colour, then the screen with no word anywhere in their section: with such tight lines a price's
+        // box reaches into the name above it
+        const { ink, boxes } = await page.js(`(() => { const all = [...document.querySelectorAll('${selector}')].filter((e) => e.getClientRects().length);
+          all[0].scrollIntoView({ block: 'center', behavior: 'instant' });
+          const ink = getComputedStyle(all[0]).color, boxes = all.flatMap((e) => { const r = document.createRange(); r.selectNodeContents(e);
+            return [...r.getClientRects()].map((b) => [b.left, b.top, b.width, b.height].map(Math.round)).filter((b) => b[2] > 0 && b[3] > 0) });
+          const section = all[0].closest('section'); [section, ...section.querySelectorAll('*')].forEach((c) => (c.style.color = 'transparent')); return { ink, boxes } })()`);
         await page.wait(100);
         const { data } = await page.send("Page.captureScreenshot", { format: "png" });
         const ratio = await page.js(`new Promise((done, fail) => { const img = new Image(); img.onerror = () => fail(new Error('no picture')); img.onload = () => { try {
@@ -555,7 +556,7 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
               worst = Math.min(worst, (Math.max(words, behind) + 0.05) / (Math.min(words, behind) + 0.05)) } }
           done(worst) } catch (e) { fail(e) } }; img.src = 'data:image/png;base64,${data}' })`);
         if (!(ratio >= 4.5)) low.push(`${width} ${selector}: ${ratio.toFixed(2)}`);
-        await page.js("document.querySelectorAll('.sky, .sky *').forEach((c) => c.style.removeProperty('color'))");
+        await page.js("document.querySelectorAll('section, section *').forEach((c) => c.style.removeProperty('color'))");
       }
     }
     assert.deepEqual(low, []);

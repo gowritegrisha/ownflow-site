@@ -28,7 +28,7 @@ The pricing page's files, in `_src/pricing/`:
 | File | What it holds |
 | --- | --- |
 | `page.src.html` | The page. `<!--@name-->` takes `name.html` from the same folder, also inside another of these files. |
-| `mark.html` | The round mark, everywhere the page shows one. Its look is the `.mk` rules at the top of `pricing.css`; change the two together. |
+| `mark.html` | The round mark, in every place the page shows one. Its shape and level come from the `.mk` rules in `pricing.css`, so change the two together. |
 | `free.html` | Free: dictation on the Mac, and on iPhone. |
 | `write.html` | Write, with the text of each Rewrite style on its button (`data-out`). |
 | `know.html` | Know: connected apps and a question. |

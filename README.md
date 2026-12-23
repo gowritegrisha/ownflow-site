@@ -15,7 +15,7 @@ Ownflow website (ownflow.ai), served by GitHub Pages.
 
 ## Addresses
 
-Links, canonical tags and the text copies give each page without ".html" (`/pricing`, `/download`, `/privacy`). GitHub Pages answers both spellings and redirects neither, so the files keep their names and the old addresses go on working; the apps and the release script open some of each. Links between pages are relative (`pricing`, `./#dictation`, `../support`). `/pricing/` with a slash answers 404. A preview server has to resolve `/pricing` to `pricing.html`, as `_src/home/tools/serve-home.mjs` does. `_tests/addresses.test.mjs` holds all of this.
+Links, canonical tags and the text copies give each page without ".html" (`/pricing`, `/download`, `/privacy`). GitHub Pages answers both spellings without redirecting, so the files keep their names and the old addresses still work. The apps and the release script open some of each. Links between pages are relative (`pricing`, `./#dictation`, `../support`). `/pricing/` with a slash answers 404. A preview server has to resolve `/pricing` to `pricing.html`, as `_src/home/tools/serve-home.mjs` does. `_tests/addresses.test.mjs` checks all of this.
 
 ## The pricing page (`pricing.html`)
 
