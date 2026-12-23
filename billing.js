@@ -991,7 +991,7 @@
       drawWho(state.view === "ready" ? null : state.session, signOutAndReload);
       one("[data-buy-account]").textContent = t("buy_for_account", { email: emailOf(state.session) });
       const price = state.offer ? formatPrice(state.offer.price) : "";
-      one("[data-buy-price]").textContent = price ? t("price_month", { price: price }) : "";
+      one("[data-buy-price]").textContent = price;
       one("[data-buy-tax]").textContent = state.offer ? t(state.offer.price.currency === "usd" ? "tax_usd" : "tax_eur") : "";
       syncBox();
     }

@@ -1,17 +1,20 @@
 # ownflow-site
 Ownflow website (ownflow.ai), served by GitHub Pages.
 
-## Checkout and account (`billing.js`)
+## Buying, account and withdrawal (`billing.js`)
 
-`account.html` and `billing/done.html` show and manage a Pro subscription through Stripe (Stripe offer spec, slice W5, in the voice-app repo). The billing routes live on the voice-app `api` function under `/functions/v1/api/v1/billing` and allow the origin `https://ownflow.ai` only; `ops/billing-test-mode.md` in voice-app describes them. `pricing.html` takes no payments yet and doesn't load `billing.js`; see "The pricing page" below.
+`buy.html`, `account.html`, `billing/done.html` and `withdraw.html` sell, show, cancel and withdraw from Pro. They share `billing.js` and `billing/pay.css`; `data-billing-page` on `<body>` says which part runs. The billing routes live on the voice-app `api` function under `/functions/v1/api/v1/billing` and allow the origin `https://ownflow.ai` only; `ops/billing-test-mode.md` in voice-app describes them. `pricing.html` takes no payments and doesn't load `billing.js`.
 
-- Sign-in is Google through the app's Supabase project (`vppwhrhiegiqijxupxvn`), so the same Google account is the same Ownflow account. supabase-js 2.119.0 comes from jsDelivr with an integrity hash.
-- Supabase sends the browser back to the page it left (`/account` or `/billing/done`) with `?code=…`. `billing.js` removes the code, Supabase's error fields and Stripe's `session_id` from the address bar before `analytics.js` counts the page view. Keep `billing.js` before `analytics.js` on these pages.
-- The only key in the site is Supabase's publishable key, which is public by design. The access token goes in the `Authorization` header to the billing routes and nowhere else.
-- `/billing/done` asks `GET /billing/status` every 3 seconds for up to a minute and says "Pro is on" once Stripe reports the subscription. The plan itself is granted by the webhook, not by this page.
-- `/account` shows the plan from `GET /billing/status`, the date a cancelled plan ends, any open invoice, and "Manage billing", which opens Stripe's Customer Portal through `POST /billing/portal` for the card, invoices and cancelling. It has no plan change, and the site never calls `POST /billing/change_plan`. A subscription the billing routes still report as `business` shows as Pro (`PLAN_ALIASES`).
-- The checkout for a pricing page is still in `billing.js` (`data-checkout`, `?plan=pro`, `checkout_started`). It knows Pro at €15 or $15. `_tests/billing.test.mjs` runs it against `_tests/fixtures/pricing-checkout.html`, the last page that used it.
-- Analytics, only after Allow: `checkout_done` (`plan_id`, `currency`, `status`) and, once payments are open again, `checkout_started` (`plan_id`, `currency`, `trial_days`), through `window.ownflowAnalytics.capture` in `analytics.js`, which drops unlisted names.
+- `sales_open` in `BILLING_CONFIG` is the site's switch. It is `false`: no page starts a payment or offers one, and `/buy` calls nothing. Withdrawing works either way.
+- Words for buyers are in `billing/words.en.json` and `billing/words.es.json`. A sentence nobody has accepted is a `[[words: key]]` mark, and the seller's details on `/buy` are `[[seller: …]]` marks. Before publishing, `node _tests/publish-ready.mjs` has to pass; it fails while a mark is left.
+- English or Spanish: the visitor's choice (`ownflow_lang` in `localStorage`), else the browser's language. The header and footer stay in English, apart from the withdrawal link.
+- Sign-in is Google or a code sent by email, through the app's Supabase project (`vppwhrhiegiqijxupxvn`). supabase-js 2.119.0 comes from jsDelivr with an integrity hash. The only key in the site is Supabase's publishable key. If Auth's CAPTCHA is switched on, the email code needs a token these pages don't send yet.
+- Supabase sends the browser back with `?code=…`. `billing.js` removes the code, Supabase's error fields and Stripe's `session_id` from the address bar before `analytics.js` counts the page view. Keep `billing.js` before `analytics.js`.
+- No price is written in the site. `/buy` and the plan box read it from `GET /billing/status`, which also has to send what the pages show beside it: `prices` (a list of `{amount, currency}` in cents) and `terms_version` for `/buy`; `price`, `refund_until` and `withdrawal` (`{state: "requested" | "returned", received_at, refund_by}`) for `/account`. Without a price and a terms version `/buy` sells nothing; without the others the line is left out, and the withdrawal button stays.
+- `/buy` sends `{plan_id, currency, consent: {terms_version, starts_now: true}}` to `POST /billing/checkout`, only with the box ticked.
+- `/withdraw` calls `POST /billing/withdraw` with a sign-in and `POST /billing/withdraw_form` without. After the second one the page is the same for every address.
+- `/billing/done` asks `GET /billing/status` every 3 seconds for up to a minute. The plan itself is granted by the webhook, not by this page. `/account` has no plan change, and the site never calls `POST /billing/change_plan`.
+- Analytics, only after Allow: `checkout_started` (`plan_id`, `currency`, `trial_days`) and `checkout_done` (`plan_id`, `currency`, `status`). No name or address goes into an event, and these pages are never recorded.
 
 ## The pricing page (`pricing.html`)
 
@@ -87,12 +90,14 @@ With Node 22 and Google Chrome, from the repo root:
 
 ```
 node --test _tests/analytics.test.mjs
-node --test _tests/billing.test.mjs     # OWNFLOW_OFFLINE=1 skips the calls to production
+node --test _tests/billing.test.mjs
+node --test _tests/buy.test.mjs
+node --test _tests/withdraw.test.mjs
 node --test _tests/home.test.mjs
 node --test _tests/pricing.test.mjs
 ```
 
-`billing.test.mjs` serves a copy of the site with a fake supabase-js and stubbed billing routes. Its "production" tests forward checkout, portal and status to the real `api` function with a fake token and check that the 401 is handled.
+The billing, buy and withdraw tests serve a copy of the site with a fake supabase-js and a pretend billing server (`_tests/pay-harness.mjs`). Nothing leaves the machine.
 
 ## Sign-in hand-off page (`auth/callback`)
 
