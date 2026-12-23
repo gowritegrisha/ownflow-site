@@ -241,14 +241,6 @@
     return new Intl.DateTimeFormat(locale(), options).format(date);
   }
 
-  function formatTime(value) {
-    const date = new Date(value);
-    if (isNaN(date.getTime())) return "";
-    return new Intl.DateTimeFormat(locale(), {
-      day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short",
-    }).format(date);
-  }
-
   /** The server's { amount, currency } in cents, or "" for anything else. */
   function formatPrice(price) {
     if (!price || !Number.isInteger(price.amount) || price.amount <= 0 || CURRENCIES.indexOf(price.currency) < 0) return "";
@@ -1131,17 +1123,41 @@
 
   // ---- /withdraw -----------------------------------------------------------
 
-  // Two steps: what happens, then the name, the contract and the email for the
-  // confirmation. No reason is asked and nothing is offered to stay.
+  // The drawn states: one card and one button at each step, and the page's
+  // title says which. No reason is asked and nothing is offered to stay. Each
+  // sentence has its own key in the word files; dates, amounts and addresses go
+  // in as parameters.
+  const LEGAL_ZONE = "Europe/Madrid";
+
+  function longDate(value) {
+    if (!value) return "";
+    const date = new Date(value);
+    if (isNaN(date.getTime())) return "";
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(value);
+    return new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", year: "numeric", timeZone: day ? "UTC" : LEGAL_ZONE }).format(date);
+  }
+
+  function clockTime(value) {
+    const date = new Date(value);
+    if (isNaN(date.getTime())) return "";
+    return new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit", timeZone: LEGAL_ZONE }).format(date);
+  }
+
+  /** Today in the legal time zone, as "2027-01-14". */
+  const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: LEGAL_ZONE }).format(new Date());
+
   function withdrawPage() {
-    const state = { session: null, step: "first", done: null, error: "" };
+    const state = { session: null, status: null, step: "first", done: null, error: "", field: "", signInOpen: false };
     const form = one("[data-withdraw-form]");
+    const title = one("[data-withdraw-title]");
     const inputs = {
       name: one("#withdraw-name"),
       account_email: one("#withdraw-account-email"),
       email: one("#withdraw-email"),
     };
     const confirm = one("[data-withdraw-confirm]");
+    const signInBox = one("[data-signin]");
+    const signInToggle = one("[data-withdraw-sign-in-open]");
     let sending = false;
     let panel = null;
 
@@ -1152,36 +1168,115 @@
       if (!inputs.email.value) inputs.email.value = emailOf(state.session);
     }
 
+    /** One sentence of one state. */
+    const add = (key, params) => el("span", { "data-line": key, text: t(key, params) });
+    const paragraph = (sentences) => el("p", {}, sentences.reduce((out, s) => out.concat(out.length ? [" ", s] : [s]), []));
+
+    /** A sentence whose {link} or support address is a link. */
+    function linked(node, marker, link) {
+      const text = node.textContent;
+      const at = text.indexOf(marker);
+      if (at >= 0) node.replaceChildren(text.slice(0, at), link, text.slice(at + marker.length));
+      return node;
+    }
+
+    const supportLink = () => el("a", { href: "mailto:" + SUPPORT_EMAIL, "data-cta-id": ctaId("support"), text: SUPPORT_EMAIL });
+
+    // Step 1. Signed in, the status fills the date and the amount where the
+    // server sends them; without them the sentences stand without.
+    function drawFirst() {
+      const box = one("[data-withdraw-first]");
+      if (!state.session) {
+        box.replaceChildren(
+          paragraph([add("withdraw_form_when"), add("withdraw_form_money"), add("withdraw_form_review"), add("withdraw_form_time")])
+        );
+        return;
+      }
+      const status = state.status || {};
+      const sub = status.subscription;
+      const until = sub ? longDate(status.refund_until) : "";
+      // Only a price with the tax in it is what was paid.
+      const amount = sub && status.price && status.price.currency === "eur" ? formatPrice(status.price) : "";
+      const periodEnd = sub ? longDate(sub.current_period_end) : "";
+      box.replaceChildren(
+        paragraph([until ? add("withdraw_step1_until", { date: until }) : add("withdraw_step1_lead")]),
+        paragraph([
+          amount ? add("withdraw_step1_money_amount", { amount: amount }) : add("withdraw_step1_money"),
+          add("withdraw_step1_plan"),
+          add("withdraw_step1_notes"),
+        ]),
+        paragraph([periodEnd ? add("withdraw_step1_cancel_until", { date: periodEnd }) : add("withdraw_step1_cancel")])
+      );
+    }
+
+    /** Which drawn page the answer is. */
+    function doneView() {
+      const done = state.done;
+      if (done.form) return "form";
+      if (done.state === "late" || done.state === "no_payment") return done.state;
+      if (done.state !== "already") return "withdrawn";
+      return !done.money_returned && done.refund_by && done.refund_by < today() ? "stuck" : "already";
+    }
+
+    function titleText() {
+      if (state.step === "second") return t("withdraw_step2_heading");
+      if (state.step === "first") return t("withdraw_title");
+      const view = doneView();
+      if (view === "withdrawn") return t("withdraw_done_title");
+      if (view === "form" || view === "stuck") return t("withdraw_received_title");
+      return t("withdraw_title");
+    }
+
     function drawDone() {
       const done = state.done;
-      const title = one("[data-done-heading]");
       const box = one("[data-done-lines]");
       box.replaceChildren();
+      const view = done ? doneView() : "";
+      show(one("[data-done-cancel]"), view === "late");
+      drawWho(view === "no_payment" ? state.session : null, signOutAndReload);
       if (!done) return;
-      const add = (key, params) => box.appendChild(el("p", { "data-done-line": key, text: t(key, params) }));
-      const recorded = () => add("withdraw_done_recorded", { time: formatTime(done.received_at) });
-      let heading = "withdraw_done_title";
-      if (done.form) {
-        // The same for every address: nothing here depends on what was found.
-        recorded();
-        add("withdraw_done_form");
-      } else if (done.state === "late") {
-        heading = "withdraw_late_title";
-        recorded();
-        add("withdraw_late_text", { date: formatDate(done.last_day) });
-      } else if (done.state === "no_payment") {
-        heading = "withdraw_no_payment_title";
-        recorded();
-        add("withdraw_no_payment_text");
+      const received = { date: longDate(done.received_at), time: clockTime(done.received_at) };
+      const amount = formatPrice(done.amount);
+      const refund = { amount: amount, date: longDate(done.refund_by) };
+      let lines;
+      if (view === "form") {
+        // The same for every address: it repeats what was typed and nothing that was found.
+        lines = [
+          [add("withdraw_form_received", received)],
+          [add("withdraw_form_check"), add("withdraw_form_refund", { account_email: done.account_email }), add("withdraw_form_plan"), add("withdraw_form_contact")],
+          [add("withdraw_done_email", { email: done.email }), add("withdraw_done_keep")],
+        ];
+      } else if (view === "late") {
+        const sub = state.status && state.status.subscription;
+        const periodEnd = sub ? longDate(sub.current_period_end) : "";
+        lines = [
+          [add("withdraw_late_text", { date: longDate(done.last_day) })],
+          [periodEnd ? add("withdraw_late_cancel_until", { date: periodEnd }) : add("withdraw_late_cancel"), linked(add("withdraw_late_help"), SUPPORT_EMAIL, supportLink())],
+        ];
+      } else if (view === "no_payment") {
+        lines = [[add("withdraw_no_payment_text")], [add("withdraw_no_payment_other")]];
+      } else if (view === "stuck") {
+        lines = [
+          [add("withdraw_stuck_received", received)],
+          [add("withdraw_stuck_open"), add("withdraw_stuck_refund", refund)],
+        ];
+      } else if (view === "already") {
+        const money = done.money_returned ? [add("withdraw_already_returned")] : done.refund_by ? [add("withdraw_done_refund_by", refund)] : [];
+        lines = [[add("withdraw_already_recorded", received)], money.concat(add("withdraw_already_nothing"))];
       } else {
-        if (done.state === "already") heading = "withdraw_already_title";
-        recorded();
-        if (done.plan_ended) add("withdraw_done_plan_ended");
-        else if (done.refund_by) add("withdraw_done_plan_ending");
-        if (done.refund_by) add("withdraw_done_refund_by", { date: formatDate(done.refund_by) });
-        add("withdraw_done_email");
+        const plan = done.plan_ended ? [add("withdraw_done_plan_ended")] : done.refund_by ? [add("withdraw_done_plan_ending")] : [];
+        lines = [
+          [add("withdraw_done_recorded", received)],
+          plan.concat(done.refund_by ? [add("withdraw_done_refund_by", refund)] : []),
+          [add("withdraw_done_email", { email: done.email }), add("withdraw_done_keep")],
+        ];
       }
-      title.textContent = t(heading);
+      lines.filter((l) => l.length).forEach((l) => box.appendChild(paragraph(l)));
+    }
+
+    function drawKeep() {
+      const link = el("a", { href: "privacy.html", "data-cta-id": ctaId("keep_privacy"), text: t("withdraw_keep_link") });
+      one("[data-withdraw-keep]").replaceChildren(add("withdraw_keep"), " ", linked(add("withdraw_keep_more"), "{link}", link));
     }
 
     function draw() {
@@ -1189,61 +1284,58 @@
         all('[data-withdraw-step="' + step + '"]').forEach((node) => show(node, state.step === step));
       });
       const signedIn = !!state.session;
-      show(one("[data-withdraw-sign-in]"), !signedIn && state.step !== "done");
-      drawWho(state.session, signOutAndReload);
       all("[data-signed-out-only]").forEach((node) => show(node, !signedIn));
-      show(one("[data-signed-in-only]"), signedIn);
+      all("[data-signed-in-only]").forEach((node) => show(node, signedIn));
+      show(one("[data-withdraw-sign-in]"), !signedIn);
+      show(signInBox, state.signInOpen);
+      signInToggle.setAttribute("aria-expanded", String(state.signInOpen));
       inputs.account_email.required = !signedIn;
-      one("[data-withdraw-contract]").textContent = t("withdraw_contract_value", { email: emailOf(state.session) });
+      one("[data-withdraw-contract]").textContent = signedIn
+        ? t("withdraw_contract_value", { email: emailOf(state.session) })
+        : t("withdraw_contract_name");
+      title.textContent = titleText();
+      drawFirst();
+      drawKeep();
       drawDone();
       drawError();
     }
 
-    const ERRORS = {
-      withdraw_name_wrong: "name",
-      withdraw_email_wrong: "email",
-      withdraw_too_many: null,
-      withdraw_unreached: null,
-      withdraw_session_ended: null,
-    };
-
+    // An error about a field stands under it; the others above the form.
     function drawError() {
       const box = one("[data-withdraw-error]");
       box.replaceChildren();
       show(box, !!state.error);
-      Object.keys(inputs).forEach((name) => inputs[name].removeAttribute("aria-invalid"));
+      Object.keys(inputs).forEach((name) => {
+        inputs[name].removeAttribute("aria-invalid");
+        inputs[name].removeAttribute("aria-describedby");
+      });
+      const input = inputs[state.field];
+      if (input) input.after(box);
+      else form.prepend(box);
       if (!state.error) return;
-      const text = t(state.error, {});
-      const at = text.indexOf(SUPPORT_EMAIL);
-      if (at >= 0) {
-        box.append(
-          text.slice(0, at),
-          el("a", { href: "mailto:" + SUPPORT_EMAIL, "data-cta-id": ctaId("support"), text: SUPPORT_EMAIL }),
-          text.slice(at + SUPPORT_EMAIL.length)
-        );
-      } else {
-        box.textContent = text;
+      if (input) {
+        input.setAttribute("aria-invalid", "true");
+        input.setAttribute("aria-describedby", "withdraw-error");
       }
-      const field = ERRORS[state.error];
-      if (field === "name") inputs.name.setAttribute("aria-invalid", "true");
-      if (field === "email") {
-        inputs.email.setAttribute("aria-invalid", "true");
-        if (!state.session) inputs.account_email.setAttribute("aria-invalid", "true");
-      }
+      const sentences = [linked(add(state.error), SUPPORT_EMAIL, supportLink())];
+      if (state.error === "withdraw_unreached") sentences.push(" ", add("withdraw_unreached_email"));
+      box.append(...sentences);
     }
 
-    function fail(key, input) {
+    function fail(key, field) {
       state.error = key;
+      state.field = field || "";
       drawError();
-      if (input) input.focus();
-      else focusOn(one("[data-withdraw-error]"));
+      if (field) inputs[field].focus();
+      else one("[data-withdraw-error]").focus();
     }
 
     function step(name) {
       state.step = name;
       state.error = "";
+      state.field = "";
       draw();
-      focusOn(one('[data-step-heading="' + name + '"]'));
+      focusOn(title);
     }
 
     const looksLikeEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
@@ -1254,9 +1346,11 @@
       const email = inputs.email.value.trim();
       const accountEmail = inputs.account_email.value.trim();
       const signedIn = !!state.session;
-      if (!name || name.length > 80) return fail("withdraw_name_wrong", inputs.name);
-      if (!signedIn && !looksLikeEmail(accountEmail)) return fail("withdraw_email_wrong", inputs.account_email);
-      if (email && !looksLikeEmail(email)) return fail("withdraw_email_wrong", inputs.email);
+      if (!name) return fail("withdraw_field_needed", "name");
+      if (name.length > 80) return fail("withdraw_name_wrong", "name");
+      if (!signedIn && !accountEmail) return fail("withdraw_field_needed", "account_email");
+      if (!signedIn && !looksLikeEmail(accountEmail)) return fail("withdraw_email_wrong", "account_email");
+      if (email && !looksLikeEmail(email)) return fail("withdraw_email_wrong", "email");
       sending = true;
       setBusy(confirm, true);
       confirm.textContent = t("withdraw_sending");
@@ -1270,7 +1364,10 @@
           ? await api("POST", "/billing/withdraw", body)
           : await api("POST", "/billing/withdraw_form", body, true);
         if (signedIn ? !out.state : out.received !== true) throw new BillingError("fallback");
-        state.done = signedIn ? out : { form: true, received_at: out.received_at };
+        const to = email || (signedIn ? emailOf(state.session) : accountEmail);
+        state.done = signedIn
+          ? Object.assign({}, out, { email: to })
+          : { form: true, received_at: out.received_at, account_email: accountEmail, email: to };
         say(null);
         step("done");
       } catch (e) {
@@ -1279,15 +1376,16 @@
           await dropSession();
           if (!inputs.account_email.value) inputs.account_email.value = emailOf(state.session);
           state.session = null;
+          state.status = null;
           panel.reset();
           draw();
           fail("withdraw_session_ended");
         } else if (e.status === 429) {
           fail("withdraw_too_many");
         } else if (e.status === 400 && /name/i.test(e.message)) {
-          fail("withdraw_name_wrong", inputs.name);
+          fail("withdraw_name_wrong", "name");
         } else if (e.status === 400 && /email/i.test(e.message)) {
-          fail("withdraw_email_wrong", inputs.email);
+          fail("withdraw_email_wrong", "email");
         } else {
           fail("withdraw_unreached");
         }
@@ -1298,12 +1396,33 @@
       }
     }
 
-    function signedIn(session) {
-      state.session = session;
-      if (session) prefill();
-      draw();
+    // Only fills in step 1: nothing waits for it, and it failing changes nothing.
+    async function loadStatus() {
+      const session = state.session;
+      try {
+        const status = await api("GET", "/billing/status");
+        if (state.session !== session) return;
+        state.status = status;
+        draw();
+      } catch (e) {
+        // The withdrawal works without it.
+      }
     }
 
+    function signedIn(session) {
+      state.session = session;
+      if (!session) return draw();
+      prefill();
+      state.signInOpen = false;
+      draw();
+      loadStatus();
+    }
+
+    signInToggle.addEventListener("click", () => {
+      state.signInOpen = !state.signInOpen;
+      draw();
+      if (state.signInOpen) signInBox.querySelector("button").focus();
+    });
     one("[data-withdraw-start]").addEventListener("click", () => step("second"));
     one("[data-withdraw-back]").addEventListener("click", () => step("first"));
     form.addEventListener("submit", (event) => {
@@ -1311,7 +1430,10 @@
       send();
     });
     renderers.push(draw);
-    panel = signInPanel(one("[data-signin]"), signedIn);
+    panel = signInPanel(signInBox, (session) => {
+      signedIn(session);
+      focusOn(title);
+    });
 
     return async function boot() {
       if (!config.sales_open) show(one("[data-withdraw-closed]"), true);

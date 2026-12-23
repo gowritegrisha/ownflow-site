@@ -228,6 +228,8 @@ describe("buy, sales open", { skip }, () => {
     await ready();
     await t.click(BOX);
     await t.click("[data-lang=es]");
+    // The marks read the same in both languages, so wait for the language itself.
+    assert.ok(await t.page.until("document.documentElement.lang === 'es'"));
     await t.sees(word("buy_box", {}, "es"));
     assert.equal(await t.page.js("document.documentElement.lang"), "es");
     assert.equal(await t.text(GO), word("continue_to_payment", {}, "es"));

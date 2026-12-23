@@ -89,7 +89,7 @@ window.ownflowAnalytics = {
 };
 `;
 
-function copySite(dest, port, salesOpen) {
+function copySite(dest, port, salesOpen, words) {
   fs.cpSync(SITE, dest, {
     recursive: true,
     filter: (src) => {
@@ -113,6 +113,9 @@ function copySite(dest, port, salesOpen) {
     text = text.replace(from, to);
   }
   fs.writeFileSync(file, text);
+  if (words) {
+    for (const lang of ["en", "es"]) fs.writeFileSync(path.join(dest, `billing/words.${lang}.json`), JSON.stringify(words(lang, WORDS[lang])));
+  }
 }
 
 /** What the pretend server holds; `reset` puts it back between tests. */
@@ -186,7 +189,8 @@ function answer(state, method, route, auth, body) {
   }
 }
 
-export async function setup({ salesOpen = true } = {}) {
+/** `words` swaps the copy's word files, for a layout check with text of a real length. */
+export async function setup({ salesOpen = true, words = null } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ownflow-pay-site-"));
   const srv = { log: [], state: freshState() };
   const server = http.createServer((req, res) => {
@@ -230,7 +234,7 @@ export async function setup({ salesOpen = true } = {}) {
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = server.address().port;
-  copySite(root, port, salesOpen);
+  copySite(root, port, salesOpen, words);
   const base = `http://127.0.0.1:${port}`;
   const chrome = await launchChrome("ownflow-pay-chrome-");
   const page = chrome.page;
@@ -254,8 +258,9 @@ export async function setup({ salesOpen = true } = {}) {
     base,
     srv,
     stripePages,
-    async fresh({ session = null, timezone = "Europe/Madrid", language = "en-GB", width = 1280, height = 900 } = {}) {
+    async fresh({ session = null, timezone = "Europe/Madrid", language = "en-GB", width = 1280, height = 900, theme = "light" } = {}) {
       await page.open("about:blank");
+      await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
       await page.send("Storage.clearDataForOrigin", { origin: base, storageTypes: "all" });
       await page.send("Emulation.setTimezoneOverride", { timezoneId: timezone });
       await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });

@@ -1,0 +1,130 @@
+/* /withdraw: the sky, one card and one button. Its own file, so the pages that
+   still use pay.css and site.css stay as they are. Type, header mark and buttons
+   follow the live pricing page. The card follows the system's light or dark
+   setting; the sky stays the same. */
+
+@font-face {
+  font-family: Onest;
+  src: url(../fonts/onest.woff2) format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --card: #fffdf9;
+  --ink: #12151f;
+  --soft: #51566a;
+  --line: #12151f1f;
+  --wash: #12151f0d;
+  --button: #12151f;
+  --on-button: #fff;
+  --bad: #a3271b;
+  --edge: #6c7183;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --card: #17181c;
+    --ink: #f4f1ea;
+    --soft: #b3b6c2;
+    --line: #ffffff24;
+    --wash: #ffffff12;
+    --button: #f4f1ea;
+    --on-button: #12151f;
+    --bad: #ffb4a6;
+    --edge: #9a9eac;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body {
+  background: #0a0f1f;
+  color: #fff;
+  font: 400 1.0625rem/1.5 Onest, -apple-system, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+h1, p, dl, dd, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+a { color: inherit; text-underline-offset: 3px; }
+button, input { font: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 3px; border-radius: 12px; }
+.card :focus-visible { outline-color: var(--ink); }
+
+.wrap { width: min(1112px, 100% - 40px); margin: auto; }
+.skip { position: absolute; left: -999px; top: 8px; z-index: 99; padding: 12px 20px; border-radius: 12px; background: #fff; color: #12151f; }
+.skip:focus { left: 12px; }
+
+.sky {
+  min-height: calc(100vh - 84px);
+  padding: 22px 0 64px;
+  background:
+    radial-gradient(76% 130% at 104% 104%, #f6f0e8 0, #efd9d6 20%, #dba9b4 35%, #a9708f 47%, #6f528b 57%, #46438bcc 75%, #2a357200 100%),
+    linear-gradient(#0a0f1f, #111b42 55%, #1d2a63);
+}
+
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.mark { display: flex; align-items: center; min-height: 44px; }
+.mark img { display: block; width: 122px; height: auto; }
+.lang { display: flex; gap: 2px; }
+.lang button { min-width: 44px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 22px; background: none; color: #fff; font-size: 15px; font-weight: 600; }
+.lang [aria-pressed="true"] { background: #ffffff26; }
+
+.page { max-width: 640px; margin: 64px auto 0; }
+h1 { font-size: 46px; font-weight: 600; letter-spacing: -0.045em; line-height: 1; text-wrap: balance; overflow-wrap: anywhere; }
+h1:focus { outline: none; }
+h1:focus-visible { outline: 3px solid #fff; }
+.card { margin-top: 30px; padding: 30px 32px 32px; border-radius: 24px; background: var(--card); color: var(--ink); box-shadow: 0 30px 70px -26px #05070fcc; overflow-wrap: anywhere; }
+
+[data-withdraw-first] p + p,
+[data-done-lines] p + p { margin-top: 14px; }
+[data-withdraw-first] p:first-child,
+[data-done-lines] p:first-child { font-size: 20px; font-weight: 500; line-height: 1.42; }
+
+.btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 54px; padding: 12px 24px; border: 1.5px solid var(--button); border-radius: 30px; background: var(--button); color: var(--on-button); font-weight: 600; text-align: center; }
+.btn-secondary { background: transparent; color: var(--ink); border-color: var(--edge); }
+.btn[aria-disabled="true"] { opacity: 0.6; }
+.card .step > .btn,
+.pay-form .btn-confirm { margin-top: 26px; }
+.link-button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font-weight: 500; text-align: center; text-decoration: underline; text-underline-offset: 3px; }
+.after { display: flex; justify-content: center; margin-top: 8px; }
+.after-start { justify-content: flex-start; }
+
+.field, .pay-form { display: grid; gap: 6px; }
+.field + .field { margin-top: 18px; }
+.pay-form label, .field dt { font-size: 15px; font-weight: 600; }
+.pay-form input { width: 100%; min-width: 0; height: 50px; padding: 0 15px; border: 1.5px solid var(--edge); border-radius: 14px; background: transparent; color: var(--ink); }
+.pay-form input[aria-invalid="true"] { border: 2px solid var(--bad); }
+.field-error { color: var(--bad); font-size: 15.5px; font-weight: 500; }
+.field-error a { display: inline; }
+.pay-form > .field-error:first-child { margin-bottom: 12px; }
+.pay-form p { min-width: 0; }
+
+.fine { margin-top: 18px; color: var(--soft); font-size: 14.5px; line-height: 1.5; }
+.billing-message { margin-bottom: 14px; font-weight: 500; }
+.billing-message[data-tone="error"] { color: var(--bad); }
+
+/* Without sign-in: the sign-in opens under its link. */
+.sign-in { margin-top: 12px; padding-top: 18px; border-top: 1px solid var(--line); }
+.sign-in .pay-form { margin-top: 14px; }
+.sign-in .pay-form label { margin-top: 4px; }
+.sign-in .pay-form p .btn { margin-top: 6px; }
+.pay-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-top: 8px; }
+
+.site-footer { display: flex; align-items: center; min-height: 84px; color: #ccd2e2; font-size: 15px; }
+.site-footer ul { display: flex; flex-wrap: wrap; gap: 0 26px; }
+.site-footer a { display: flex; align-items: center; min-height: 44px; min-width: 44px; text-decoration: none; }
+.site-footer .analytics-footer-button { min-height: 44px; height: 44px; color: inherit; }
+.site-footer .analytics-footer-button:hover { color: #fff; }
+
+@media (max-width: 860px) {
+  .sky { padding: 14px 0 44px; }
+  .page { margin-top: 26px; }
+  h1 { font-size: 34px; }
+  .card { margin-top: 20px; padding: 22px 20px 24px; }
+  [data-withdraw-first] p:first-child,
+  [data-done-lines] p:first-child { font-size: 18px; }
+  .site-footer { padding: 14px 0; }
+}

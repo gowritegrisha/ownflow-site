@@ -8,11 +8,12 @@
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { CHROME, HAVE_CHROME } from "./chrome.mjs";
-import { SESSION, setup, word } from "./pay-harness.mjs";
+import { PRO, SESSION, setup, word, WORDS } from "./pay-harness.mjs";
 
 const START = "[data-withdraw-start]";
 const CONFIRM = "[data-withdraw-confirm]";
 const DONE = '[data-withdraw-step="done"]';
+const TITLE = "[data-withdraw-title]";
 
 describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, () => {
   let t;
@@ -33,22 +34,66 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
 
   const done = async () => {
     assert.ok(await t.page.until(`document.querySelector('${DONE}').checkVisibility()`), await t.text("main"));
-    return await t.text(DONE);
+    return await t.text("main");
   };
+
+  const focused = () => t.page.js(`document.activeElement === document.querySelector('${TITLE}')`);
 
   test("step 1 says what happens; step 2 asks for the name, the contract and the email, and nothing else", async () => {
     await t.fresh();
     await t.open("withdraw");
-    await t.sees(word("withdraw_step1_plan"));
-    await t.sees(word("withdraw_step1_money"));
+    assert.equal(await t.text(TITLE), word("withdraw_title"));
+    for (const key of ["withdraw_form_when", "withdraw_form_money", "withdraw_form_review", "withdraw_form_time"]) await t.sees(word(key));
+    assert.equal(await t.visible("[data-signin] button"), false, "sign-in waits for its link");
     assert.equal(await t.text(START), "Withdraw from contract here");
     assert.equal(await t.visible(CONFIRM), false);
     await t.click(START);
     assert.equal(await t.text(CONFIRM), "Confirm withdrawal");
+    assert.equal(await t.text(TITLE), word("withdraw_step2_heading"));
+    assert.equal(await focused(), true);
+    await t.sees("Ownflow Pro");
     const fields = await t.page.js(
       "[...document.querySelectorAll('[data-withdraw-form] :is(input, select, textarea)')].map((n) => [n.name, n.type])"
     );
     assert.deepEqual(fields, [["name", "text"], ["account_email", "email"], ["email", "email"]]);
+  });
+
+  test("without sign-in, the link opens the same sign-in, and a code leads to the signed-in step 1", async () => {
+    await t.fresh();
+    await t.open("withdraw");
+    await t.click("[data-withdraw-sign-in-open]");
+    assert.equal(await t.page.js("document.querySelector('[data-withdraw-sign-in-open]').getAttribute('aria-expanded')"), "true");
+    assert.ok(await t.visible("[data-action=sign_in_google]"));
+    await t.type("#signin-email", "name@example.com");
+    await t.click("[data-signin] button[type=submit]");
+    assert.ok(await t.page.until("document.querySelector('#signin-code')"));
+    await t.type("#signin-code", "1234567890");
+    await t.click("[data-signin] button[type=submit]");
+    await t.sees(word("withdraw_step1_lead"));
+    assert.equal(await t.visible("[data-signin]"), false);
+    assert.equal(await focused(), true);
+  });
+
+  test("signed in, step 1: the date, the amount and the period end where the server sends them", async () => {
+    await t.fresh({ session: SESSION });
+    t.srv.state.sub = PRO;
+    t.srv.state.extra = { price: { amount: 1800, currency: "eur" }, refund_until: "2027-01-04" };
+    await t.open("withdraw");
+    await t.sees(word("withdraw_step1_until", { date: "4 January 2027" }));
+    await t.sees(word("withdraw_step1_money_amount", { amount: "€18" }));
+    await t.sees(word("withdraw_step1_cancel_until", { date: "14 January 2027" }));
+    assert.equal(await t.page.js("document.querySelector('[data-cta-id=withdraw-cancel]').getAttribute('href')"), "account.html");
+  });
+
+  test("signed in, step 1: without them, or when the status can't be read, the button still works", async () => {
+    await t.fresh({ session: SESSION });
+    t.srv.state.fail["GET /billing/status"] = "down";
+    await t.open("withdraw");
+    for (const key of ["withdraw_step1_lead", "withdraw_step1_money", "withdraw_step1_plan", "withdraw_step1_notes", "withdraw_step1_cancel"]) await t.sees(word(key));
+    await t.click(START);
+    await t.click(CONFIRM);
+    await done();
+    assert.equal(t.calls("/billing/withdraw").length, 1);
   });
 
   test("signed out: withdraw_form without a token, and the same last page for every address", async () => {
@@ -57,7 +102,10 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
       await second();
       await fill({ account });
       await t.click(CONFIRM);
-      pages.push(await done());
+      // The page repeats what was typed and nothing that was found.
+      pages.push((await done()).replaceAll(account, "(typed)"));
+      assert.equal(await t.text(TITLE), word("withdraw_received_title"));
+      assert.equal(await focused(), true);
       const [call] = t.calls("/billing/withdraw_form");
       assert.equal(call.auth, null);
       assert.deepEqual(call.body, { name: "Ana Example", account_email: account });
@@ -65,8 +113,13 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
       assert.deepEqual(t.events(), []);
     }
     assert.equal(pages[0], pages[1]);
-    assert.ok(pages[0].includes(word("withdraw_done_form")));
-    assert.ok(!pages[0].includes("example"), "no address on the page");
+    for (const part of [
+      word("withdraw_form_received", { date: "2 January 2027", time: "10:30" }),
+      word("withdraw_form_check"),
+      word("withdraw_form_refund", { account_email: "(typed)" }),
+      word("withdraw_form_plan"),
+      word("withdraw_done_email", { email: "(typed)" }),
+    ]) assert.ok(pages[0].includes(part), pages[0]);
   });
 
   test("signed in: the fields are filled, and the result says recorded and by when the money comes back", async () => {
@@ -79,7 +132,8 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
     const text = await done();
     assert.ok(text.includes(word("withdraw_done_title")));
     assert.ok(text.includes(word("withdraw_done_plan_ended")));
-    assert.ok(text.includes(word("withdraw_done_refund_by", { date: "20 Jan 2027" })), text);
+    assert.ok(text.includes(word("withdraw_done_refund_by", { amount: "€18", date: "20 January 2027" })), text);
+    assert.ok(text.includes(word("withdraw_done_email", { email: "name@example.com" })), text);
     assert.doesNotMatch(text, /\bsent\b|refunded/i);
     assert.deepEqual(t.calls("/billing/withdraw")[0].body, { name: "Ana Example", email: "name@example.com" });
     assert.equal(t.calls("/billing/withdraw")[0].auth, "Bearer stub-token");
@@ -95,23 +149,37 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
     await t.open("withdraw");
     await t.click(START);
     await t.click(CONFIRM);
-    assert.ok((await done()).includes(word("withdraw_already_title")));
+    const again = await done();
+    assert.ok(again.includes(word("withdraw_already_recorded", { date: "2 January 2027", time: "10:30" })), again);
+    assert.ok(again.includes(word("withdraw_already_nothing")));
   });
 
   for (const [state, keys] of [
-    ["late", ["withdraw_late_title"]],
-    ["no_payment", ["withdraw_no_payment_title", "withdraw_no_payment_text"]],
+    ["late", ["withdraw_late_cancel", "withdraw_late_help"]],
+    ["no_payment", ["withdraw_no_payment_text", "withdraw_no_payment_other"]],
   ]) {
     test(`signed in, ${state}: recorded, with no refund date`, async () => {
       await second({ session: SESSION });
       t.srv.state.withdraw = { state, plan_ended: false, last_day: state === "late" ? "2027-01-14" : null, money_returned: false };
       await t.click(CONFIRM);
       const text = await done();
-      for (const key of keys) assert.ok(text.includes(word(key)), text);
-      if (state === "late") assert.ok(text.includes(word("withdraw_late_text", { date: "14 Jan 2027" })), text);
+      for (const key of keys) assert.ok(text.includes(word(key, { date: "14 January 2027" })), text);
+      if (state === "late") assert.ok(text.includes(word("withdraw_late_text", { date: "14 January 2027" })), text);
       assert.ok(!text.includes("[[words: withdraw_done_refund_by]]"), text);
+      assert.equal(await t.visible("[data-cta-id=withdraw-late_cancel]"), state === "late");
+      assert.equal(await t.visible("[data-action=sign_out]"), state === "no_payment");
     });
   }
+
+  test("asked before and the refund day has passed with no money back: says so", async () => {
+    await second({ session: SESSION });
+    t.srv.state.withdraw = { state: "already", plan_ended: true, refund_by: "2026-01-20", money_returned: false };
+    await t.click(CONFIRM);
+    const text = await done();
+    assert.equal(await t.text(TITLE), word("withdraw_received_title"));
+    assert.ok(text.includes(word("withdraw_stuck_open")), text);
+    assert.ok(text.includes(word("withdraw_stuck_refund", { amount: "€18", date: "20 January 2026" })), text);
+  });
 
   test("too many requests: names support@ownflow.ai and keeps what was typed", async () => {
     await second();
@@ -130,7 +198,9 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
       await fill();
       await t.click(CONFIRM);
       await t.sees(word("withdraw_unreached"));
+      await t.sees(word("withdraw_unreached_email"));
       assert.equal(await t.visible(DONE), false);
+      assert.equal(await t.page.js("document.querySelector('#withdraw-name').value"), "Ana Example");
       t.srv.state.fail = {};
       await t.click(CONFIRM);
       await done();
@@ -139,9 +209,15 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
 
   test("a missing name or address is asked for before anything is sent; the server's refusal too", async () => {
     await second();
+    const under = () => t.page.js("[document.querySelector('[data-withdraw-error]').previousElementSibling?.id, document.activeElement.id]");
     await fill({ name: "" });
     await t.click(CONFIRM);
-    await t.sees(word("withdraw_name_wrong"));
+    await t.sees(word("withdraw_field_needed"));
+    assert.deepEqual(await under(), ["withdraw-name", "withdraw-name"]);
+    await fill({ account: "" });
+    await t.click(CONFIRM);
+    await t.sees(word("withdraw_field_needed"));
+    assert.deepEqual(await under(), ["withdraw-account-email", "withdraw-account-email"]);
     await fill({ account: "ana" });
     await t.click(CONFIRM);
     await t.sees(word("withdraw_email_wrong"));
@@ -166,6 +242,17 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
     assert.equal(t.calls("/billing/withdraw_form").length, 1);
   });
 
+  test("the way back: step 1 again, with what was typed kept", async () => {
+    await second();
+    await fill();
+    await t.click("[data-withdraw-back]");
+    assert.equal(await t.text(TITLE), word("withdraw_title"));
+    assert.equal(await focused(), true);
+    assert.equal(await t.visible(CONFIRM), false);
+    await t.click(START);
+    assert.equal(await t.page.js("document.querySelector('#withdraw-name').value"), "Ana Example");
+  });
+
   test("Spanish, with the two fixed labels and lang set", async () => {
     await t.fresh({ language: "es-ES" });
     await t.open("withdraw");
@@ -175,9 +262,9 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
     assert.equal(await t.text(CONFIRM), "Confirmar desistimiento");
     await fill();
     await t.click(CONFIRM);
-    assert.ok((await done()).includes(word("withdraw_done_form", {}, "es")));
+    assert.ok((await done()).includes(word("withdraw_form_check", {}, "es")));
     await t.click("[data-lang=en]");
-    await t.sees(word("withdraw_done_form"));
+    await t.sees(word("withdraw_form_check"));
   });
 
   test("keyboard only, from the first step to the last page", async () => {
@@ -192,25 +279,9 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
     await t.tabTo(CONFIRM);
     await t.key("Enter");
     await done();
-    assert.equal(await t.page.js("document.activeElement === document.querySelector('[data-done-heading]')"), true);
+    assert.equal(await t.page.js("document.activeElement === document.querySelector('[data-withdraw-title]')"), true);
   });
 
-  test("phone and desktop width: no sideways scroll on any step", async () => {
-    for (const width of [360, 390, 1440]) {
-      for (const language of ["en-GB", "es-ES"]) {
-        await t.fresh({ width, language });
-        await t.open("withdraw");
-        await t.fits(`${language} ${width} first`);
-        await t.click(START);
-        await t.fits(`${language} ${width} second`);
-        await fill({ account: "a.very.long.address.of.somebody@subdomain.example.com" });
-        await t.click(CONFIRM);
-        await done();
-        await t.fits(`${language} ${width} done`);
-      }
-    }
-    assert.deepEqual(t.page.problems, []);
-  });
 });
 
 describe("withdraw, sales closed", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, () => {
@@ -229,4 +300,143 @@ describe("withdraw, sales closed", { skip: HAVE_CHROME ? false : `no Chrome at $
     assert.ok(await t.page.until(`document.querySelector('${DONE}').checkVisibility()`));
     assert.deepEqual(t.calls().map((c) => c.route), ["/billing/withdraw_form"]);
   });
+});
+
+// ---- every drawn state -------------------------------------------------------
+
+/** Lengths like real sentences, with invented filler, so the layout is tried with more than the short marks. */
+const FILLER = "palabra larga de relleno sin sentido alguno para medir ".repeat(8);
+const LENGTHS = { title: 34, label: 30, link: 34, button: 30, sentence: 95 };
+const filler = (lang, words) =>
+  Object.fromEntries(
+    Object.entries(words).map(([key, value]) => {
+      if (!value.startsWith("[[")) return [key, value];
+      const kind = /_title$|_heading$/.test(key) ? "title" : /_label$|_link$/.test(key) ? "label" : /_first$|_back$/.test(key) ? "link" : "sentence";
+      const params = value.match(/\{\w+\}/g) || [];
+      return [key, [FILLER.slice(0, LENGTHS[kind]).trim(), ...params].join(" ")];
+    })
+  );
+
+const signedIn = (withdraw) => ({ session: SESSION, withdraw });
+const STATES = {
+  w1: { session: SESSION },
+  w2: { session: SESSION, second: true },
+  w3: signedIn({}),
+  o1: {},
+  o1_sign_in: { open: true },
+  o2: { second: true },
+  o2_need: { second: true, press: true },
+  o3: { second: true, press: true, typed: true },
+  al: signedIn({ state: "already", refund_by: "2999-01-20" }),
+  late: signedIn({ state: "late", refund_by: null, last_day: "2027-01-14" }),
+  none: signedIn({ state: "no_payment", refund_by: null }),
+  stuck: signedIn({ state: "already", refund_by: "2026-01-20" }),
+  net: { second: true, press: true, typed: true, down: true },
+};
+
+/** Puts the page into one of the drawn states. */
+async function reach(t, id, options) {
+  const state = STATES[id];
+  await t.fresh({ session: state.session || null, ...options });
+  if (state.session) {
+    t.srv.state.sub = PRO;
+    t.srv.state.extra = { price: { amount: 1800, currency: "eur" }, refund_until: "2027-01-04" };
+  }
+  if (state.withdraw) Object.assign(t.srv.state.withdraw, state.withdraw);
+  if (state.down) t.srv.state.fail["POST /billing/withdraw_form"] = "down";
+  await t.open("withdraw");
+  if (state.session) assert.ok(await t.page.until("document.querySelector('[data-line=withdraw_step1_until]')"));
+  if (state.open) await t.click("[data-withdraw-sign-in-open]");
+  const signed = state.withdraw !== undefined;
+  if (!state.second && !signed) return;
+  await t.click(START);
+  if (state.typed) {
+    await t.type("#withdraw-name", "Ana Example");
+    await t.type("#withdraw-account-email", "a.very.long.address.of.somebody@subdomain.example.com");
+  }
+  if (!state.press && !signed) return;
+  await t.click(CONFIRM);
+  const reached = state.down || (!state.typed && !signed) ? "document.querySelector('[data-withdraw-error]').checkVisibility()" : `document.querySelector('${DONE}').checkVisibility()`;
+  assert.ok(await t.page.until(reached), id);
+}
+
+/** Contrast of the text on the card and in the footer, and the size of what can be pressed. */
+const MEASURE = `(() => {
+  const rgb = (c) => c.match(/[\\d.]+/g).map(Number);
+  const light = ([r, g, b]) => [r, g, b].map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const behind = (n) => {
+    for (; n; n = n.parentElement) {
+      const c = rgb(getComputedStyle(n).backgroundColor);
+      if (c.length === 3 || c[3] === 1) return c;
+    }
+  };
+  const bad = [];
+  for (const n of document.querySelectorAll(".card *, .site-footer a")) {
+    if (!n.checkVisibility() || ![...n.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim())) continue;
+    const [a, b] = [light(rgb(getComputedStyle(n).color)), light(behind(n))];
+    const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    if (ratio < 4.5) bad.push(["contrast", n.textContent.slice(0, 30), ratio.toFixed(2)]);
+    if (n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== "inline") bad.push(["cut", n.textContent.slice(0, 30)]);
+  }
+  // A link inside a sentence is as tall as the sentence's line.
+  for (const n of document.querySelectorAll("button, input, .btn, .link-button, .mark, .site-footer a")) {
+    if (!n.checkVisibility()) continue;
+    const box = n.getBoundingClientRect();
+    if (box.height < 43.5 || box.width < 43.5) bad.push(["small", n.outerHTML.slice(0, 80), box.width, box.height]);
+  }
+  return bad;
+})()`;
+
+/** What is left on the page after taking away every text of the word files. */
+async function strangers(t, lang) {
+  let text = await t.page.js(`(() => {
+    const copy = [...document.querySelectorAll("main, footer, .skip")];
+    return copy.map((n) => n.innerText || n.textContent).join(" ");
+  })()`);
+  const patterns = Object.values(WORDS[lang])
+    .sort((a, b) => b.length - a.length)
+    .map((v) => new RegExp(v.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{(\w+)\}/g, "(?:\\d{1,2}(?: de)? \\p{L}+(?: de)? \\d{4}(?: \\d\\d:\\d\\d)?|\\d\\d:\\d\\d|[€$]?\\s?[\\d.,]+\\s?[€$]?|[\\w.+-]+@[\\w.-]+\\w|\\[\\[words: withdraw_keep_link\\]\\])?"), "gu"));
+  for (const pattern of patterns) text = text.replace(pattern, " ");
+  // The signed-in line shows the account and dots between its parts.
+  return text.replace(/support@ownflow\.ai|name@example\.com|Analytics|[\s.·]+/g, "");
+}
+
+describe("withdraw, the drawn states", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, () => {
+  let t;
+  before(async () => (t = await setup()));
+  after(async () => t?.close());
+
+  test("every state, in both languages: the title and only text from the word files", async () => {
+    for (const language of ["en-GB", "es-ES"]) {
+      for (const id of Object.keys(STATES)) {
+        await reach(t, id, { language });
+        assert.notEqual(await t.text(TITLE), "", id);
+        assert.equal(await strangers(t, language.slice(0, 2)), "", `${language} ${id}`);
+      }
+    }
+    // "net" loses its answer on purpose; nothing else may be logged.
+    assert.deepEqual(t.page.problems.filter((p) => !p.includes("ERR_EMPTY_RESPONSE")), []);
+  });
+});
+
+describe("withdraw, the layout with text of a real length", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, () => {
+  let t;
+  before(async () => (t = await setup({ words: filler })));
+  after(async () => t?.close());
+
+  for (const width of [1280, 390, 320]) {
+    test(`${width} px: every state, both languages, light and dark`, async () => {
+      for (const theme of ["light", "dark"]) {
+        for (const language of ["en-GB", "es-ES"]) {
+          for (const id of Object.keys(STATES)) {
+            await reach(t, id, { language, width, theme });
+            const label = `${language} ${theme} ${width} ${id}`;
+            await t.fits(label);
+            assert.deepEqual(await t.page.js(MEASURE), [], label);
+          }
+        }
+      }
+    });
+  }
 });

@@ -7,117 +7,82 @@
   <meta name="description" content="Ownflow.">
   <meta name="robots" content="noindex">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#f7f5f0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#0a0f1f">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="tokens.css">
-  <link rel="stylesheet" href="site.css">
-  <link rel="stylesheet" href="billing/pay.css">
+  <link rel="stylesheet" href="billing/sky.css">
 </head>
 <body data-billing-page="withdraw" data-title-word="withdraw_title">
-  <a class="skip" href="#content" data-cta-id="withdraw-skip_link">Skip to content</a>
-  <header class="site-header" lang="en">
-    <div class="nav-pill">
-      <a class="mark" href="index.html" data-cta-id="withdraw-header_logo"><img src="lockup-paper.svg" alt="Ownflow" width="120" height="18"></a>
-      <nav class="nav-bar" aria-label="Pages">
-        <ul>
-          <li><a href="index.html#dictation" data-cta-id="withdraw-header_dictation">Dictation</a></li>
-          <li><a href="meetings.html" data-cta-id="withdraw-header_meetings">Meetings</a></li>
-          <li><a href="pricing.html" data-cta-id="withdraw-header_pricing">Pricing</a></li>
-          <li><a href="privacy.html" data-cta-id="withdraw-header_privacy">Privacy</a></li>
-        </ul>
-      </nav>
-      <a class="btn" href="download.html" data-cta-id="withdraw-header_download">Download for free</a>
-      <details class="nav-menu">
-        <summary aria-label="Menu" data-cta-id="withdraw-menu_toggle">
-          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-            <path d="M2 4.5h14M2 9h14M2 13.5h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-          </svg>
-        </summary>
-        <nav aria-label="Menu">
-          <ul>
-            <li><a href="index.html#dictation" data-cta-id="withdraw-menu_dictation">Dictation</a></li>
-            <li><a href="meetings.html" data-cta-id="withdraw-menu_meetings">Meetings</a></li>
-            <li><a href="pricing.html" data-cta-id="withdraw-menu_pricing">Pricing</a></li>
-            <li><a href="privacy.html" data-cta-id="withdraw-menu_privacy">Privacy</a></li>
-            <li><a href="connect-ai.html" data-cta-id="withdraw-menu_connect_your_ai">Connect your AI</a></li>
-            <li><a href="support.html" data-cta-id="withdraw-menu_support">Support</a></li>
-          </ul>
-        </nav>
-      </details>
-    </div>
-  </header>
-  <main id="content">
-    <div class="lang-switch" role="group" aria-label="Language · Idioma" data-lang-switch></div>
-    <h1 data-word="withdraw_title"></h1>
-    <div class="billing-message" data-billing-message role="status" aria-live="polite" hidden></div>
-    <p class="fine" data-withdraw-closed data-word="payments_closed" hidden></p>
-    <div class="billing-who" data-billing-who hidden></div>
+  <a class="skip" href="#content" data-cta-id="withdraw-skip_link" data-word="skip_link">Skip to content</a>
+  <div class="sky">
+    <header class="wrap">
+      <!-- The mark: swap this one image to change it. -->
+      <a class="mark" href="index.html" data-cta-id="withdraw-header_logo"><img src="lockup-dark.svg" alt="Ownflow" width="122" height="18"></a>
+      <div class="lang" role="group" aria-label="Language · Idioma" data-lang-switch></div>
+    </header>
+    <main class="wrap" id="content">
+      <div class="page">
+        <h1 data-withdraw-title></h1>
+        <div class="card">
+          <div class="billing-message" data-billing-message role="status" aria-live="polite" hidden></div>
 
-    <section data-withdraw-step="first">
-      <p data-step-heading="first" data-word="withdraw_step1_lead"></p>
-      <ul class="pay-facts">
-        <li data-word="withdraw_step1_plan"></li>
-        <li data-word="withdraw_step1_money"></li>
-      </ul>
-      <p><button type="button" class="btn" data-withdraw-start data-cta-id="withdraw-start" data-word="withdraw_here">Withdraw from contract here</button></p>
-    </section>
+          <section class="step" data-withdraw-step="first">
+            <div data-withdraw-first></div>
+            <button type="button" class="btn" data-withdraw-start data-cta-id="withdraw-start" data-word="withdraw_here">Withdraw from contract here</button>
+            <div class="after" data-signed-in-only hidden><a class="link-button" href="account.html" data-cta-id="withdraw-cancel" data-word="withdraw_cancel_link"></a></div>
+            <div data-withdraw-sign-in>
+              <div class="after"><button type="button" class="link-button" data-withdraw-sign-in-open aria-expanded="false" aria-controls="withdraw-sign-in" data-cta-id="withdraw-sign_in_first" data-word="withdraw_sign_in_first"></button></div>
+              <div class="sign-in" id="withdraw-sign-in" data-signin hidden></div>
+            </div>
+            <p class="fine" data-withdraw-closed data-word="payments_closed" hidden></p>
+          </section>
 
-    <section data-withdraw-step="second" hidden>
-      <h2 data-step-heading="second" data-word="withdraw_step2_heading"></h2>
-      <form class="pay-form" data-withdraw-form novalidate>
-        <label for="withdraw-name" data-word="withdraw_name_label"></label>
-        <input id="withdraw-name" name="name" type="text" autocomplete="name" maxlength="80" required aria-describedby="withdraw-error">
-        <div data-signed-in-only hidden>
-          <p class="pay-label" data-word="withdraw_contract_label"></p>
-          <p class="pay-contract" data-withdraw-contract></p>
+          <section data-withdraw-step="second" hidden>
+            <form class="pay-form" data-withdraw-form novalidate>
+              <p class="field-error" id="withdraw-error" data-withdraw-error role="alert" tabindex="-1" hidden></p>
+              <div class="field">
+                <label for="withdraw-name" data-word="withdraw_name_label"></label>
+                <input id="withdraw-name" name="name" type="text" autocomplete="name" maxlength="80" required>
+              </div>
+              <dl class="field">
+                <dt data-word="withdraw_contract_label"></dt>
+                <dd data-withdraw-contract></dd>
+              </dl>
+              <div class="field" data-signed-out-only>
+                <label for="withdraw-account-email" data-word="withdraw_account_email_label"></label>
+                <input id="withdraw-account-email" name="account_email" type="email" autocomplete="email" required>
+              </div>
+              <div class="field">
+                <label for="withdraw-email" data-word="withdraw_email_label"></label>
+                <input id="withdraw-email" name="email" type="email" autocomplete="email">
+              </div>
+              <button type="submit" class="btn btn-confirm" data-withdraw-confirm data-cta-id="withdraw-confirm" data-word="withdraw_confirm">Confirm withdrawal</button>
+            </form>
+            <div class="after"><button type="button" class="link-button" data-withdraw-back data-cta-id="withdraw-back" data-word="withdraw_back"></button></div>
+            <p class="fine" data-withdraw-keep></p>
+          </section>
+
+          <section data-withdraw-step="done" hidden>
+            <div data-done-lines></div>
+            <div class="after after-start" data-done-cancel hidden><a class="link-button" href="account.html" data-cta-id="withdraw-late_cancel" data-word="withdraw_cancel_link"></a></div>
+            <div class="fine" data-billing-who hidden></div>
+          </section>
+
+          <noscript><p data-nojs>[[words: noscript_support]] <a href="mailto:support@ownflow.ai" data-cta-id="withdraw-nojs_support">support@ownflow.ai</a></p></noscript>
         </div>
-        <div class="pay-form" data-signed-out-only>
-          <label for="withdraw-account-email" data-word="withdraw_account_email_label"></label>
-          <input id="withdraw-account-email" name="account_email" type="email" autocomplete="email" required aria-describedby="withdraw-error">
-        </div>
-        <label for="withdraw-email" data-word="withdraw_email_label"></label>
-        <input id="withdraw-email" name="email" type="email" autocomplete="email" aria-describedby="withdraw-error">
-        <p class="field-error" id="withdraw-error" data-withdraw-error role="alert" hidden></p>
-        <p class="pay-actions">
-          <button type="submit" class="btn" data-withdraw-confirm data-cta-id="withdraw-confirm" data-word="withdraw_confirm">Confirm withdrawal</button>
-          <button type="button" class="link-button" data-withdraw-back data-cta-id="withdraw-back" data-word="withdraw_back"></button>
-        </p>
-      </form>
-    </section>
-
-    <section data-withdraw-step="done" hidden>
-      <h2 data-step-heading="done" data-done-heading></h2>
-      <div data-done-lines></div>
-    </section>
-
-    <section class="pay-sign-in" data-withdraw-sign-in>
-      <p data-word="withdraw_sign_in_lead"></p>
-      <div data-signin></div>
-    </section>
-    <noscript><p data-nojs>[[words: noscript_support]] <a href="mailto:support@ownflow.ai" data-cta-id="withdraw-nojs_support">support@ownflow.ai</a></p></noscript>
-  </main>
+      </div>
+    </main>
+  </div>
   <footer class="site-footer">
-    <div class="foot-brand" lang="en">
-      <img src="lockup-paper.svg" alt="Ownflow" width="120" height="18">
-      <p>Ownflow for Mac. Apple silicon, macOS 14.4 or later. iPhone is coming soon.</p>
-    </div>
-    <nav aria-label="Footer">
+    <nav class="wrap" aria-label="Footer">
       <ul>
-        <li><a href="meetings.html" data-cta-id="withdraw-footer_meetings">Meetings</a></li>
-        <li><a href="pricing.html" data-cta-id="withdraw-footer_pricing">Pricing</a></li>
-        <li><a href="connect-ai.html" data-cta-id="withdraw-footer_connect_your_ai">Connect your AI</a></li>
-        <li><a href="download.html" data-cta-id="withdraw-footer_download">Download</a></li>
-        <li><a href="support.html" data-cta-id="withdraw-footer_support">Support</a></li>
-        <li><a href="https://github.com/gowritegrisha/ownflow-releases/releases/latest" data-cta-id="withdraw-footer_release_notes">Release notes</a></li>
-        <li><a href="privacy.html" data-cta-id="withdraw-footer_privacy">Privacy</a></li>
-        <li><a href="terms.html" data-cta-id="withdraw-footer_terms">Terms</a></li>
-        <li><a href="withdraw.html" data-cta-id="withdraw-footer_withdraw" data-word="withdraw_here">Withdraw from contract here</a></li>
-        <li><a href="legal.html" data-cta-id="withdraw-footer_legal">Legal</a></li>
+        <li><a href="terms.html" data-cta-id="withdraw-footer_terms" data-word="terms_link">Terms</a></li>
+        <li><a href="privacy.html" data-cta-id="withdraw-footer_privacy" data-word="privacy_link">Privacy</a></li>
+        <li><a href="legal.html" data-cta-id="withdraw-footer_legal" data-word="legal_link">Legal notice</a></li>
+        <li><a href="support.html" data-cta-id="withdraw-footer_support" data-word="support_link">Support</a></li>
       </ul>
     </nav>
   </footer>
-  <script src="site.js"></script>
   <script src="billing.js"></script>
   <script src="analytics.js"></script>
 </body>
