@@ -812,8 +812,6 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
       "pricing-currency_usd",
       "pricing-pro_checkout",
       "pricing-pro_note_download",
-      "pricing-max_checkout",
-      "pricing-max_note_write",
       "pricing-write_bullet_points",
       "pricing-data_cloud",
       "pricing-compare",

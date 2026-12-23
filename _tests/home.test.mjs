@@ -110,10 +110,12 @@ describe("the home page's files", () => {
     assert.doesNotMatch(html, /home\.(css|js)\b/, "the page uses the versioned files");
   });
 
-  test("no draft mark, no logo tile, no Google Fonts and no label for what is coming", () => {
+  test("no draft mark, no logo tile, no Google Fonts, and only Max is labelled as coming", () => {
     const marks = /Draft, |drawings with scripted|This drawing|landing v3|claude:search|lg-slot|data-logo|fonts\.googleapis|fonts\.gstatic|\{\{|\[\[[a-z]+ /;
     for (const name of BUILT) assert.doesNotMatch(read(name), marks, name);
-    assert.doesNotMatch(visible(html), /coming next|coming soon|soon on/);
+    const max = "<h3>Max</h3><p>Coming later. Does it for you, after your yes, all week.</p>";
+    assert.ok(html.includes(max), "Max says it is coming later");
+    assert.doesNotMatch(visible(html.replace(max, "")), /coming next|coming soon|coming later|soon on/);
   });
 
   test("nothing claims that a call's audio is never kept", () => {
@@ -293,11 +295,11 @@ describe("the home page's files", () => {
     assert.deepEqual(plans, [["Free", "0", false], ["Pro", "18", true], ["Max", "69", true]]);
   });
 
-  test("structured data offers the three plans, and promises nothing the page does not say", () => {
+  test("structured data offers Free and Pro, and promises nothing the page does not say", () => {
     const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
     assert.deepEqual(blocks.map((b) => b["@type"]), ["SoftwareApplication", "Organization"]);
     const [app] = blocks;
-    assert.deepEqual(app.offers.map((o) => [o.name, o.price, o.priceCurrency]), [["Free", "0", "EUR"], ["Pro", "18", "EUR"], ["Max", "69", "EUR"]]);
+    assert.deepEqual(app.offers.map((o) => [o.name, o.price, o.priceCurrency]), [["Free", "0", "EUR"], ["Pro", "18", "EUR"]]);
     assert.equal(app.image, `${SITE}og-word.png`, "the structured data names the same share picture as the page's tags");
     assert.match(app.downloadUrl, /\/releases\/latest\/download\/Ownflow-arm64\.dmg$/);
     assert.doesNotMatch(JSON.stringify(blocks), /Business"|trial|coming soon|\b30\b|iOS|iPhone/);
