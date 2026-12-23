@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-pages>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,55 +11,36 @@
   <meta property="og:title" content="Connect your AI to Ownflow: Claude Desktop, Claude Code, Cursor">
   <meta property="og:description" content="Let Claude Desktop, Claude Code or Cursor read your Ownflow meetings through a local, read-only server. You choose what they see, and every read is logged.">
   <meta property="og:url" content="https://ownflow.ai/connect-ai">
-  <meta property="og:image" content="https://ownflow.ai/og.png">
+  <meta property="og:image" content="https://ownflow.ai/og-word.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Ownflow: your voice-first work buddy.">
+  <meta property="og:image:alt" content="Ownflow. Just say the word">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Connect your AI to Ownflow: Claude Desktop, Claude Code, Cursor">
   <meta name="twitter:description" content="Let Claude Desktop, Claude Code or Cursor read your Ownflow meetings through a local, read-only server. You choose what they see, and every read is logged.">
-  <meta name="twitter:image" content="https://ownflow.ai/og.png">
+  <meta name="twitter:image" content="https://ownflow.ai/og-word.png">
   <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#f7f5f0">
+  <meta name="theme-color" content="#0a0f1f">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="tokens.css">
-  <link rel="stylesheet" href="site.css">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="pages.css">
 </head>
 <body>
   <a class="skip" href="#content" data-cta-id="connect_ai-skip_link">Skip to content</a>
   <header class="site-header">
-    <div class="nav-pill">
-      <a class="mark" href="./" data-cta-id="connect_ai-header_logo"><img src="lockup-paper.svg" alt="Ownflow" width="120" height="18"></a>
-      <nav class="nav-bar" aria-label="Pages">
-        <ul>
-          <li><a href="./#dictation" data-cta-id="connect_ai-header_dictation">Dictation</a></li>
-          <li><a href="meetings" data-cta-id="connect_ai-header_meetings">Meetings</a></li>
-          <li><a href="pricing" data-cta-id="connect_ai-header_pricing">Pricing</a></li>
-          <li><a href="privacy" data-cta-id="connect_ai-header_privacy">Privacy</a></li>
-        </ul>
-      </nav>
-      <a class="btn" href="download" data-cta-id="connect_ai-header_download">Download for free</a>
-      <details class="nav-menu">
-        <summary aria-label="Menu" data-cta-id="connect_ai-menu_toggle">
-          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-            <path d="M2 4.5h14M2 9h14M2 13.5h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-          </svg>
-        </summary>
-        <nav aria-label="Menu">
-          <ul>
-            <li><a href="./#dictation" data-cta-id="connect_ai-menu_dictation">Dictation</a></li>
-            <li><a href="meetings" data-cta-id="connect_ai-menu_meetings">Meetings</a></li>
-            <li><a href="pricing" data-cta-id="connect_ai-menu_pricing">Pricing</a></li>
-            <li><a href="privacy" data-cta-id="connect_ai-menu_privacy">Privacy</a></li>
-            <li><a href="connect-ai" aria-current="page" data-cta-id="connect_ai-menu_connect_your_ai">Connect your AI</a></li>
-            <li><a href="support" data-cta-id="connect_ai-menu_support">Support</a></li>
-          </ul>
-        </nav>
-      </details>
+    <div class="w">
+      <a class="logo" href="./" data-cta-id="connect_ai-header_logo"><img src="lockup-dark.svg" alt="Ownflow" width="122" height="18"></a>
+      <nav aria-label="Main"><a href="./#jobs" data-cta-id="connect_ai-header_jobs">What it does</a><a href="pricing" data-cta-id="connect_ai-header_pricing">Price</a><a href="account" data-cta-id="connect_ai-header_log_in">Log in</a></nav>
+      <a class="btn mac" href="download" data-cta-id="connect_ai-header_download">Download</a>
+      <a class="btn phn" href="mailto:?subject=Ownflow%20for%20Mac&body=https%3A%2F%2Fownflow.ai%2Fdownload" data-cta-id="connect_ai-header_send_link">Get the link</a>
     </div>
   </header>
   <main id="content">
+    <div class="band"><div class="w">
     <h1>Connect your AI to Ownflow</h1>
+    </div></div>
+    <div class="paper"><div class="w">
+    <div class="intro"><div class="txt">
     <p>Ownflow runs a small server on your Mac. Claude Desktop, Claude Code and Cursor can use it to read your meetings, so you can ask them about yesterday's call without copy and paste.</p>
     <p>Try questions like these:</p>
     <ul>
@@ -68,8 +49,11 @@
       <li>Turn yesterday's call into tickets.</li>
     </ul>
     <p class="fine">Meetings and cloud features need a Google sign-in.</p>
+    </div></div>
 
+    <section class="row">
     <h2 id="what-agents-can-do">What agents can do</h2>
+    <div class="txt">
     <p>Agents get five tools. All of them only read.</p>
     <div>
     <table class="ledger">
@@ -104,8 +88,12 @@
     </table>
     </div>
     <p>That is the whole list. Agents can't change anything, start or stop a recording, or hear audio. Dictation text stays on your Mac, so agents can't read it. They only see meetings that have ended.</p>
+    </div>
+    </section>
 
+    <section class="row">
     <h2 id="trust">You stay in control</h2>
+    <div class="txt">
     <ul class="points">
       <li><strong>Off until you turn it on</strong>Until then, no agent can read anything.</li>
       <li><strong>Local only</strong>An agent starts Ownflow's own program on your Mac, and that program talks to the app over a private channel on the same Mac. Ownflow opens no network port.</li>
@@ -115,8 +103,12 @@
       <li><strong>Your content is marked as data</strong>Everything an agent reads is wrapped as your content, and the server tells agents not to follow instructions found inside it.</li>
       <li><strong>Agents are separate companies</strong>What an agent reads goes to its company, under your account with them, for example Anthropic for Claude, or Cursor and the model it uses. Connect only agents you trust with your meetings.</li>
     </ul>
+    </div>
+    </section>
 
+    <section class="row">
     <h2 id="setup">Set it up</h2>
+    <div class="txt">
     <ol>
       <li>Open Ownflow, go to <strong>Settings → Agents</strong> and turn on Ownflow for agents. Sign in with Google first if you haven't.</li>
       <li>Choose whether agents may read the other people's words.</li>
@@ -151,37 +143,45 @@
     }
   }
 }</code></pre>
+    </div>
+    </section>
 
+    <section class="row">
     <h2 id="troubleshooting">If it doesn't work</h2>
+    <div class="txt">
     <ul>
       <li><strong>"Ownflow is not running."</strong> Ownflow tries to start itself and waits up to 10 seconds. If it still fails, open Ownflow and try again.</li>
       <li><strong>"Ownflow for agents is off."</strong> Turn it on in Settings → Agents.</li>
       <li><strong>"This connection was removed."</strong> Add the client again in Settings → Agents and paste the new snippet.</li>
       <li><strong>"Sign in to Ownflow to share meetings."</strong> Sign in with Google in Ownflow.</li>
     </ul>
+    </div>
+    </section>
 
-    <div class="close">
+    <section class="row"><div></div>
+    <div class="txt">
       <p>Ownflow for Mac. Apple silicon, macOS 14.4+. Dictation is free.</p>
-      <a class="btn" href="download" data-cta-id="connect_ai-close_download">Download</a>
+      <p><a class="btn" href="download" data-cta-id="connect_ai-close_download">Download</a></p>
     </div>
+    </section>
+    </div></div>
   </main>
-  <footer class="site-footer">
-    <div class="foot-brand">
-      <img src="lockup-paper.svg" alt="Ownflow" width="120" height="18">
-      <p>Ownflow for Mac. Apple silicon, macOS 14.4 or later. Also on your iPhone, as a keyboard.</p>
-    </div>
-    <nav aria-label="Footer">
-      <ul>
-        <li><a href="meetings" data-cta-id="connect_ai-footer_meetings">Meetings</a></li>
-        <li><a href="pricing" data-cta-id="connect_ai-footer_pricing">Pricing</a></li>
-        <li><a href="connect-ai" aria-current="page" data-cta-id="connect_ai-footer_connect_your_ai">Connect your AI</a></li>
-        <li><a href="download" data-cta-id="connect_ai-footer_download">Download</a></li>
-        <li><a href="support" data-cta-id="connect_ai-footer_support">Support</a></li>
-        <li><a href="https://github.com/gowritegrisha/ownflow-releases/releases/latest" data-cta-id="connect_ai-footer_release_notes">Release notes</a></li>
-        <li><a href="privacy" data-cta-id="connect_ai-footer_privacy">Privacy</a></li>
-        <li><a href="terms" data-cta-id="connect_ai-footer_terms">Terms</a></li>
-        <li><a href="legal" data-cta-id="connect_ai-footer_legal">Legal</a></li>
-      </ul>
+  <footer class="site-footer on-paper">
+    <nav class="w" aria-label="Footer">
+      <div>
+        <a href="pricing" data-cta-id="connect_ai-footer_pricing">Pricing</a>
+        <a href="support" data-cta-id="connect_ai-footer_support">Support</a>
+        <a href="https://github.com/gowritegrisha/ownflow-releases/releases/latest" data-cta-id="connect_ai-footer_changelog">Changelog</a>
+        <a href="account" data-cta-id="connect_ai-footer_log_in">Log in</a>
+      </div>
+      <div>
+        <h2>Legal</h2>
+        <ul>
+          <li><a href="privacy" data-cta-id="connect_ai-footer_privacy">Privacy</a></li>
+          <li><a href="terms" data-cta-id="connect_ai-footer_terms">Terms</a></li>
+          <li><a href="legal" data-cta-id="connect_ai-footer_legal">Legal notice</a></li>
+        </ul>
+      </div>
     </nav>
   </footer>
   <script src="site.js"></script>

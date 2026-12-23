@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-pages>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,98 +11,107 @@
   <meta property="og:title" content="Ownflow support and questions">
   <meta property="og:description" content="How to get help with Ownflow, how to install it, which permissions it asks for, and what happens to your data.">
   <meta property="og:url" content="https://ownflow.ai/support">
-  <meta property="og:image" content="https://ownflow.ai/og.png">
+  <meta property="og:image" content="https://ownflow.ai/og-word.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Ownflow: your voice-first work buddy.">
+  <meta property="og:image:alt" content="Ownflow. Just say the word">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Ownflow support and questions">
   <meta name="twitter:description" content="How to get help with Ownflow, how to install it, which permissions it asks for, and what happens to your data.">
-  <meta name="twitter:image" content="https://ownflow.ai/og.png">
+  <meta name="twitter:image" content="https://ownflow.ai/og-word.png">
   <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#f7f5f0">
+  <meta name="theme-color" content="#0a0f1f">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="tokens.css">
-  <link rel="stylesheet" href="site.css">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="pages.css">
 </head>
 <body>
   <a class="skip" href="#content" data-cta-id="support-skip_link">Skip to content</a>
   <header class="site-header">
-    <div class="nav-pill">
-      <a class="mark" href="./" data-cta-id="support-header_logo"><img src="lockup-paper.svg" alt="Ownflow" width="120" height="18"></a>
-      <nav class="nav-bar" aria-label="Pages">
-        <ul>
-          <li><a href="./#dictation" data-cta-id="support-header_dictation">Dictation</a></li>
-          <li><a href="meetings" data-cta-id="support-header_meetings">Meetings</a></li>
-          <li><a href="pricing" data-cta-id="support-header_pricing">Pricing</a></li>
-          <li><a href="privacy" data-cta-id="support-header_privacy">Privacy</a></li>
-        </ul>
-      </nav>
-      <a class="btn" href="download" data-cta-id="support-header_download">Download for free</a>
-      <details class="nav-menu">
-        <summary aria-label="Menu" data-cta-id="support-menu_toggle">
-          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-            <path d="M2 4.5h14M2 9h14M2 13.5h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-          </svg>
-        </summary>
-        <nav aria-label="Menu">
-          <ul>
-            <li><a href="./#dictation" data-cta-id="support-menu_dictation">Dictation</a></li>
-            <li><a href="meetings" data-cta-id="support-menu_meetings">Meetings</a></li>
-            <li><a href="pricing" data-cta-id="support-menu_pricing">Pricing</a></li>
-            <li><a href="privacy" data-cta-id="support-menu_privacy">Privacy</a></li>
-            <li><a href="connect-ai" data-cta-id="support-menu_connect_your_ai">Connect your AI</a></li>
-            <li><a href="support" aria-current="page" data-cta-id="support-menu_support">Support</a></li>
-          </ul>
-        </nav>
-      </details>
+    <div class="w">
+      <a class="logo" href="./" data-cta-id="support-header_logo"><img src="lockup-dark.svg" alt="Ownflow" width="122" height="18"></a>
+      <nav aria-label="Main"><a href="./#jobs" data-cta-id="support-header_jobs">What it does</a><a href="pricing" data-cta-id="support-header_pricing">Price</a><a href="account" data-cta-id="support-header_log_in">Log in</a></nav>
+      <a class="btn mac" href="download" data-cta-id="support-header_download">Download</a>
+      <a class="btn phn" href="mailto:?subject=Ownflow%20for%20Mac&body=https%3A%2F%2Fownflow.ai%2Fdownload" data-cta-id="support-header_send_link">Get the link</a>
     </div>
   </header>
   <main id="content">
+    <div class="band"><div class="w">
     <h1>Support</h1>
+    </div></div>
+    <div class="paper"><div class="w">
+    <div class="intro"><div class="txt">
     <p>For a problem, use the subject Ownflow support. Include the version from About, what you expected, and what happened.</p>
     <p>Don't send a recording, a transcript, a note, a dictation, a screenshot of a conversation, a dictionary, or a password.</p>
     <p class="support-act"><a class="btn" href="mailto:?subject=Ownflow%20support" data-subject="Ownflow support" data-cta-id="support-email">Email support</a> <span data-address></span></p>
     <p>In the app, About → Support → Report a problem opens a draft in your mail app. The draft holds the app version, the source SHA, and the macOS version. You write what happened and send it yourself. Ownflow doesn't send it.</p>
     <p>What the app stores is in the <a href="privacy" data-cta-id="support-privacy_link">privacy notice</a>.</p>
+    </div></div>
 
+    <section class="row">
     <h2 id="faq">Questions</h2>
-
+    <div class="txt">
+    <details class="q" name="faq">
+    <summary data-cta-id="support-faq_install">
     <h3 id="install">How do I install it?</h3>
+    </summary>
     <p>Get the disk image from the <a href="download" data-cta-id="support-download_link">download page</a>. It needs a Mac with Apple silicon and macOS 14.4 or later. Open it, drag Ownflow onto Applications, eject the disk image, and open Ownflow from Applications. You never need Terminal, and dictation needs no account.</p>
+    </details>
 
+    <details class="q" name="faq">
+    <summary data-cta-id="support-faq_permissions">
     <h3 id="permissions">Which permissions does it ask for?</h3>
+    </summary>
     <p>Microphone, to turn speech into text. Accessibility, so dictation can type into the app you're using. For meeting notes, recording the sound your Mac plays, so the notes include the other people. Screen capture only if you ask about what's on your screen. If you missed a prompt, open System Settings → Privacy &amp; Security and turn Ownflow on in the pane named Microphone, Accessibility, or Screen &amp; System Audio Recording (Screen Recording on macOS 14).</p>
+    </details>
 
+    <details class="q" name="faq">
+    <summary data-cta-id="support-faq_not_invited">
     <h3 id="not-invited">Ownflow says I'm not invited.</h3>
+    </summary>
     <p>No invitation is needed during the test: any Google account can sign in. Dictation works without an account. If sign-in still refuses you, the test may be full or your account may have been removed. Write to support with the time it happened.</p>
+    </details>
 
+    <details class="q" name="faq">
+    <summary data-cta-id="support-faq_updates">
     <h3 id="updates">How do I get updates?</h3>
+    </summary>
     <p>About → Updates checks for a newer version each time you open it. Ownflow waits until dictation and any meeting have stopped, then asks before it restarts. You can also install a newer disk image from the download page the same way and choose Replace. Your sign-in, notes, and speech model stay.</p>
+    </details>
 
+    <details class="q" name="faq">
+    <summary data-cta-id="support-faq_uninstall">
     <h3 id="uninstall">How do I uninstall it?</h3>
+    </summary>
     <p>Quit Ownflow from its menu-bar icon and drag it from Applications to the Trash. Notes, recordings, and the speech model stay in your home folder under Library → Application Support → ai.ownflow.app. Drag that folder to the Trash only when you want them gone. To delete your account as well, use Settings in the app before you remove it. That also removes the sign-in session from the Mac keychain. Sign out alone keeps that session in the keychain, under ai.ownflow.app.session, so the same account can sign back in. To remove it without deleting the account, delete the ai.ownflow.app.session items in Keychain Access.</p>
+    </details>
 
+    <details class="q" name="faq">
+    <summary data-cta-id="support-faq_privacy">
     <h3 id="privacy">What happens to my data?</h3>
+    </summary>
     <p>Dictation is recognised on your Mac. Without an account, the app only downloads its speech model and checks for updates. Meeting audio isn't stored on the server. Transcripts and notes are stored with your account. Transcript text is deleted after 90 days, or sooner if you delete the meeting. You can export or delete your account in the app. The details are in the <a href="privacy" data-cta-id="support-privacy_link_2">privacy notice</a>.</p>
-  </main>
-  <footer class="site-footer">
-    <div class="foot-brand">
-      <img src="lockup-paper.svg" alt="Ownflow" width="120" height="18">
-      <p>Ownflow for Mac. Apple silicon, macOS 14.4 or later. iPhone is coming soon.</p>
+    </details>
     </div>
-    <nav aria-label="Footer">
-      <ul>
-        <li><a href="meetings" data-cta-id="support-footer_meetings">Meetings</a></li>
-        <li><a href="pricing" data-cta-id="support-footer_pricing">Pricing</a></li>
-        <li><a href="connect-ai" data-cta-id="support-footer_connect_your_ai">Connect your AI</a></li>
-        <li><a href="download" data-cta-id="support-footer_download">Download</a></li>
-        <li><a href="support" aria-current="page" data-cta-id="support-footer_support">Support</a></li>
-        <li><a href="https://github.com/gowritegrisha/ownflow-releases/releases/latest" data-cta-id="support-footer_release_notes">Release notes</a></li>
-        <li><a href="privacy" data-cta-id="support-footer_privacy">Privacy</a></li>
-        <li><a href="terms" data-cta-id="support-footer_terms">Terms</a></li>
-        <li><a href="legal" data-cta-id="support-footer_legal">Legal</a></li>
-      </ul>
+    </section>
+    </div></div>
+  </main>
+  <footer class="site-footer on-paper">
+    <nav class="w" aria-label="Footer">
+      <div>
+        <a href="pricing" data-cta-id="support-footer_pricing">Pricing</a>
+        <a href="support" data-cta-id="support-footer_support" aria-current="page">Support</a>
+        <a href="https://github.com/gowritegrisha/ownflow-releases/releases/latest" data-cta-id="support-footer_changelog">Changelog</a>
+        <a href="account" data-cta-id="support-footer_log_in">Log in</a>
+      </div>
+      <div>
+        <h2>Legal</h2>
+        <ul>
+          <li><a href="privacy" data-cta-id="support-footer_privacy">Privacy</a></li>
+          <li><a href="terms" data-cta-id="support-footer_terms">Terms</a></li>
+          <li><a href="legal" data-cta-id="support-footer_legal">Legal notice</a></li>
+        </ul>
+      </div>
     </nav>
   </footer>
   <script src="contact.js"></script>
