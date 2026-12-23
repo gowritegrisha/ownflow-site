@@ -109,6 +109,12 @@ describe("the home page's files", () => {
     assert.doesNotMatch(html, /home\.(css|js)\b/, "the page uses the versioned files");
   });
 
+  // GitHub Pages lets a browser keep a file for ten minutes. The script a visitor may still hold binds the "Show me
+  // again" button, which the page no longer has, and stops there with every job scene hidden
+  test("the page asks for its script under an address the older script never had", () => {
+    assert.match(html, /<script src="home-v4\.js\?v=2" /);
+  });
+
   test("no draft mark, no logo tile, no Google Fonts and no label for what is coming", () => {
     const marks = /Draft, |drawings with scripted|This drawing|landing v3|claude:search|lg-slot|data-logo|fonts\.googleapis|fonts\.gstatic|\{\{|\[\[[a-z]+ /;
     for (const name of BUILT) assert.doesNotMatch(read(name), marks, name);
@@ -143,7 +149,8 @@ describe("the home page's files", () => {
     assert.ok(targets.length > 20);
     for (const target of targets) {
       assert.ok(target !== "" && target !== "#" && !target.startsWith("/"), `"${target}": a real, relative target`);
-      const [short, anchor] = target.split("#");
+      const [address, anchor] = target.split("#");
+      const [short] = address.split("?");
       const file = short === "" ? "" : short === "./" ? "index.html" : path.extname(short) ? short : `${short}.html`;
       if (file) assert.ok(fs.existsSync(path.join(ROOT, file)), `${target}: no such file`);
       else assert.ok(ids.has(anchor), `${target}: no such id`);

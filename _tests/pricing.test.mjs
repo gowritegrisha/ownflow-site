@@ -548,11 +548,20 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
 
   // Where the night turns to rose, Pro's last line is still white on the purple and Max already begins in ink on the
   // rose; the privacy card's big words stand on the same light. All of them have to be checked against the picture.
-  test("on phones the words on the rose light keep 4.5:1: Pro's last line, Max's name and price, the privacy card", async () => {
+  // On a computer the card's words run further across its light, so the card is checked there too, in both its states.
+  test("the words on the rose light keep 4.5:1: the privacy card, and on phones Pro's last line and Max's name and price", async () => {
     const low = [];
-    for (const width of [320, 393, 430, 440]) {
-      await answered("/pricing?still=1", at(width));
-      for (const selector of [".pro .fine", ".max h2", ".max .pr", ".here li"]) {
+    const cases = [
+      ...[320, 393, 430, 440].map((width) => ({ ...at(width), selectors: [".pro .fine", ".max h2", ".max .pr", ".here li"] })),
+      ...[601, 900, 1180, 1440, 1920].flatMap((width) => ["local", "cloud"].map((where) => ({ width, height: 900, where, selectors: [".here li"] }))),
+    ];
+    for (const { selectors, where, width, height } of cases) {
+      await answered("/pricing?still=1", { width, height });
+      if (where === "cloud") {
+        await press("[data-w=cloud]");
+        await page.wait(700); // the cloud's column has opened
+      }
+      for (const selector of selectors) {
         // the words' colour, then the screen with no word anywhere in their section: with such tight lines a price's
         // box reaches into the name above it
         const { ink, boxes } = await page.js(`(() => { const all = [...document.querySelectorAll('${selector}')].filter((e) => e.getClientRects().length);
@@ -572,11 +581,12 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
             for (let i = 0; i < d.length; i += 4) { const behind = light(d[i], d[i + 1], d[i + 2]);
               worst = Math.min(worst, (Math.max(words, behind) + 0.05) / (Math.min(words, behind) + 0.05)) } }
           done(worst) } catch (e) { fail(e) } }; img.src = 'data:image/png;base64,${data}' })`);
-        if (!(ratio >= 4.5)) low.push(`${width} ${selector}: ${ratio.toFixed(2)}`);
+        if (!(ratio >= 4.5)) low.push(`${width}${where ? ` ${where}` : ""} ${selector}: ${ratio.toFixed(2)}`);
         await page.js("document.querySelectorAll('section, section *').forEach((c) => c.style.removeProperty('color'))");
       }
     }
     assert.deepEqual(low, []);
+    await page.send("Emulation.clearDeviceMetricsOverride");
   });
 
   test("with reduced motion or ?still=1 nothing moves and the Mac window keeps its text", async () => {

@@ -81,7 +81,7 @@ html,body{margin:0}body{background:#0a0f1f;color:#fff;font:400 18px/1.5 Onest,-a
 .pv{background:linear-gradient(#141b3c,#0a0f1f 70%);padding:clamp(48px,7.4cqw,112px) 0}.op .pv h2{font-size:clamp(38px,6.6cqw,94px);font-weight:600;letter-spacing:-.055em;line-height:.95}.row{display:flex;align-items:flex-end;justify-content:space-between;gap:20px 40px;flex-wrap:wrap}
 .sw{display:flex;padding:4px;border-radius:28px;background:#ffffff17;font-weight:600;font-size:16px}.op .sw button{min-height:48px;padding:0 20px;border-radius:24px}.op .sw [aria-checked=true]{background:#f4f1ea;color:var(--ink)}
 .map{display:flex;gap:clamp(8px,1cqw,14px);margin-top:clamp(26px,3.6cqw,52px);min-height:clamp(300px,33cqw,470px)}.zn{border-radius:clamp(20px,2.4cqw,34px);padding:clamp(20px,2.8cqw,42px);display:flex;flex-direction:column;min-width:0;overflow:hidden}.zn h3{font-size:clamp(15px,1.35cqw,19px);font-weight:600}.zn ul{margin-top:auto}
-.here{flex:1 1 0;background:radial-gradient(70% 90% at 80% 112%,#efd3d4 0,#cf97a8 30%,#94628c 56%,#0000 100%),linear-gradient(#24306b,#5b5c97 72%,#a87a9b)}.here li{font-size:clamp(30px,5.4cqw,78px);font-weight:600;letter-spacing:-.05em;line-height:1.04}
+.here{flex:1 1 0;background:radial-gradient(70% var(--light,90%) at 80% 112%,#efd3d4 0,#cf97a8 30%,#94628c 56%,#0000 100%),linear-gradient(#24306b,#5b5c97 72%,#a87a9b)}.here li{font-size:clamp(30px,5.4cqw,78px);font-weight:600;letter-spacing:-.05em;line-height:1.04}
 .up{flex:0 0 0;width:0;height:0;padding-left:0;padding-right:0;opacity:0;visibility:hidden;background:#f4f1ea;color:var(--ink);transition:flex-basis .55s cubic-bezier(.2,.8,.2,1),opacity .3s}.cloud .up{height:auto;flex-basis:46%;padding:clamp(20px,2.8cqw,42px);opacity:1;visibility:visible}.up li{padding:clamp(10px,1.2cqw,17px) 0;border-top:1px solid #12151f26;font-size:clamp(14.5px,1.3cqw,18.5px);line-height:1.38;color:var(--soft);text-wrap:pretty}.up b{display:block;color:var(--ink);font-size:1.14em;letter-spacing:-.02em}.cloud .gone,.pv:not(.cloud) .only{display:none}.here .only,.cloud .here .kept,html:not(.js) .pv .here .kept{font-size:clamp(28px,4.4cqw,62px);text-wrap:balance}.cloud .here .kept,html:not(.js) .pv .here .kept{margin-top:.4em}
 .pv:not(.cloud) .map{gap:0}.aud{margin-top:clamp(26px,3cqw,44px);color:#c6cce0;font-size:16px;max-width:46em}
 @container (max-width:1040px){.go3{grid-template-columns:1fr;gap:22px}.bf{margin:0;width:min(420px,100%)}.af{margin:0 0 0 auto;width:min(420px,100%)}.op .af h3{margin-left:0}}
@@ -102,7 +102,10 @@ html,body{margin:0}body{background:#0a0f1f;color:#fff;font:400 18px/1.5 Onest,-a
 html:not(.js) .cur,html:not(.js) .sw{display:none}
 html:not(.js) .pv .gone{display:none}html:not(.js) .pv .only{display:list-item}
 /* beside the cloud the column is narrow and the words run over the picture's light: deeper colours there keep them at 3:1 */
-.cloud .here,html:not(.js) .pv .here{background:radial-gradient(70% 90% at 80% 112%,#ba999b 0,#b67388 30%,#95578c 56%,#0000 100%),linear-gradient(#24306b,#5b5c97 72%,#a87a9b)}
+.cloud .here,html:not(.js) .pv .here{background:radial-gradient(70% var(--light,90%) at 80% 112%,#ba999b 0,#b67388 30%,#95578c 56%,#0000 100%),linear-gradient(#24306b,#5b5c97 72%,#a87a9b)}
+/* from 601 px up the card's last line ran into the light, at 2.1:1: there, as on phones, the words stand higher, and the light is
+   flatter, so that the card grows little */
+@container (min-width:600.02px){.here{--light:55%;padding-bottom:clamp(64px,7cqw,104px)}.here h3{margin-bottom:clamp(12px,1.4cqw,20px)}}
 html:not(.js) .pv .map{gap:clamp(8px,1cqw,14px)}
 html:not(.js) .pv .up{display:flex;visibility:visible;opacity:1;height:auto;flex-basis:46%;padding:clamp(20px,2.8cqw,42px)}
 @container (max-width:600px){html:not(.js) .pv .up{flex:none;width:auto}}
