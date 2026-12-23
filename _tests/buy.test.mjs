@@ -96,6 +96,47 @@ describe("buy, sales open", { skip }, () => {
     assert.equal(await t.page.js("location.search"), "");
   });
 
+  test("a word file that doesn't load: the other language's is used, and lang says so", async () => {
+    await t.fresh({ session: SESSION, language: "es-ES" });
+    t.srv.state.noWords = ["es"];
+    await t.open("buy");
+    await t.sees(word("buy_for_account", { email: "name@example.com" }));
+    assert.equal(await t.page.js("document.documentElement.lang"), "en");
+    await t.sees("Start Pro now. I agree to the terms.");
+    await t.click(BOX);
+    await t.click(GO);
+    assert.ok(await t.page.until("location.host === 'checkout.stripe.test'", 5000));
+    assert.equal(t.calls("/billing/checkout")[0].body.consent.language, "en");
+  });
+
+  test("no word file at all: nothing is offered and no checkout can go out", async () => {
+    await t.fresh({ session: SESSION });
+    t.srv.state.noWords = ["en", "es"];
+    await t.open("buy");
+    assert.equal(await t.text(".card"), "Payments aren’t open right now. Nothing was charged.");
+    for (const selector of [GO, BOX, "[data-signin] button", "[data-buy-price]"]) assert.equal(await t.visible(selector), false, selector);
+    assert.doesNotMatch(await t.text("body"), /\[\[words:/);
+    await t.page.js("(() => { document.querySelector('#buy-consent').checked = true; document.querySelector('[data-buy-form]').requestSubmit(); })()");
+    await t.page.wait(150);
+    assert.deepEqual(t.calls(), []);
+    assert.deepEqual(t.stripePages, []);
+  });
+
+  for (const key of ["buy_conditions", "buy_box", "buy_box_terms"]) {
+    test(`a word file without ${key}: nothing is sold`, async () => {
+      const partial = await setup({ words: (lang, words) => Object.fromEntries(Object.entries(words).filter(([name]) => name !== key)) });
+      try {
+        await partial.fresh({ session: SESSION });
+        await partial.open("buy");
+        await partial.sees(word("buy_closed"));
+        assert.equal(await partial.visible(GO), false);
+        assert.deepEqual(partial.calls(), []);
+      } finally {
+        await partial.close();
+      }
+    });
+  }
+
   test("the price and currency are the server's: euros in Madrid, dollars in New York", async () => {
     await ready();
     assert.equal(await t.text("[data-buy-price]"), "€18");

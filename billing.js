@@ -15,7 +15,9 @@
  *   public by design: it only starts a sign-in. Withdrawing without sign-in
  *   sends no token at all.
  * - The words a buyer reads come from billing/words.en.json and
- *   words.es.json. Every price comes from the server.
+ *   words.es.json. A file that doesn't load gives way to the other language's;
+ *   with neither, the text in the HTML stays and /buy sells nothing. Every
+ *   price comes from the server.
  * - sales_open is the site's switch. While it is false no page starts a
  *   payment. The server has its own switch and refuses a checkout without it.
  * - Nothing here grants a plan. The webhook does, when Stripe confirms.
@@ -184,38 +186,58 @@
 
   const loaded = {};
 
-  async function loadWords(which) {
+  async function readWords(which) {
     if (!loaded[which]) {
       try {
         const response = await fetch(siteRoot() + "billing/words." + which + ".json", { credentials: "omit" });
-        if (!response.ok) return {};
+        if (!response.ok) return null;
         loaded[which] = await response.json();
       } catch (e) {
-        return {};
+        return null;
       }
     }
     return loaded[which];
   }
 
+  /** The words in `which`, else in the other language. With neither file, none. */
+  async function loadWords(which) {
+    for (const code of [which].concat(LANGS.filter((other) => other !== which))) {
+      const found = await readWords(code);
+      if (found) return { lang: code, words: found };
+    }
+    // The page as written in the HTML, which is English.
+    return { lang: "en", words: {} };
+  }
+
+  const haveWords = () => Object.keys(words).length > 0;
+
+  /** A word on an element. Without a word file, the HTML's own text stays. */
+  function label(node, key) {
+    if (haveWords()) node.textContent = t(key);
+  }
+
   /** Writes the fixed text of the page and runs what each part drew itself. */
   function redraw() {
-    all("[data-word]").forEach((node) => {
-      node.textContent = t(node.getAttribute("data-word"));
-    });
+    all("[data-word]").forEach((node) => label(node, node.getAttribute("data-word")));
+    all("[data-no-words]").forEach((node) => show(node, !haveWords()));
     const title = document.body.getAttribute("data-title-word");
-    if (title) document.title = t(title) + " · Ownflow";
+    if (title && haveWords()) document.title = t(title) + " · Ownflow";
     renderers.forEach((render) => render());
   }
 
+  let wanted = "";
+
   async function setLanguage(which) {
-    lang = which;
-    words = await loadWords(which);
-    if (lang !== which) return;
-    document.documentElement.lang = which;
+    wanted = which;
+    const found = await loadWords(which);
+    if (wanted !== which) return;
+    lang = found.lang;
+    words = found.words;
+    document.documentElement.lang = lang;
     // /buy has one button, for the other language: nothing there is "pressed".
     if (page !== "buy") {
       all("[data-lang]").forEach((button) => {
-        button.setAttribute("aria-pressed", String(button.getAttribute("data-lang") === which));
+        button.setAttribute("aria-pressed", String(button.getAttribute("data-lang") === lang));
       });
     }
     redraw();
@@ -1003,9 +1025,13 @@
       node.replaceChildren(parts[0], el("a", Object.assign({ "data-cta-id": ctaId(slot), text: linkText }, attrs)), parts.slice(1).join(""));
     }
 
+    // Without the conditions, the box's text and its link's, nothing is sold.
+    const hasConditions = () => ["buy_conditions", "buy_box", "buy_box_terms"].every((key) => typeof words[key] === "string");
+
     function draw() {
+      const shown = hasConditions() ? state.view : "closed";
       ["loading", "closed", "signed_out", "ready", "held", "checking", "failed"].forEach((view) => {
-        all('[data-buy-view="' + view + '"]').forEach((node) => show(node, state.view === view));
+        all('[data-buy-view="' + view + '"]').forEach((node) => show(node, shown === view));
       });
       one("[data-buy-account]").textContent = t("buy_for_account", { email: emailOf(state.session) });
       one("[data-buy-price]").textContent = state.offer ? formatPrice(state.offer.price, "narrowSymbol") : "";
@@ -1088,7 +1114,7 @@
     }
 
     async function checkout() {
-      if (opening || !state.offer || state.view !== "ready") return;
+      if (opening || !state.offer || state.view !== "ready" || !hasConditions()) return;
       if (!box.checked) {
         boxMissing(true);
         box.focus();
@@ -1152,7 +1178,7 @@
     panel = signInPanel(one("[data-signin]"), signedIn);
 
     return async function boot() {
-      if (!config.sales_open) {
+      if (!config.sales_open || !hasConditions()) {
         view("closed");
         return;
       }
@@ -1271,7 +1297,7 @@
       const box = one("[data-done-lines]");
       box.replaceChildren();
       const view = done ? doneView() : "";
-      show(one("[data-done-cancel]"), view === "late");
+      show(one("[data-done-cancel]"), view === "late" && haveWords());
       drawWho(view === "no_payment" ? state.session : null, signOutAndReload);
       if (!done) return;
       const received = { date: longDate(done.received_at), time: clockTime(done.received_at) };
@@ -1324,17 +1350,20 @@
       });
       const signedIn = !!state.session;
       all("[data-signed-out-only]").forEach((node) => show(node, !signedIn));
-      all("[data-signed-in-only]").forEach((node) => show(node, signedIn));
-      show(one("[data-withdraw-sign-in]"), !signedIn);
+      all("[data-signed-in-only]").forEach((node) => show(node, signedIn && haveWords()));
+      // The sign-in has no text of its own in the HTML; the form needs none of it.
+      show(one("[data-withdraw-sign-in]"), !signedIn && haveWords());
       show(signInBox, state.signInOpen);
       signInToggle.setAttribute("aria-expanded", String(state.signInOpen));
       inputs.account_email.required = !signedIn;
-      one("[data-withdraw-contract]").textContent = signedIn
-        ? t("withdraw_contract_value", { email: emailOf(state.session) })
-        : t("withdraw_contract_name");
-      title.textContent = titleText();
-      drawFirst();
-      drawKeep();
+      if (haveWords()) {
+        one("[data-withdraw-contract]").textContent = signedIn
+          ? t("withdraw_contract_value", { email: emailOf(state.session) })
+          : t("withdraw_contract_name");
+        title.textContent = titleText();
+        drawFirst();
+        drawKeep();
+      }
       drawDone();
       drawError();
     }
@@ -1392,7 +1421,7 @@
       if (email && !looksLikeEmail(email)) return fail("withdraw_email_wrong", "email");
       sending = true;
       setBusy(confirm, true);
-      confirm.textContent = t("withdraw_sending");
+      label(confirm, "withdraw_sending");
       state.error = "";
       drawError();
       const body = { name: name };
@@ -1431,7 +1460,7 @@
       } finally {
         sending = false;
         setBusy(confirm, false);
-        confirm.textContent = t("withdraw_confirm");
+        label(confirm, "withdraw_confirm");
       }
     }
 
@@ -1498,10 +1527,8 @@
   });
 
   (async function start() {
-    lang = pickLanguage();
-    words = await loadWords(lang);
     const boot = PAGES[page]();
-    await setLanguage(lang);
+    await setLanguage(pickLanguage());
     document.body.setAttribute("data-billing-ready", "");
     await boot();
   })();

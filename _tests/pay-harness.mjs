@@ -131,6 +131,8 @@ function freshState() {
     fail: {},
     delay: 0,
     withdrawals: new Set(),
+    /** Languages whose word file answers 404. */
+    noWords: [],
     withdraw: { state: "withdrawn", plan_ended: true, last_day: "2027-01-14", refund_by: "2027-01-20", money_returned: false },
   };
 }
@@ -225,7 +227,8 @@ export async function setup({ salesOpen = true, words = null } = {}) {
       let file = path.join(root, decodeURIComponent(url.pathname).replace(/^\/+/, "") || "index.html");
       if (!path.extname(file) && fs.existsSync(file + ".html")) file += ".html";
       srv.log.push({ method: req.method, path: url.pathname });
-      if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+      const gone = srv.state.noWords.some((lang) => url.pathname.endsWith(`/billing/words.${lang}.json`));
+      if (gone || !file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
         res.writeHead(404).end();
         return;
       }

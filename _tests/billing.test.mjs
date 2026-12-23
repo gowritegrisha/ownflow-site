@@ -104,6 +104,20 @@ describe("words and publishing", () => {
     assert.equal(WORDS.es.withdraw_confirm, "Confirmar desistimiento");
   });
 
+  test("the text written in the HTML is the English word file's", () => {
+    let checked = 0;
+    for (const file of pages) {
+      const html = fs.readFileSync(path.join(SITE, file), "utf8");
+      for (const [, , key, inner] of html.matchAll(/<(\w+)\b[^>]*\bdata-word="([a-z0-9_]+)"[^>]*>([\s\S]*?)<\/\1>/g)) {
+        const text = inner.replace(/<[^>]*>/g, "").trim();
+        if (!text) continue;
+        checked += 1;
+        assert.equal(text, WORDS.en[key], `${file} ${key}`);
+      }
+    }
+    assert.ok(checked > 20, `${checked} checked`);
+  });
+
   test("publish-ready fails while a mark is left", () => {
     const run = spawnSync(process.execPath, [path.join(SITE, "_tests/publish-ready.mjs")], { encoding: "utf8" });
     assert.equal(run.status, 1);

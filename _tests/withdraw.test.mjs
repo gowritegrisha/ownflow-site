@@ -267,6 +267,33 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
     await t.sees(word("withdraw_form_check"));
   });
 
+  test("no word file at all: the form keeps its labels and still sends the withdrawal", async () => {
+    await t.fresh();
+    t.srv.state.noWords = ["en", "es"];
+    await t.open("withdraw");
+    assert.equal(await t.text(TITLE), WORDS.en.withdraw_title);
+    assert.equal(await t.visible("[data-cta-id=withdraw-no_words_support]"), true);
+    assert.equal(await t.visible("[data-withdraw-sign-in-open]"), false);
+    await t.click(START);
+    for (const [selector, key] of [["[for=withdraw-name]", "withdraw_name_label"], ["[for=withdraw-account-email]", "withdraw_account_email_label"], ["[for=withdraw-email]", "withdraw_email_label"], ["[data-withdraw-back]", "withdraw_back"], ["[data-withdraw-contract]", "withdraw_contract_name"]]) {
+      assert.equal(await t.text(selector), WORDS.en[key], key);
+    }
+    await fill();
+    await t.click(CONFIRM);
+    await done();
+    assert.equal(t.calls("/billing/withdraw_form").length, 1);
+    assert.equal(await t.page.js(`document.querySelector('${CONFIRM}').textContent`), "Confirm withdrawal");
+  });
+
+  test("a word file that doesn't load: the other language's is used", async () => {
+    await t.fresh({ language: "es-ES" });
+    t.srv.state.noWords = ["es"];
+    await t.open("withdraw");
+    assert.equal(await t.page.js("document.documentElement.lang"), "en");
+    assert.equal(await t.text(START), "Withdraw from contract here");
+    assert.equal(await t.visible("[data-cta-id=withdraw-no_words_support]"), false);
+  });
+
   test("keyboard only, from the first step to the last page", async () => {
     await t.fresh();
     await t.open("withdraw");
