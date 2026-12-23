@@ -337,7 +337,7 @@ await Promise.all([1440, 768, 390].map(async w => {
     desks: [...document.querySelectorAll('.desk')].every(e => getComputedStyle(e).opacity === '1'),
     phone: [...document.querySelectorAll('.phone img')].map(e => getComputedStyle(e).visibility === 'visible' ? 1 : 0).join(''),
     animations: document.getAnimations().length,
-    controls: [...document.querySelectorAll('#hold, .stop, .again')].filter(e => e.offsetWidth).length,
+    controls: [...document.querySelectorAll('#hold, .stop')].filter(e => e.offsetWidth).length,
   }));
   ok(`${w} reduced motion shows every scene and nothing moves`, r.desks && r.animations === 0 && r.phone === '00001' && r.controls === 0, JSON.stringify(r));
   ok(`${w} reduced motion: the card shows its last state`, await row(p) === ADDED, await row(p));

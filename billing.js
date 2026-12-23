@@ -225,11 +225,11 @@
   }
 
   function accountHref() {
-    return siteRoot() + "account.html";
+    return siteRoot() + "account";
   }
 
   function pricingHref() {
-    return siteRoot() + "pricing.html";
+    return siteRoot() + "pricing";
   }
 
   // ---- Supabase sign-in ----------------------------------------------------

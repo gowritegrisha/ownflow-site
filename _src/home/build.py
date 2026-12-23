@@ -57,8 +57,12 @@ for built in (page, script):
     left = re.findall(r'\{\{\w+\}\}|\[\[[a-z]+ [^\]]+\]\]', built)
     assert not left, left
 
-# the pricing page: <!--@name--> takes _src/pricing/name.html
-pricing = re.sub(r'<!--@([\w-]+)-->', lambda m: read(m.group(1) + '.html', PRICING).rstrip('\n'), read('page.src.html', PRICING))
+# the pricing page: <!--@name--> takes _src/pricing/name.html, and so does one inside that file
+def include(text):
+    return re.sub(r'<!--@([\w-]+)-->', lambda m: include(read(m.group(1) + '.html', PRICING).rstrip('\n')), text)
+
+
+pricing = include(read('page.src.html', PRICING))
 left = re.findall(r'\{\{\w+\}\}|<!--@[\w-]+-->', pricing)
 assert not left, left
 

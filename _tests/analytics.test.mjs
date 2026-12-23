@@ -646,12 +646,12 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
         ],
         [
           "cta_click",
-          { cta_id: "download-header_download", link_url: `${base}/on/download.html` },
+          { cta_id: "download-header_download", link_url: `${base}/on/download` },
           { send_instantly: true },
         ],
         [
           "cta_click",
-          { cta_id: "download-footer_terms", link_url: `${base}/on/terms.html` },
+          { cta_id: "download-footer_terms", link_url: `${base}/on/terms` },
           { send_instantly: true },
         ],
       ]

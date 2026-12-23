@@ -28,7 +28,7 @@ const SOURCES = fs
   .map((name) => `_src/home/${name}`);
 const SITE = "https://ownflow.ai/";
 const RELEASES = "https://github.com/gowritegrisha/ownflow-releases/releases/latest";
-const MAIL = "mailto:?subject=Ownflow%20for%20Mac&body=https%3A%2F%2Fownflow.ai%2Fdownload.html";
+const MAIL = "mailto:?subject=Ownflow%20for%20Mac&body=https%3A%2F%2Fownflow.ai%2Fdownload";
 const SECTIONS = ["top", "jobs", "agents", "iphone", "price", "close"];
 const JOBS = ["dictation", "rewrite", "meetings", "ask", "done"];
 // every link, button and summary of the page, in the order it has in the markup
@@ -48,7 +48,6 @@ const CTA_IDS = [
   "jobs_ask",
   "jobs_done",
   "connect_ai_link",
-  "iphone_replay",
   "plan_free_download",
   "plan_free_send_link",
   "plan_compare",
@@ -157,9 +156,9 @@ describe("the home page's files", () => {
     const pages = ["account", "bot", "connect-ai", "download", "dpa", "legal", "meetings", "pricing", "privacy", "support", "terms", "billing/done"];
     let found = 0;
     for (const page of pages) {
-      for (const [, anchor] of read(`${page}.html`).matchAll(/href="(?:\.\.\/)?index\.html(?:#([\w-]+))?"/g)) {
+      for (const [, anchor] of read(`${page}.html`).matchAll(/href="(?:\.\.?\/)(?:#([\w-]+))?"/g)) {
         found += 1;
-        if (anchor) assert.ok(ids.has(anchor), `${page}.html -> index.html#${anchor}`);
+        if (anchor) assert.ok(ids.has(anchor), `${page}.html -> /#${anchor}`);
       }
     }
     assert.ok(found >= 30, `${found} links`);
@@ -183,12 +182,12 @@ describe("the home page's files", () => {
 
   test("the six funnel ids keep the order and the targets of the earlier pages", () => {
     const funnel = [
-      ["home-header_download", "download.html"],
-      ["home-hero_download", "download.html"],
+      ["home-header_download", "download"],
+      ["home-hero_download", "download"],
       ["home-meetings_link", "#meetings"],
-      ["home-connect_ai_link", "connect-ai.html"],
-      ["home-close_download", "download.html"],
-      ["home-pricing_link", "pricing.html"],
+      ["home-connect_ai_link", "connect-ai"],
+      ["home-close_download", "download"],
+      ["home-pricing_link", "pricing"],
     ];
     const names = funnel.map(([id]) => id);
     assert.deepEqual(
@@ -198,21 +197,21 @@ describe("the home page's files", () => {
   });
 
   test("the ways in and out: download, the Mac link by mail, Log in, Pricing, Pro, your AI, legal", () => {
-    assert.deepEqual(linksSaying("Download"), ["download.html"]);
-    assert.deepEqual(linksSaying("Download for Mac"), ["download.html", "download.html", "download.html"]);
-    assert.deepEqual(linksSaying("Log in"), ["account.html", "account.html"]);
-    assert.deepEqual(linksSaying("Compare plans"), ["pricing.html"]);
+    assert.deepEqual(linksSaying("Download"), ["download"]);
+    assert.deepEqual(linksSaying("Download for Mac"), ["download", "download", "download"]);
+    assert.deepEqual(linksSaying("Log in"), ["account", "account"]);
+    assert.deepEqual(linksSaying("Compare plans"), ["pricing"]);
     assert.deepEqual(linksSaying("Get the link"), [MAIL]);
     // "Send myself the Mac link" opens a mail with the download page's address, and collects nothing
     assert.deepEqual(linksSaying("Send myself the Mac link"), [MAIL, MAIL, MAIL]);
     for (const [label, target] of [
       ["Changelog", RELEASES],
-      ["Pricing", "pricing.html"],
-      ["Support", "support.html"],
-      ["Privacy", "privacy.html"],
-      ["Terms", "terms.html"],
-      ["Legal notice", "legal.html"],
-      ["Connect your AI", "connect-ai.html"],
+      ["Pricing", "pricing"],
+      ["Support", "support"],
+      ["Privacy", "privacy"],
+      ["Terms", "terms"],
+      ["Legal notice", "legal"],
+      ["Connect your AI", "connect-ai"],
     ])
       assert.deepEqual(linksSaying(label), [target], `${label} -> ${target}`);
     assert.deepEqual(linksSaying("Blog"), []);
@@ -259,11 +258,17 @@ describe("the home page's files", () => {
     ]);
   });
 
+  test("the call is Catch-up with Mira and Leo where it is named, and Shared folders as an email's subject", () => {
+    assert.doesNotMatch(html, /Shared folders pilot/);
+    assert.equal([...html.matchAll(/Catch-up with Mira and Leo/g)].length, 3, "the call's two cards and Notes ready");
+    assert.deepEqual([...new Set([...html.matchAll(/<dt>Subject:<\/dt><dd>([^<]*)<\/dd>/g)].map((m) => m[1]))], ["Shared folders"]);
+  });
+
   test("the Done scene shows Ownflow's own card after the call, and nothing has been sent", () => {
     const start = html.indexOf(">", html.indexOf('data-job="done"')) + 1;
     const scene = visible(html.slice(start, html.indexOf('<div class="pill" aria-hidden')));
     for (const line of [
-      "you promised three things.", "notes ready", "30 min", "shared folders pilot", "nothing is created until you click.",
+      "you promised three things.", "notes ready", "30 min", "catch-up with mira and leo", "nothing is created until you click.",
       "follow-up email", "to mira and leo", "open draft", "second pilot call", "fri, jan 15, 10:00 am", "created in your calendar",
       "add", "undo", "check old folder links", "fix moved folders", "linear, team pilot", "create", "open notes", "keep in tasks",
     ])
@@ -326,7 +331,7 @@ describe("the home page's files", () => {
   });
 
   test("the sitemap carries the date of this page", () => {
-    assert.match(read("sitemap.xml"), /<loc>https:\/\/ownflow\.ai\/<\/loc>\s*<lastmod>2026-12-22<\/lastmod>/);
+    assert.match(read("sitemap.xml"), /<loc>https:\/\/ownflow\.ai\/<\/loc>\s*<lastmod>2026-12-23<\/lastmod>/);
   });
 
   test("the three files weigh 70,000 bytes or less, gzipped", () => {
@@ -346,7 +351,9 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
 
   before(async () => {
     server = http.createServer((req, res) => {
-      const name = decodeURIComponent(new URL(req.url, "http://x").pathname).slice(1) || "index.html";
+      let name = decodeURIComponent(new URL(req.url, "http://x").pathname).slice(1) || "index.html";
+      // As GitHub Pages does, /pricing serves pricing.html.
+      if (!path.extname(name) && fs.existsSync(path.join(ROOT, `${name}.html`))) name += ".html";
       const file = path.join(ROOT, path.normalize(`/${name}`));
       if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return res.writeHead(404).end();
       res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream" });
@@ -641,10 +648,6 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     assert.equal(await phoneFrame(), 4);
     await page.wait(2500);
     assert.equal(await phoneFrame(), 4, "no timer moves it");
-    // "Show me again" is the visitor's own request and plays once, even while the rest is paused
-    await press("#again");
-    assert.equal(await phoneFrame(), 0);
-    assert.ok(await page.until("document.querySelector('.phone img:last-child').classList.contains('on')", 7000), "it ends on the last screen");
     await page.send("Emulation.clearDeviceMetricsOverride");
   });
 
@@ -668,19 +671,19 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
 
   test("every way out of the page opens its page", async () => {
     const ways = [
-      ["header_download", "/download.html"],
-      ["hero_download", "/download.html"],
-      ["plan_free_download", "/download.html"],
-      ["close_download", "/download.html"],
-      ["header_log_in", "/account.html"],
-      ["footer_log_in", "/account.html"],
-      ["plan_compare", "/pricing.html"],
-      ["pricing_link", "/pricing.html"],
-      ["connect_ai_link", "/connect-ai.html"],
-      ["footer_support", "/support.html"],
-      ["footer_privacy", "/privacy.html"],
-      ["footer_terms", "/terms.html"],
-      ["footer_legal", "/legal.html"],
+      ["header_download", "/download"],
+      ["hero_download", "/download"],
+      ["plan_free_download", "/download"],
+      ["close_download", "/download"],
+      ["header_log_in", "/account"],
+      ["footer_log_in", "/account"],
+      ["plan_compare", "/pricing"],
+      ["pricing_link", "/pricing"],
+      ["connect_ai_link", "/connect-ai"],
+      ["footer_support", "/support"],
+      ["footer_privacy", "/privacy"],
+      ["footer_terms", "/terms"],
+      ["footer_legal", "/legal"],
     ];
     await offline(async () => {
       for (const [slot, pathname] of ways) {
@@ -694,16 +697,16 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
 
   test("on a phone the buttons send the Mac link by mail, on a computer they download", async () => {
     const shown = () => page.js(`[...document.querySelectorAll('.btn')].filter((e) => e.offsetWidth).map((e) => [e.textContent.trim(), e.getAttribute('href')])`);
-    const pro = ["Compare plans", "pricing.html"];
+    const pro = ["Compare plans", "pricing"];
     const link = ["Send myself the Mac link", MAIL];
-    const download = ["Download for Mac", "download.html"];
+    const download = ["Download for Mac", "download"];
     for (const width of [390, 600]) {
       await answered("/", { width, height: 844 });
       assert.deepEqual(await shown(), [["Get the link", MAIL], link, link, pro, link], `${width}`);
     }
     for (const width of [601, 1440]) {
       await answered("/", { width, height: 900 });
-      assert.deepEqual(await shown(), [["Download", "download.html"], download, download, pro, download], `${width}`);
+      assert.deepEqual(await shown(), [["Download", "download"], download, download, pro, download], `${width}`);
     }
     await page.send("Emulation.clearDeviceMetricsOverride");
   });
@@ -713,18 +716,18 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     await offline(async () => {
       await answered("/");
       for (const name of pages) {
-        for (const [selector, hash] of [["a.mark", ""], ["nav a[href$='index.html#dictation']", "#dictation"]]) {
+        for (const [selector, hash] of [["a.mark", ""], ["nav a[href$='/#dictation']", "#dictation"]]) {
           await page.open(`${base}/${name}.html`);
           const at = await arrive(() => page.js(`document.querySelector(${JSON.stringify(selector)}).click()`));
-          assert.equal(at.path, "/index.html", `${name}: ${selector}`);
+          assert.equal(at.path, "/", `${name}: ${selector}`);
           assert.equal(at.hash, hash, `${name}: ${selector}`);
           if (hash) assert.ok(await page.until("[...document.querySelectorAll('.desk')][0].classList.contains('on')", 6000), `${name}: the scene is open`);
         }
       }
-      for (const [selector, hash] of [[".site-header a.logo", ""], [".site-header a[href='index.html#jobs']", "#jobs"]]) {
+      for (const [selector, hash] of [[".site-header a.logo", ""], [".site-header a[href='./#jobs']", "#jobs"]]) {
         await page.open(`${base}/pricing.html`);
         const at = await arrive(() => page.js(`document.querySelector(${JSON.stringify(selector)}).click()`));
-        assert.deepEqual([at.path, at.hash], ["/index.html", hash], `pricing: ${selector}`);
+        assert.deepEqual([at.path, at.hash], ["/", hash], `pricing: ${selector}`);
       }
     });
   });
@@ -887,14 +890,13 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     }
   });
 
-  test("the phone plays five screens when it comes into view, and Show me again plays them again", async () => {
+  test("the phone plays five screens once when it comes into view, with no button to play it again", async () => {
     await answered("/");
     assert.equal(await phoneFrame(), 0);
     await page.js("document.querySelector('#phone').scrollIntoView({ block: 'center', behavior: 'instant' })");
     assert.ok(await page.until("document.querySelector('.phone img:last-child').classList.contains('on')", 8000), "the last screen");
-    await press("#again");
-    assert.equal(await phoneFrame(), 0, "it starts over");
-    assert.ok(await page.until("document.querySelector('.phone img:last-child').classList.contains('on')", 8000));
+    assert.equal(await page.js("document.querySelector('#again, .again')"), null);
+    assert.ok(!(await page.js("document.querySelector('#iphone').textContent")).includes("Show me again"));
     await page.send("Emulation.clearDeviceMetricsOverride");
   });
 
@@ -912,7 +914,7 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
           faded: [...document.querySelectorAll('.desk .wl span, .desk .wd span, .desk .oc, .desk .d, .desk .nt li, .orb span')].filter((e) => getComputedStyle(e).opacity !== '1').length,
           added: ['.z', '.o', '.cur'].map((s) => [...document.querySelectorAll('.nt ' + s)].map((e) => getComputedStyle(e).opacity).join('')).join(),
           phone:[...document.querySelectorAll('.phone img')].map((i) => shown(i)),
-          controls: [...document.querySelectorAll('#hold, .stop, .again')].filter((e) => e.offsetWidth).length,
+          controls: [...document.querySelectorAll('#hold, .stop')].filter((e) => e.offsetWidth).length,
         };
       })()`);
     const want = { js: false, desks: ["1", "1", "1", "1", "1"], stacked: true, faded: 0, added: "11,00,0", phone:[false, false, false, false, true], controls: 0 };

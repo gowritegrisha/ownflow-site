@@ -66,7 +66,7 @@
 
   // Without JavaScript both open the download page. With payments on, this part goes and "Get Pro" becomes
   // data-checkout="pro" for billing.js.
-  const download = (plan) => '<a href="download.html" data-cta-id="pricing-' + plan + '_note_download">Download for Mac</a>';
+  const download = (plan) => '<a href="download" data-cta-id="pricing-' + plan + '_note_download">Download for Mac</a>';
   const write = '<a href="mailto:support@ownflow.ai?subject=Ownflow%20Max" data-cta-id="pricing-max_note_write">write to us about Max</a>';
   const NOTE = {
     pro: "Payments aren’t open yet, so nothing is charged. " + download("pro") + " and start free.",
