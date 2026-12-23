@@ -140,6 +140,30 @@ describe("with sales closed (the site as it is)", { skip }, () => {
     assert.deepEqual(t.calls("/billing/checkout"), []);
     assert.deepEqual(t.page.problems, []);
   });
+
+  const INVOICE = "https://invoice.stripe.test/i/1";
+  const NO_LINK = `document.querySelectorAll('a[href="${INVOICE}"]').length`;
+
+  test("account: an open invoice has no link to pay it", async () => {
+    for (const status of ["incomplete", "past_due"]) {
+      await t.fresh({ session: SESSION });
+      t.srv.state.sub = { ...PRO, status, pending_payment_url: INVOICE };
+      await t.open("account");
+      await t.sees(word("payments_closed"));
+      assert.equal(await t.page.js(NO_LINK), 0, status);
+      assert.ok(!(await t.text("main")).includes(word("account_open_invoice")), status);
+    }
+  });
+
+  test("done: an unconfirmed payment gets no link, and the page says payments aren't open", async () => {
+    await t.fresh({ session: SESSION });
+    t.srv.state.sub = { ...PRO, status: "incomplete", pending_payment_url: INVOICE };
+    await t.open("billing/done");
+    await t.sees(word("still_checking"));
+    await t.sees(word("payments_closed"));
+    assert.equal(await t.page.js(NO_LINK), 0);
+    assert.ok(!(await t.text("main")).includes(word("done_confirm_link")));
+  });
 });
 
 describe("account and done", { skip }, () => {

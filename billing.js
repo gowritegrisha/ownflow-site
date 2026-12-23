@@ -734,7 +734,8 @@
         planBox.appendChild(line(t("account_paused")));
       }
 
-      if (sub.pending_payment_url) {
+      // With sales closed, no page leads to a payment, an open invoice included.
+      if (config.sales_open && sub.pending_payment_url) {
         planBox.appendChild(line(t("account_open_invoice")));
         actions.appendChild(
           el("a", { class: "btn btn-secondary", href: sub.pending_payment_url, rel: "noopener", "data-cta-id": ctaId("pay_invoice"), "data-cta-private": "", text: t("account_pay_invoice") })
@@ -925,7 +926,7 @@
           return;
         }
         if (sub && sub.status === "incomplete" && sub.pending_payment_url) {
-          set("confirm", sub);
+          set(config.sales_open ? "confirm" : "still", sub);
           return;
         }
         if (Date.now() - start >= CONFIRM_WAIT_MS) {
@@ -939,6 +940,7 @@
     renderers.push(draw);
 
     return async function boot() {
+      show(one("[data-done-closed]"), !config.sales_open);
       session = await startingSession();
       if (!session) {
         set("sign_in");
