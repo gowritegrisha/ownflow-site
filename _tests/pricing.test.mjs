@@ -155,7 +155,7 @@ describe("the pricing page's files", () => {
     assert.equal(meta("og:image"), `${SITE}og-word.png`);
     assert.equal(meta("twitter:image"), `${SITE}og-word.png`);
     for (const name of ["og:description", "twitter:description"]) assert.equal(meta(name), meta("description"), name);
-    assert.match(read("sitemap.xml"), /<loc>https:\/\/ownflow\.ai\/pricing\.html<\/loc>\s*<lastmod>2026-12-22<\/lastmod>/);
+    assert.match(read("sitemap.xml"), /<loc>https:\/\/ownflow\.ai\/pricing\.html<\/loc>\s*<lastmod>2026-12-23<\/lastmod>/);
   });
 
   test("llms.txt and llms-full.txt name the three plans, in lines of the page", () => {

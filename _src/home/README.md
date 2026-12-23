@@ -4,7 +4,7 @@
 
 Jekyll doesn't publish folders that start with `_`, so nothing here is served.
 
-The page is "Just say the word": a hero with one dictation pill, five jobs (say it, fix it, catch it, ask it, done) where the scroll position picks the scene, the apps the agents act in, the iPhone keyboard, the plans and four questions, and a closing line.
+The page is "Just say the word": a hero with one dictation pill, five jobs (say it, fix it, catch it, ask it, done) where the scroll position picks the scene, the ring of apps, the iPhone keyboard, the plans and four questions, and a closing line.
 
 ## Files
 
@@ -30,7 +30,7 @@ The pricing page's files, in `_src/pricing/`:
 | `page.src.html` | The page. `<!--@name-->` takes `name.html` from the same folder. |
 | `free.html` | Free: dictation on the Mac, and on iPhone. |
 | `write.html` | Write, with the text of each Rewrite style on its button (`data-out`). |
-| `know.html` | Know: connected apps and a question. |
+| `know.html` | Know: agents that read your calls, and a question. |
 | `json-ld.html` | The structured data. |
 | `pricing.css` | Becomes `pricing-v2.css`. |
 | `pricing.js` | Becomes `pricing-v2.js`: the currency switch, the two paid buttons while payments are off, and the pictures. |

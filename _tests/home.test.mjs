@@ -230,7 +230,7 @@ describe("the home page's files", () => {
     const title = html.match(/<title>([^<]*)<\/title>/)[1];
     assert.equal(title, "Ownflow. Just say the word");
     const description = meta("name", "description");
-    assert.equal(description, "One app that types for you, takes notes on your calls and gets the next steps done.");
+    assert.equal(description, "One app that types for you, takes notes on your calls and writes the follow-up.");
     assert.equal(tags.find((t) => t.name === "link" && t.attrs.rel === "canonical").attrs.href, SITE);
     for (const value of [meta("property", "og:title"), meta("name", "twitter:title")]) assert.equal(value, title);
     for (const value of [meta("property", "og:description"), meta("name", "twitter:description")]) assert.equal(value, description);
@@ -263,14 +263,16 @@ describe("the home page's files", () => {
     const start = html.indexOf(">", html.indexOf('data-job="done"')) + 1;
     const scene = visible(html.slice(start, html.indexOf('<div class="pill" aria-hidden')));
     for (const line of [
-      "you promised three things.", "notes ready", "30 min", "shared folders pilot", "nothing is created until you click.",
-      "follow-up email", "to mira and leo", "open draft", "second pilot call", "fri, jan 15, 10:00 am", "created in your calendar",
-      "add", "undo", "check old folder links", "fix moved folders", "linear, team pilot", "create", "open notes", "keep in tasks",
+      "you promised two things.", "notes ready", "30 min", "shared folders pilot", "nothing is sent until you press send.",
+      "follow-up email", "opens in mail", "open draft", "send the plan", "you promised, today", "done",
+      "ask the five teams", "you promised, this week", "open notes", "keep in tasks",
     ])
       assert.ok(scene.includes(line), `"${line}" is not in the scene`);
     assert.ok(visible(html).includes("what you promised, ready when you hang up. you look, then click."));
     assert.match(html, /<span class="rd">Nothing sent yet<\/span>/);
-    assert.match(html, /aria-label="You promised three things on the call\. The Ownflow card after the call, Notes ready: a follow-up email, an event and two tickets\. A click on Add puts the call into the calendar\."/);
+    assert.match(html, /aria-label="You promised two things on the call\. The Ownflow card after the call, Notes ready: a follow-up email and your two promises as next steps\."/);
+    // the card makes no event and no ticket
+    assert.doesNotMatch(scene, /calendar|linear|ticket/);
     // the drawn cards of other apps are gone
     assert.doesNotMatch(html, /class="(apps|ap [gbv])"|Do all three|3 things ready|Draft ready|Time found|Mira and Leo are free/);
   });
@@ -326,7 +328,7 @@ describe("the home page's files", () => {
   });
 
   test("the sitemap carries the date of this page", () => {
-    assert.match(read("sitemap.xml"), /<loc>https:\/\/ownflow\.ai\/<\/loc>\s*<lastmod>2026-12-22<\/lastmod>/);
+    assert.match(read("sitemap.xml"), /<loc>https:\/\/ownflow\.ai\/<\/loc>\s*<lastmod>2026-12-23<\/lastmod>/);
   });
 
   test("the three files weigh 70,000 bytes or less, gzipped", () => {
@@ -391,12 +393,11 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
   };
   const opened = () => page.js(`[...document.querySelectorAll('.desk')].findIndex((d) => d.classList.contains('on'))`);
   const running = () => page.js(`document.getAnimations().filter((a) => a.playState === 'running').length`);
-  // The calendar row of the "Done." card: what shows before the click, what shows after it, and the pointer.
-  const card = () =>
-    page.js(`(() => { const o = (s) => [...document.querySelectorAll('.nt ' + s)].map((e) => +getComputedStyle(e).opacity);
-      return { before: o('.o'), after: o('.z'), pointer: o('.cur') } })()`);
-  const NOT_ADDED = { before: [1, 1], after: [0, 0], pointer: [0] };
-  const ADDED = { before: [0, 0], after: [1, 1], pointer: [0] };
+  // The pointer of the "Done." card: how much of it shows, and whether its tip is on the button before it.
+  const pointer = () =>
+    page.js(`(() => { const c = document.querySelector('.nt .cur'), r = c.getBoundingClientRect(), b = c.previousElementSibling.getBoundingClientRect();
+      return { seen: +getComputedStyle(c).opacity, on: r.left >= b.left && r.left <= b.right && r.top >= b.top && r.top <= b.bottom,
+        button: c.previousElementSibling.textContent } })()`);
   const phoneFrame =() => page.js(`[...document.querySelectorAll('.phone img')].findIndex((i) => i.classList.contains('on'))`);
   // Where the scenes stand one below the other, the browser's own jump has to land on the scene, so a job's anchor
   // stands where its scene does. A script that scrolled on load lost that race, and the visitor saw the top of the jobs.
@@ -615,7 +616,7 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
       assert.equal(rest.faded, 0, `scene ${n}: nothing is left out`);
       assert.equal(await running(), 0, `scene ${n}: nothing runs`);
     }
-    assert.deepEqual(await card(), ADDED, "the card stands on its last state");
+    assert.equal((await pointer()).seen, 0, "the card stands on its last state, with no pointer");
     await page.js("document.querySelector('#phone').scrollIntoView({ block: 'center', behavior: 'instant' })");
     await page.wait(1800);
     assert.equal(await phoneFrame(), 4, "the phone stands on its last screen");
@@ -816,15 +817,17 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     await page.send("Emulation.clearDeviceMetricsOverride");
   });
 
-  test("the Done card offers Add first, and then says the call is in the calendar", async () => {
+  test("the Done card brings in its three rows, and then the pointer goes to Open draft", async () => {
     await answered("/");
     await scene(4);
     assert.ok(await page.until("document.querySelector('[data-job=done]').classList.contains('on')"));
     await page.wait(500);
-    assert.deepEqual(await card(), NOT_ADDED, "while the promises light up");
-    assert.ok(await page.until("getComputedStyle(document.querySelector('.nt .bt.z')).opacity === '1'", 10000), "after the click");
-    await page.wait(1200);
-    assert.deepEqual(await card(), ADDED);
+    assert.equal((await pointer()).seen, 0, "no pointer while the promises light up");
+    assert.ok(await page.until(`(() => { const c = document.querySelector('.nt .cur'), r = c.getBoundingClientRect(), b = c.previousElementSibling.getBoundingClientRect();
+      return getComputedStyle(c).opacity === '1' && r.left >= b.left && r.left <= b.right && r.top >= b.top && r.top <= b.bottom })()`, 10000), "it reaches the button");
+    assert.equal((await pointer()).button, "Open draft");
+    assert.deepEqual(await page.js("[...document.querySelectorAll('.nt li')].map((e) => getComputedStyle(e).opacity)"), ["1", "1", "1"]);
+    assert.ok(await page.until("getComputedStyle(document.querySelector('.nt .cur')).opacity === '0'", 5000), "and leaves");
     await page.send("Emulation.clearDeviceMetricsOverride");
     assert.deepEqual(page.problems, []);
   });
@@ -910,12 +913,12 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
           desks: desks.map((d) => getComputedStyle(d).opacity),
           stacked: desks.every((d, n) => n === 0 || d.getBoundingClientRect().top >= desks[n - 1].getBoundingClientRect().bottom),
           faded: [...document.querySelectorAll('.desk .wl span, .desk .wd span, .desk .oc, .desk .d, .desk .nt li, .orb span')].filter((e) => getComputedStyle(e).opacity !== '1').length,
-          added: ['.z', '.o', '.cur'].map((s) => [...document.querySelectorAll('.nt ' + s)].map((e) => getComputedStyle(e).opacity).join('')).join(),
+          pointer: getComputedStyle(document.querySelector('.nt .cur')).opacity,
           phone:[...document.querySelectorAll('.phone img')].map((i) => shown(i)),
           controls: [...document.querySelectorAll('#hold, .stop, .again')].filter((e) => e.offsetWidth).length,
         };
       })()`);
-    const want = { js: false, desks: ["1", "1", "1", "1", "1"], stacked: true, faded: 0, added: "11,00,0", phone:[false, false, false, false, true], controls: 0 };
+    const want = { js: false, desks: ["1", "1", "1", "1", "1"], stacked: true, faded: 0, pointer: "0", phone:[false, false, false, false, true], controls: 0 };
     await page.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     await clear();
     await page.send("Emulation.setScriptExecutionDisabled", { value: true });

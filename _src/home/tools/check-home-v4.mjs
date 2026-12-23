@@ -69,9 +69,8 @@ const seam = async p => {
     img.src = 'data:image/png;base64,' + data;
   }), [data, edge]);
 };
-// The "Done." card: does the calendar row show what is there before the click, or what is there after it
-const row = p => p.evaluate(() => ['.o', '.z', '.cur'].map(s => [...document.querySelectorAll('.nt ' + s)].map(e => getComputedStyle(e).opacity).join('')).join());
-const ADDED = '00,11,0';
+// The pointer of the "Done." card: how much of it shows
+const pointer = p => p.evaluate(() => getComputedStyle(document.querySelector('.nt .cur')).opacity);
 // The card stands beside or below the quote, inside its scene, and none of its text runs out of its box
 const apart = p => p.evaluate(() => {
   const d = document.querySelector('[data-job=done]'), b = e => e.getBoundingClientRect(), t = b(d.querySelector('.nt')), q = b(d.querySelector('.said')), k = b(d);
@@ -121,7 +120,7 @@ await Promise.all(SIZES.map(async ([w, h]) => {
     if (k === 4) {
       const c = await apart(p);
       ok(`${size} the card does not cover the quote and nothing is cut off`, fits(c), JSON.stringify(c));
-      ok(`${size} paused: the card stands on its last state`, await row(p) === ADDED, await row(p));
+      ok(`${size} paused: no pointer on the card`, await pointer(p) === '0', await pointer(p));
     }
     ok(`${size} stage fits the screen ${k}`, s.low && s.top, JSON.stringify(s));
     await shot(p, `scene${k}-${size}`);
@@ -291,16 +290,19 @@ await Promise.all([[1497, 900], [2400, 1300], [1920, 1080], [1280, 720], [1440, 
   await p.context().close();
 }));
 
-// The "Done." scene plays once it is scrolled to: the row offers Add, the pointer clicks it, and the call is in the calendar
+// The "Done." scene plays once it is scrolled to: the rows come in, the pointer goes to "Open draft" and leaves
 await Promise.all([[1440, 900], [390, 844]].map(async ([w, h]) => {
   const p = await page(w, h);
   await toScene(p, 4);
   await p.waitForTimeout(1200);
-  const before = await row(p);
-  ok(`${w}x${h} the card offers Add first`, before === '11,00,0', before);
-  await p.waitForTimeout(6000);
-  const after = await row(p);
-  ok(`${w}x${h} then the call is in the calendar`, after === ADDED, after);
+  ok(`${w}x${h} no pointer while the promises light up`, await pointer(p) === '0', await pointer(p));
+  const reached = await p.waitForFunction(() => {
+    const c = document.querySelector('.nt .cur'), r = c.getBoundingClientRect(), b = c.previousElementSibling.getBoundingClientRect();
+    return getComputedStyle(c).opacity === '1' && r.left >= b.left && r.left <= b.right && r.top >= b.top && r.top <= b.bottom;
+  }, null, { timeout: 9000 }).then(() => true, () => false);
+  ok(`${w}x${h} then the pointer is on Open draft`, reached);
+  await p.waitForTimeout(2500);
+  ok(`${w}x${h} and it leaves`, await pointer(p) === '0', await pointer(p));
   await shot(p, `done-${w}x${h}`);
   await p.context().close();
 }));
@@ -340,7 +342,7 @@ await Promise.all([1440, 768, 390].map(async w => {
     controls: [...document.querySelectorAll('#hold, .stop, .again')].filter(e => e.offsetWidth).length,
   }));
   ok(`${w} reduced motion shows every scene and nothing moves`, r.desks && r.animations === 0 && r.phone === '00001' && r.controls === 0, JSON.stringify(r));
-  ok(`${w} reduced motion: the card shows its last state`, await row(p) === ADDED, await row(p));
+  ok(`${w} reduced motion: no pointer on the card`, await pointer(p) === '0', await pointer(p));
   // scroll through once, so that pictures that load on the way are there
   const H = await p.evaluate(() => document.documentElement.scrollHeight);
   for (let y = 0; y < H; y += 500) { await p.evaluate(y => scrollTo({ top: y, behavior: 'instant' }), y); await p.waitForTimeout(80); }
@@ -352,7 +354,7 @@ await Promise.all([1440, 768, 390].map(async w => {
 {
   const p = await page(1440, 900, { javaScriptEnabled: false });
   ok('without JavaScript the scenes are visible', await p.locator('[data-job=done] .nt').isVisible());
-  ok('without JavaScript the card shows its last state', await row(p) === ADDED, await row(p));
+  ok('without JavaScript: no pointer on the card', await pointer(p) === '0', await pointer(p));
   await shot(p, 'nojs-1440', true);
   await p.context().close();
 }

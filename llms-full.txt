@@ -8,7 +8,7 @@ Source: https://ownflow.ai/
 
 # Just say the word
 
-One app that types for you, takes notes on your calls and gets the next steps done. Dictation is free on your Mac. No account. Mac with Apple silicon, macOS 14.4 or later.
+One app that types for you, takes notes on your calls and writes the follow-up. Dictation is free on your Mac. No account. Mac with Apple silicon, macOS 14.4 or later.
 
 [Download for Mac](https://ownflow.ai/download.html)
 
