@@ -249,6 +249,18 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
     assert.equal(t.calls()[0].body.email, "copy@example.com");
   });
 
+  test("a refused address marks the field it came from", async () => {
+    for (const [email, field] of [["", "withdraw-account-email"], ["copy@example.com", "withdraw-email"]]) {
+      await second();
+      t.srv.state.fail["POST /billing/withdraw_form"] = { status: 400, code: "bad_request", message: "Invalid email" };
+      await fill({ email });
+      await t.click(CONFIRM);
+      await t.sees(word("withdraw_email_wrong"));
+      assert.equal(await t.page.js("document.activeElement.id"), field);
+      assert.equal(await t.page.js(`document.querySelector('#${field}').getAttribute('aria-invalid')`), "true");
+    }
+  });
+
   test("a sign-in the server no longer takes: the open form, already filled", async () => {
     await second({ session: SESSION });
     t.srv.state.fail["POST /billing/withdraw"] = { status: 401, code: "unauthorized" };

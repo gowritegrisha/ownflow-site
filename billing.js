@@ -1462,7 +1462,8 @@
         } else if (e.status === 400 && /name/i.test(e.message)) {
           fail("withdraw_name_wrong", "name");
         } else if (e.status === 400 && /email/i.test(e.message)) {
-          fail("withdraw_email_wrong", "email");
+          // With no address of its own for the confirmation, the refused one is the account's.
+          fail("withdraw_email_wrong", !signedIn && !email ? "account_email" : "email");
         } else {
           fail("withdraw_unreached");
         }
