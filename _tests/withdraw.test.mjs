@@ -171,7 +171,6 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
       word("withdraw_form_check"),
       word("withdraw_form_refund", { account_email: "(typed)" }),
       word("withdraw_form_plan"),
-      word("withdraw_done_email", { email: "(typed)" }),
     ]) assert.ok(pages[0].includes(part), pages[0]);
   });
 
@@ -186,12 +185,37 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
     assert.ok(text.includes(word("withdraw_done_title")));
     assert.ok(text.includes(word("withdraw_done_plan_ended")));
     assert.ok(text.includes(word("withdraw_done_refund_by", { amount: "€18", date: "20 January 2027" })), text);
-    assert.ok(text.includes(word("withdraw_done_email", { email: "name@example.com" })), text);
-    // Only the confirmation is said to be sent: never the money.
-    assert.doesNotMatch(text.replace(word("withdraw_done_email", { email: "name@example.com" }), ""), /\bsent\b|refunded/i);
+    assert.doesNotMatch(text, /\bsent\b|refunded/i);
     assert.deepEqual(t.calls("/billing/withdraw")[0].body, { name: "Ana Example", language: "en", email: "name@example.com" });
     assert.equal(t.calls("/billing/withdraw")[0].auth, "Bearer stub-token");
     assert.equal(t.calls("/billing/withdraw_form").length, 0);
+  });
+
+  // The server's answer doesn't say that an email goes out, and none does while
+  // the sale switch, a seller setting or the Resend key is missing.
+  test("the last page never says an email was sent, after either call, in both languages", async () => {
+    for (const language of ["en-GB", "es-ES"]) {
+      for (const session of [null, SESSION]) {
+        await second({ session, language });
+        if (!session) await fill();
+        await t.click(CONFIRM);
+        const text = await done();
+        const who = `${language} ${session ? "signed in" : "form"}`;
+        assert.equal(await drawn('[data-line="withdraw_done_email"]'), false, `${who}: ${text}`);
+        assert.equal(await drawn('[data-line="withdraw_done_keep"]'), false, `${who}: ${text}`);
+        assert.doesNotMatch(text, /sent a confirmation|enviado una confirmación|keep it|guárdala/i, who);
+      }
+    }
+  });
+
+  test("the terms link in the footer follows the page's language", async () => {
+    const href = () => t.page.js("document.querySelector('[data-cta-id=withdraw-footer_terms]').getAttribute('href')");
+    await t.fresh({ language: "es-ES" });
+    await t.open("withdraw");
+    assert.equal(await href(), "terms#es");
+    await t.click("[data-lang=en]");
+    assert.ok(await t.page.until("document.documentElement.lang === 'en'"));
+    assert.equal(await href(), "terms");
   });
 
   test("pressed twice: one request while the first runs, and later the page says it was already there", async () => {

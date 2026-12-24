@@ -8,8 +8,10 @@
 
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { CHROME, HAVE_CHROME } from "./chrome.mjs";
-import { PRO, SESSION, setup, word } from "./pay-harness.mjs";
+import { PRO, SESSION, SITE, setup, word } from "./pay-harness.mjs";
 
 const GO = "[data-buy-continue]";
 const BOX = "#buy-consent";
@@ -362,6 +364,17 @@ describe("buy, sales open", { skip }, () => {
     await t.click("[data-cta-id=buy-verify_code]");
     await t.sees(word("buy_for_account", { email: "other@example.com" }));
     assert.equal(await t.page.js("document.querySelector('#buy-consent').checked"), false);
+  });
+
+  test("the terms links follow the page's language: Spanish opens the Spanish terms", async () => {
+    const hrefs = () =>
+      t.page.js("['buy-terms', 'buy-footer_terms'].map((id) => document.querySelector(`[data-cta-id=${id}]`).getAttribute('href'))");
+    await ready({ language: "es-ES" });
+    assert.deepEqual(await hrefs(), ["terms#es", "terms#es"]);
+    await t.click(".lang button");
+    assert.ok(await t.page.until("document.documentElement.lang === 'en'"));
+    assert.deepEqual(await hrefs(), ["terms", "terms"]);
+    assert.match(fs.readFileSync(path.join(SITE, "terms.html"), "utf8"), /<article lang="es" id="es">/, "the anchor is there");
   });
 
   test("the one language button turns the page to Spanish, keeps the choice and leaves the box", async () => {

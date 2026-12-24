@@ -216,10 +216,14 @@
     if (haveWords()) node.textContent = t(key);
   }
 
+  /** terms.html has the Spanish below the English. */
+  const termsHref = () => (lang === "es" ? "terms#es" : "terms");
+
   /** Writes the fixed text of the page and runs what each part drew itself. */
   function redraw() {
     all("[data-word]").forEach((node) => label(node, node.getAttribute("data-word")));
     all("[data-no-words]").forEach((node) => show(node, !haveWords()));
+    all("[data-terms-link]").forEach((node) => node.setAttribute("href", termsHref()));
     const title = document.body.getAttribute("data-title-word");
     if (title && haveWords()) document.title = t(title) + " · Ownflow";
     renderers.forEach((render) => render());
@@ -893,11 +897,12 @@
       if (state.view === "on") {
         const price = formatPrice(state.price);
         heading = t("done_on", { plan: planName(sub.plan_id) });
-        parts = [
-          sub.status === "trialing"
-            ? (price ? t("price_month", { price: price }) + ". " : "") + t("done_first_payment", { date: formatDate(sub.trial_end) })
-            : t("done_received"),
-        ];
+        // An active plan gets no line: done_received says the contract was
+        // emailed, and /billing/status says neither that nor that the first
+        // invoice is paid.
+        parts = sub.status === "trialing"
+          ? [(price ? t("price_month", { price: price }) + ". " : "") + t("done_first_payment", { date: formatDate(sub.trial_end) })]
+          : [];
       } else if (state.view === "confirm") {
         heading = t("done_confirm_title");
         parts = [
@@ -1058,7 +1063,7 @@
       all("[data-buy-conditions]").forEach((node) => {
         sentence(node, "buy_conditions", t("buy_withdraw_link"), "withdraw", { href: "withdraw" });
       });
-      sentence(one("[data-buy-agree]"), "buy_box", t("buy_box_terms"), "terms", { href: "terms", target: "_blank", rel: "noopener" });
+      sentence(one("[data-buy-agree]"), "buy_box", t("buy_box_terms"), "terms", { href: termsHref(), target: "_blank", rel: "noopener" });
       syncBox();
     }
 
@@ -1271,6 +1276,10 @@
 
     const supportLink = () => el("a", { href: "mailto:" + SUPPORT_EMAIL, "data-cta-id": ctaId("support"), text: SUPPORT_EMAIL });
 
+    // No page here says an email was sent: the server's answer doesn't say one
+    // goes out, and none does while the sale switch, a seller setting or the
+    // Resend key is missing.
+
     // Step 1. Signed in, the status fills the date and the amount where the
     // server sends them; without them the sentences stand without.
     function drawFirst() {
@@ -1341,7 +1350,6 @@
         lines = [
           [add("withdraw_form_received", received)],
           [add("withdraw_form_check"), add("withdraw_form_refund", { account_email: done.account_email }), add("withdraw_form_plan"), add("withdraw_form_contact")],
-          [add("withdraw_done_email", { email: done.email }), add("withdraw_done_keep")],
         ];
       } else if (view === "late") {
         const sub = state.status && state.status.subscription;
@@ -1365,7 +1373,6 @@
         lines = [
           [add("withdraw_done_recorded", received)],
           plan.concat(done.refund_by ? [refundBy()] : []),
-          [add("withdraw_done_email", { email: done.email }), add("withdraw_done_keep")],
         ];
       }
       lines.filter((l) => l.length).forEach((l) => box.appendChild(paragraph(l)));
@@ -1465,10 +1472,7 @@
           ? await api("POST", "/billing/withdraw", body)
           : await api("POST", "/billing/withdraw_form", body, true);
         if (signedIn ? !out.state : out.received !== true) throw new BillingError("fallback");
-        const to = email || (signedIn ? emailOf(state.session) : accountEmail);
-        state.done = signedIn
-          ? Object.assign({}, out, { email: to })
-          : { form: true, received_at: out.received_at, account_email: accountEmail, email: to };
+        state.done = signedIn ? out : { form: true, received_at: out.received_at, account_email: accountEmail };
         say(null);
         step("done");
       } catch (e) {

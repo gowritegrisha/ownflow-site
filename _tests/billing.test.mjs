@@ -318,6 +318,19 @@ describe("account and done", { skip }, () => {
     assert.deepEqual(t.events(), [["checkout_done", { plan_id: "pro", currency: "eur", status: "active" }]]);
   });
 
+  // The purchase email goes out only with the sale switch, the seller's settings, the
+  // Resend key and a paid first invoice, and /billing/status says none of that.
+  test("done: an active plan makes no claim of an email or of money received, in both languages", async () => {
+    for (const [language, lang] of [["en-GB", "en"], ["es-ES", "es"]]) {
+      await t.fresh({ session: SESSION, language });
+      t.srv.state.sub = PRO;
+      await t.open("billing/done");
+      await t.sees(word("done_on", { plan: "Pro" }, lang));
+      assert.equal(await t.page.js("document.querySelector('[data-done-detail]').textContent"), "", lang);
+      assert.doesNotMatch(await t.text("main"), /emailed|Link sends|por correo los datos|Link te envía|Payment received|Pago recibido/, lang);
+    }
+  });
+
   test("done: after a minute without an answer it says not to pay again", async () => {
     await t.fresh({ session: SESSION });
     const added = await t.page.send("Page.addScriptToEvaluateOnNewDocument", {
