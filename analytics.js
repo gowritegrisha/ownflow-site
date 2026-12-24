@@ -17,7 +17,9 @@
  *   five jobs (#jobs) on the home page, the plans (#plans) on the pricing page.
  *   Tab or a screen reader reaches it at once, and it shows when it takes focus.
  *   On the pages of a purchase (data-billing-page, pricing apart) the banner
- *   does not float: it stands at the top of the page, over no button or field.
+ *   does not float: it stands in the page after the content and before the
+ *   footer, over no button or field. Answering it there moves nothing the
+ *   visitor sees above it.
  * - After "Allow" PostHog also records heatmaps and a replay of the visit,
  *   with everything typed into a field hidden, and page speed. No heatmap, no
  *   scroll depth and no replay on the pricing, account and checkout-done pages:
@@ -658,11 +660,13 @@
   pointer-events: none;
 }
 /* The pages of a purchase are a column of buttons and fields, which a floating box lies over at most sizes of window.
-   There it stands in the page, above everything else, and moves the page down until it is answered. The pricing
-   page's box keeps floating: it waits unseen for the plans, and in the page it would leave a hole. */
-[data-billing-page]:not([data-billing-page="pricing"]) .analytics-banner {
+   There it stands in the page, between the content and the footer. */
+.analytics-banner.analytics-banner-inline {
   position: static;
-  margin: 1rem;
+  box-sizing: border-box;
+  width: calc(100% - 2rem);
+  margin: 2rem auto;
+  box-shadow: none;
 }
 .analytics-banner p {
   margin: 0 0 0.75rem;
@@ -758,11 +762,40 @@
     sectionWatch();
   }
 
+  // Where the banner stands in the page instead of floating. The pricing page is marked as a billing page too, but its
+  // banner waits unseen for the plans, and in the page it would leave a hole.
+  function standsInPage() {
+    return document.body.matches('[data-billing-page]:not([data-billing-page="pricing"])');
+  }
+
+  // Taking a box out of the page shortens it. A visitor near its end would be scrolled back and see everything above
+  // move down, so the page keeps just the room that the window still needs, below the footer.
+  function takeOutOfPage(box) {
+    const y = window.scrollY;
+    box.remove();
+    const root = document.documentElement;
+    const needed = y + root.clientHeight - root.scrollHeight;
+    if (needed > 0) {
+      const room = document.createElement("div");
+      room.style.height = needed + "px";
+      document.body.appendChild(room);
+    }
+    window.scrollTo({ top: y, behavior: "instant" });
+  }
+
   function closeBanner(focusBack) {
     stopWatching();
-    if (banner) banner.remove();
+    const inPage = standsInPage();
+    if (banner && inPage) takeOutOfPage(banner);
+    else if (banner) banner.remove();
     banner = null;
-    if (focusBack) focusBack.focus();
+    if (focusBack) focusBack.focus({ preventScroll: inPage });
+  }
+
+  // Asked for under Analytics: to the banner and its first button.
+  function goToBanner() {
+    if (standsInPage()) banner.scrollIntoView({ block: "nearest" });
+    banner.querySelector("button").focus();
   }
 
   function choose(choice, focusBack) {
@@ -795,7 +828,7 @@
     if (banner) {
       // Analytics in the footer: the visitor asks for it, so it stays.
       showWaitingBanner();
-      banner.querySelector("button").focus();
+      goToBanner();
       return;
     }
     const current = readChoice();
@@ -838,11 +871,17 @@
     });
     banner.appendChild(actions);
 
-    // Early in the page, so keyboard and screen reader users meet it first.
-    const skip = document.querySelector(".skip");
-    if (skip && skip.parentNode === document.body) skip.after(banner);
-    else document.body.prepend(banner);
-    if (focusBack) banner.querySelector("button").focus();
+    const footer = standsInPage() && document.querySelector(".site-footer");
+    if (footer) {
+      banner.classList.add("analytics-banner-inline");
+      footer.before(banner);
+    } else {
+      // Early in the page, so keyboard and screen reader users meet it first.
+      const skip = document.querySelector(".skip");
+      if (skip && skip.parentNode === document.body) skip.after(banner);
+      else document.body.prepend(banner);
+    }
+    if (focusBack) goToBanner();
   }
 
   function addFooterButton() {

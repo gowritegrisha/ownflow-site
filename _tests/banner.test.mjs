@@ -1,6 +1,7 @@
 // The analytics question on the pages of a purchase, in headless Chrome against
-// the pretend server of pay-harness.mjs: at no size of window does it lie over a
-// button or a field, wherever the page is scrolled to.
+// the pretend server of pay-harness.mjs. It stands in the page after the content
+// and before the footer, so that at no size of window does it lie over a button
+// or a field, wherever the page is scrolled to, and answering it moves nothing.
 //
 //   node --test _tests/banner.test.mjs
 //
@@ -42,13 +43,40 @@ const MEASURE = `(() => {
   };
   const to = (n, block) => { n.scrollIntoView({ block, behavior: "instant" }); look(); };
   scrollTo({ top: 0, behavior: "instant" });
-  const first = box.getBoundingClientRect();
-  const asks = box.checkVisibility() && first.top < innerHeight && first.bottom > 0;
   look();
-  for (const n of controls) { to(n, "end"); to(n, "start"); }
+  for (const n of [...controls, box]) { to(n, "end"); to(n, "start"); }
   scrollTo({ top: 0, behavior: "instant" });
-  return { asks, controls: controls.length, covered: [...covered] };
+  return { controls: controls.length, covered: [...covered] };
 })()`;
+
+// Where the box stands: in the document after main and before the footer, static,
+// without a shadow, centred and no wider than 28rem, with room around it.
+const PLACE = `(() => {
+  const box = document.querySelector("[data-analytics-banner]");
+  const main = document.querySelector("main"), footer = document.querySelector(".site-footer");
+  const follows = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+  const r = box.getBoundingClientRect(), style = getComputedStyle(box);
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const width = document.documentElement.clientWidth;
+  const left = r.left, right = width - r.right;
+  const above = r.top - box.previousElementSibling.getBoundingClientRect().bottom;
+  const below = footer.getBoundingClientRect().top - r.bottom;
+  const wrong = [];
+  if (!follows(main, box) || !follows(box, footer) || main.contains(box) || footer.contains(box)) wrong.push("not between main and the footer");
+  if (style.position !== "static") wrong.push("position " + style.position);
+  if (style.boxShadow !== "none") wrong.push("a shadow");
+  if (r.width > 28 * rem + 0.5) wrong.push("width " + r.width);
+  if (left < rem - 0.5 || right < rem - 0.5 || Math.abs(left - right) > 1.5) wrong.push("sides " + left + " and " + right);
+  if (above < 2 * rem - 0.5) wrong.push("above " + above);
+  if (below < 2 * rem - 0.5) wrong.push("below " + below);
+  return wrong;
+})()`;
+
+/** Two frames, so that layout and scrolling have settled. */
+const SETTLED = "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))";
+/** Where the reader sees the content, in the window. */
+const SEEN = `["main", "h1"].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().top))`;
+const BOX_GONE = "!document.querySelector('[data-analytics-banner]')";
 
 describe("the analytics question covers no button or field", { skip }, () => {
   let t;
@@ -63,11 +91,12 @@ describe("the analytics question covers no button or field", { skip }, () => {
     const found = [];
     for (const [width, height] of SIZES) {
       await t.page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });
-      await t.page.js("new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))");
-      const { asks, controls, covered } = await t.page.js(MEASURE);
+      await t.page.js(SETTLED);
+      const { controls, covered } = await t.page.js(MEASURE);
       assert.ok(controls > 0, `${width} x ${height}: buttons to measure`);
-      if (!asks) found.push(`${width} x ${height}: the question is out of sight as the page opens`);
-      if (covered.length) found.push(`${width} x ${height}: ${covered.join(", ")}`);
+      if (covered.length) found.push(`${width} x ${height}: covers ${covered.join(", ")}`);
+      const wrong = await t.page.js(PLACE);
+      if (wrong.length) found.push(`${width} x ${height}: ${wrong.join("; ")}`);
     }
     assert.deepEqual(found, []);
     assert.deepEqual(t.page.problems, []);
@@ -135,15 +164,72 @@ describe("the analytics question covers no button or field", { skip }, () => {
     assert.equal(await t.page.js("getComputedStyle(document.querySelector('[data-analytics-banner]')).position"), "fixed");
   });
 
-  test("asked again from the footer, the box comes into view", async () => {
-    await t.fresh({ width: 1440, height: 707 });
-    await t.open("account");
+  const PAGES = [["buy", SESSION], ["account", null], ["withdraw", null], ["billing/done", SESSION]];
+  const TWO_SIZES = [[1440, 707], [390, 844]];
+
+  async function asked(name, session, width, height) {
+    await t.fresh({ session, width, height });
+    t.srv.state.sub = name === "billing/done" ? PRO : null;
+    await t.open(name);
     assert.ok(await shown('[data-analytics-choice="denied"]'), "the question is asked");
-    await t.click('[data-analytics-choice="denied"]');
-    await t.page.js("scrollTo({ top: document.body.scrollHeight, behavior: 'instant' })");
-    await t.click(".analytics-footer-button");
-    const [top, bottom, height] = await t.page.js(
-      "(() => { const b = document.querySelector('[data-analytics-banner]').getBoundingClientRect(); return [b.top, b.bottom, innerHeight]; })()");
-    assert.ok(top >= -1 && bottom <= height + 1, `in view: ${top} to ${bottom} of ${height}`);
+    await t.page.wait(300);
+  }
+
+  test("Tab reaches the box after the content and before the footer", async () => {
+    await asked("account", null, 1280, 800);
+    const order = [];
+    for (let i = 0; i < 40 && !order.includes("account-footer_meetings"); i += 1) {
+      await t.key("Tab");
+      order.push(await t.page.js("document.activeElement.getAttribute('data-cta-id') || document.activeElement.id"));
+    }
+    const at = (id) => order.indexOf(id);
+    assert.ok(at("account-send_code") >= 0 && at("account-send_code") < at("account-banner_allow"), order.join(", "));
+    assert.ok(at("account-banner_deny") < at("account-footer_meetings"), order.join(", "));
+  });
+
+  // Answered at the end of the page, the box leaves less below than the window
+  // was scrolled past: the reader must still not see the content shift.
+  test("answering moves nothing the reader sees above the box", async () => {
+    const moved = [];
+    for (const [name, session] of PAGES) {
+      for (const [width, height] of TWO_SIZES) {
+        for (const where of ["0", "document.documentElement.scrollHeight"]) {
+          await asked(name, session, width, height);
+          await t.page.js(`scrollTo({ top: ${where}, behavior: "instant" })`);
+          await t.page.js(SETTLED);
+          const before = await t.page.js(SEEN);
+          await t.click('[data-analytics-choice="denied"]');
+          await t.page.js(SETTLED);
+          assert.ok(await t.page.js(BOX_GONE), "answered");
+          const after = await t.page.js(SEEN);
+          if (String(after) !== String(before)) moved.push(`${name} ${width} x ${height} from ${where}: ${before} to ${after}`);
+        }
+      }
+    }
+    assert.deepEqual(moved, []);
+  });
+
+  test("Analytics in the footer opens the box in the same place, in view, on its first button", async () => {
+    for (const [name, session] of PAGES) {
+      for (const [width, height] of TWO_SIZES) {
+        const label = `${name} ${width} x ${height}`;
+        await asked(name, session, width, height);
+        await t.click('[data-analytics-choice="denied"]');
+        await t.page.js('scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" })');
+        await t.click(".analytics-footer-button");
+        await t.page.js(SETTLED);
+        assert.deepEqual(await t.page.js(PLACE), [], label);
+        const [top, bottom, windowHeight, focused] = await t.page.js(`(() => {
+          const box = document.querySelector("[data-analytics-banner]"), r = box.getBoundingClientRect();
+          return [r.top, r.bottom, innerHeight, document.activeElement === box.querySelector("button")];
+        })()`);
+        assert.ok(top >= -1 && bottom <= windowHeight + 1, `${label}: in view, ${top} to ${bottom} of ${windowHeight}`);
+        assert.ok(focused, `${label}: its first button has the focus`);
+        const before = await t.page.js(SEEN);
+        await t.click('[data-analytics-choice="denied"]');
+        await t.page.js(SETTLED);
+        assert.deepEqual(await t.page.js(SEEN), before, `${label}: answered again`);
+      }
+    }
   });
 });
