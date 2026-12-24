@@ -37,6 +37,9 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
     return await t.text("main");
   };
 
+  /** Whether the last page drew a sentence, by its key: its words may be anything. */
+  const drawn = (selector) => t.page.js(`!!document.querySelector('${DONE} ${selector}')`);
+
   const focused = () => t.page.js(`document.activeElement === document.querySelector('${TITLE}')`);
 
   test("step 1 says what happens; step 2 asks for the name, the contract and the email, and nothing else", async () => {
@@ -184,7 +187,8 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
     assert.ok(text.includes(word("withdraw_done_plan_ended")));
     assert.ok(text.includes(word("withdraw_done_refund_by", { amount: "€18", date: "20 January 2027" })), text);
     assert.ok(text.includes(word("withdraw_done_email", { email: "name@example.com" })), text);
-    assert.doesNotMatch(text, /\bsent\b|refunded/i);
+    // Only the confirmation is said to be sent: never the money.
+    assert.doesNotMatch(text.replace(word("withdraw_done_email", { email: "name@example.com" }), ""), /\bsent\b|refunded/i);
     assert.deepEqual(t.calls("/billing/withdraw")[0].body, { name: "Ana Example", language: "en", email: "name@example.com" });
     assert.equal(t.calls("/billing/withdraw")[0].auth, "Bearer stub-token");
     assert.equal(t.calls("/billing/withdraw_form").length, 0);
@@ -215,7 +219,7 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
       const text = await done();
       for (const key of keys) assert.ok(text.includes(word(key, { date: "14 January 2027" })), text);
       if (state === "late") assert.ok(text.includes(word("withdraw_late_text", { date: "14 January 2027" })), text);
-      assert.ok(!text.includes("[[words: withdraw_done_refund_by]]"), text);
+      assert.equal(await drawn('[data-line="withdraw_done_refund_by"]'), false, text);
       assert.equal(await t.visible("[data-cta-id=withdraw-late_cancel]"), state === "late");
       assert.equal(await t.visible("[data-action=sign_out]"), state === "no_payment");
     });
@@ -233,7 +237,7 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
       const again = await done();
       assert.equal(t.calls("/billing/withdraw").length, 2);
       assert.ok(again.includes(word(key, { date: "14 January 2027" })), again);
-      assert.ok(!again.includes("[[words: withdraw_already"), again);
+      assert.equal(await drawn('[data-line^="withdraw_already"]'), false, again);
       assert.equal(again, first);
       assert.equal(await t.visible("[data-cta-id=withdraw-late_cancel]"), state === "late");
     });
@@ -260,8 +264,8 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
       await t.click(CONFIRM);
       const text = await done();
       const date = refund_by === "2027-01-20" ? "20 January 2027" : "20 January 2026";
-      assert.ok(!text.includes("[[words: withdraw_done_refund_by]]"), text);
-      assert.ok(!text.includes("[[words: withdraw_stuck_refund]]"), text);
+      assert.equal(await drawn('[data-line="withdraw_done_refund_by"]'), false, text);
+      assert.equal(await drawn('[data-line="withdraw_stuck_refund"]'), false, text);
       if (refund_by === "2027-01-20") assert.ok(text.includes(word("account_withdrawal_refund_by", { date })), text);
       else assert.ok(text.includes(word("withdraw_already_nothing")), text);
     });
@@ -546,7 +550,7 @@ async function strangers(t, lang) {
   })()`);
   const patterns = Object.values(WORDS[lang])
     .sort((a, b) => b.length - a.length)
-    .map((v) => new RegExp(v.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{(\w+)\}/g, "(?:\\d{1,2}(?: de)? \\p{L}+(?: de)? \\d{4}(?: \\d\\d:\\d\\d)?|\\d\\d:\\d\\d|[€$]?\\s?[\\d.,]+\\s?[€$]?|[\\w.+-]+@[\\w.-]+\\w|\\[\\[words: withdraw_keep_link\\]\\])?"), "gu"));
+    .map((v) => new RegExp(v.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{(\w+)\}/g, "(?:\\d{1,2}(?: de)? \\p{L}+(?: de)? \\d{4}(?: \\d\\d:\\d\\d)?|\\d\\d:\\d\\d|[€$]?\\s?[\\d.,]+\\s?[€$]?|[\\w.+-]+@[\\w.-]+\\w|" + WORDS[lang].withdraw_keep_link + ")?"), "gu"));
   for (const pattern of patterns) text = text.replace(pattern, " ");
   // The signed-in line shows the account and dots between its parts.
   return text.replace(/support@ownflow\.ai|name@example\.com|Analytics|[\s.·]+/g, "");

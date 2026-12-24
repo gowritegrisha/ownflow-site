@@ -277,7 +277,7 @@ describe("account and done", { skip }, () => {
       assert.equal(await t.visible("[data-cta-id=account-withdraw]"), true, refund_until);
       const row = await t.text("[data-withdrawal-row]");
       if (shown) assert.ok(row.includes(word("account_withdrawal_until", { date: shown })), row);
-      else assert.ok(!row.includes("account_withdrawal_until"), row);
+      else assert.equal(row.trim(), word("withdraw_here"), "the button alone");
     }
   });
 
