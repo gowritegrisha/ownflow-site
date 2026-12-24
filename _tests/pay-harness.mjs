@@ -179,7 +179,7 @@ function answer(state, method, route, auth, body) {
         state: first ? w.state : "already",
         received_at: "2027-01-02T09:30:00.000Z",
         refund_by: none ? null : w.refund_by,
-        amount: none ? null : { amount: 1800, currency: "eur" },
+        amount: none || w.amount === null ? null : { amount: 1800, currency: "eur" },
       });
     }
     case "POST /billing/withdraw_form":

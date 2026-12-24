@@ -199,6 +199,24 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
     assert.ok(text.includes(word("withdraw_stuck_refund", { amount: "€18", date: "20 January 2026" })), text);
   });
 
+  for (const [name, withdraw, refund_by] of [
+    ["recorded now", {}, "2027-01-20"],
+    ["asked before", { state: "already" }, "2027-01-20"],
+    ["asked before, the refund day passed", { state: "already" }, "2026-01-20"],
+  ]) {
+    test(`a refund day with no amount, ${name}: no sentence with a hole`, async () => {
+      await second({ session: SESSION });
+      Object.assign(t.srv.state.withdraw, withdraw, { refund_by, amount: null });
+      await t.click(CONFIRM);
+      const text = await done();
+      const date = refund_by === "2027-01-20" ? "20 January 2027" : "20 January 2026";
+      assert.ok(!text.includes("[[words: withdraw_done_refund_by]]"), text);
+      assert.ok(!text.includes("[[words: withdraw_stuck_refund]]"), text);
+      if (refund_by === "2027-01-20") assert.ok(text.includes(word("account_withdrawal_refund_by", { date })), text);
+      else assert.ok(text.includes(word("withdraw_already_nothing")), text);
+    });
+  }
+
   test("too many requests: names support@ownflow.ai and keeps what was typed", async () => {
     await second();
     t.srv.state.fail["POST /billing/withdraw_form"] = { status: 429, code: "rate_limited" };

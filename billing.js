@@ -1312,6 +1312,8 @@
       const received = { date: longDate(done.received_at), time: clockTime(done.received_at) };
       const amount = formatPrice(done.amount);
       const refund = { amount: amount, date: longDate(done.refund_by) };
+      // The server may name the refund day and no amount: never a sentence with a hole.
+      const refundBy = () => add(amount ? "withdraw_done_refund_by" : "account_withdrawal_refund_by", refund);
       let lines;
       if (view === "form") {
         // The same for every address: it repeats what was typed and nothing that was found.
@@ -1332,16 +1334,16 @@
       } else if (view === "stuck") {
         lines = [
           [add("withdraw_stuck_received", received)],
-          [add("withdraw_stuck_open"), add("withdraw_stuck_refund", refund)],
+          [add("withdraw_stuck_open"), amount ? add("withdraw_stuck_refund", refund) : add("withdraw_already_nothing")],
         ];
       } else if (view === "already") {
-        const money = done.money_returned ? [add("withdraw_already_returned")] : [add("withdraw_done_refund_by", refund)];
+        const money = done.money_returned ? [add("withdraw_already_returned")] : [refundBy()];
         lines = [[add("withdraw_already_recorded", received)], money.concat(add("withdraw_already_nothing"))];
       } else {
         const plan = done.plan_ended ? [add("withdraw_done_plan_ended")] : done.refund_by ? [add("withdraw_done_plan_ending")] : [];
         lines = [
           [add("withdraw_done_recorded", received)],
-          plan.concat(done.refund_by ? [add("withdraw_done_refund_by", refund)] : []),
+          plan.concat(done.refund_by ? [refundBy()] : []),
           [add("withdraw_done_email", { email: done.email }), add("withdraw_done_keep")],
         ];
       }
