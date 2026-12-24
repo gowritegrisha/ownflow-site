@@ -333,6 +333,16 @@ describe("account and done", { skip }, () => {
     assert.deepEqual(t.page.problems, []);
   });
 
+  test("the language buttons and Sign out are at least 44 px high, on both pages", async () => {
+    await account({ sub: PRO, width: 390 });
+    for (const page of ["account", "billing/done"]) {
+      await t.open(page);
+      await t.sees(word("sign_out"));
+      const low = await t.page.js("[...document.querySelectorAll('[data-lang], [data-action=sign_out]')].map((n) => n.getBoundingClientRect().height).filter((h) => h < 43.5)");
+      assert.deepEqual(low, [], page);
+    }
+  });
+
   test("keyboard only: the language switch and Manage billing", async () => {
     await account({ sub: PRO });
     await t.tabTo("[data-lang=es]");

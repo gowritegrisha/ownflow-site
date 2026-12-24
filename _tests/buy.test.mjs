@@ -68,6 +68,13 @@ describe("buy, sales open", { skip }, () => {
     assert.equal(call.options.redirectTo, `${t.base}/buy`);
   });
 
+  test("signed out: nothing but the card's padding above its first line", async () => {
+    await t.fresh();
+    await t.open("buy");
+    await t.sees(word("buy_signed_out_lead"));
+    assert.equal(await t.page.js("getComputedStyle(document.querySelector('[data-buy-view=signed_out] .get')).marginTop"), "0px");
+  });
+
   test("email: a wrong address, too many emails, a wrong code, then in", async () => {
     await t.fresh();
     await t.open("buy");

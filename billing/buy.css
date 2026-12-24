@@ -21,6 +21,7 @@ h1 { margin: 20px 0 28px; font-size: 40px; text-align: center; outline-offset: 8
 .price small { font-size: 20px; font-weight: 500; letter-spacing: -0.02em; }
 .vat { margin-top: 8px; color: var(--soft); font-size: 15px; }
 .get { margin-top: 20px; text-wrap: pretty; }
+[data-buy-view="signed_out"] .get { margin-top: 0; }
 .renew { margin-top: 10px; color: var(--soft); font-size: 15px; text-wrap: pretty; }
 
 .agree { display: grid; grid-template-columns: 26px 1fr; align-items: center; gap: 12px; min-height: 48px; margin-top: 16px; cursor: pointer; }
