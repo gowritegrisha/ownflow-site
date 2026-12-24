@@ -3,7 +3,7 @@ Ownflow website (ownflow.ai), served by GitHub Pages.
 
 ## Buying, account and withdrawal (`billing.js`)
 
-`buy.html`, `account.html`, `billing/done.html` and `withdraw.html` sell, show, cancel and withdraw from Pro. They share `billing.js`. `withdraw.html` is styled by `billing/sky.css`, `buy.html` by `billing/sky.css` and `billing/buy.css`, the other two by `billing/pay.css`. `data-billing-page` on `<body>` says which part runs. The billing routes live on the voice-app `api` function under `/functions/v1/api/v1/billing` and allow the origin `https://ownflow.ai` only; `ops/billing-test-mode.md` in voice-app describes them. `pricing.html` takes no payments and doesn't load `billing.js`.
+`buy.html`, `account.html`, `billing/done.html` and `withdraw.html` sell, show, cancel and withdraw from Pro. They share `billing.js`. `withdraw.html` is styled by `billing/sky.css`, `buy.html` by `billing/sky.css` and `billing/buy.css`, the other two by `billing/pay.css`. `data-billing-page` on `<body>` says which part runs. The billing routes live on the voice-app `api` function under `/functions/v1/api/v1/billing` and allow the origin `https://ownflow.ai` only; `ops/billing-test-mode.md` in voice-app describes them. `pricing.html` takes no payments and loads `billing.js` for `sales_open` alone; see "The pricing page" below.
 
 - `sales_open` in `BILLING_CONFIG` is the site's switch. It is `false`: no page starts a payment or offers one, and `/buy` calls nothing, and `/account` and `/billing/done` leave out Stripe's link to an open invoice and say payments aren't open. Withdrawing works either way.
 - `max_open` is Max's switch, on top of `sales_open`. It is `false`: "Get Max" on `/pricing` and `/buy?plan=max` say Max isn't open, `/account` offers no Max, and `/buy?plan=max` calls nothing. With it on, the server decides: `/buy?plan=max` sells Max only from the euro price in `max_prices`, sends `plan_id` `max`, and never sells Pro. A sign-in started there comes back to `/buy` without its query, so the plan is noted in `localStorage` (`ownflow_buy_plan`). Every `GET /billing/status` sends `x-ownflow-plans: max`. `_tests/max.test.mjs` checks all of this.
@@ -19,7 +19,7 @@ Ownflow website (ownflow.ai), served by GitHub Pages.
 - `/withdraw` calls `POST /billing/withdraw` with a sign-in and `POST /billing/withdraw_form` without. Both send `language`, the language on screen (`en` or `es`), which the server uses for its emails; an `api` that doesn't know the field ignores it. After the second one the page is the same for every address.
 - `/withdraw` shows one card and one button at each step, and its title says which. Every sentence of every state has its own key in the word files; dates, amounts and addresses go in as `{…}` parameters, and times are Madrid time. Signed in, it reads `GET /billing/status` to fill the last day, the amount and the period end of step 1 where the server sends them; withdrawing doesn't wait for it. Without sign-in, the last page repeats the typed address and nothing that was found. The header mark is one `<img>` in `withdraw.html`.
 - No page says an email was sent. None goes out while the sale switch, a seller setting or the Resend key is missing, and the purchase email waits for a paid first invoice; the server's answers say neither. So `done_received`, `withdraw_done_email` and `withdraw_done_keep` are in the word files and on no page. Draw them only when an answer says the email is going out.
-- `/billing/done` asks `GET /billing/status` every 3 seconds for up to a minute. The plan itself is granted by the webhook, not by this page. "Open Ownflow" is held back until the first answer, or 5 seconds (`billing/hold.js`). `/account` has no plan change, and the site never calls `POST /billing/change_plan`.
+- `/billing/done` asks `GET /billing/status` every 3 seconds for up to a minute. The plan itself is granted by the webhook, not by this page. "Open Ownflow" is held back until the first answer. With none, it comes 5 seconds after the request left, and 20 seconds after the page at the latest if none has left (`billing/hold.js`). `/account` has no plan change, and the site never calls `POST /billing/change_plan`.
 - Analytics, only after Allow: `checkout_started` (`plan_id`, `currency`, `trial_days`) and `checkout_done` (`plan_id`, `currency`, `status`). No name or address goes into an event, and these pages are never recorded.
 
 ## Addresses
@@ -28,7 +28,7 @@ Links, canonical tags and the text copies give each page without ".html" (`/pric
 
 ## The pricing page (`pricing.html`)
 
-`pricing.html`, `pricing-v3.css` and `pricing-v2.js` are built from `_src/pricing/` by the same build as the home page. It shows Free, Pro at 18 and Max at 69 a month, in euros, with a table of what each has under the prices. The table says what is live while plans are only observed (nothing is refused by plan), so change it with the server.
+`pricing.html`, `pricing-v3.css` and `pricing-v2.js` are built from `_src/pricing/` by the same build as the home page. It shows Free, Pro at 18 and Max at 69 a month, in euros, with a table of what each has under the prices. The table is the one for the day of the sale, so publish it together with the server.
 
 - While sales are closed, "Get Pro" and "Get Max" only answer under the button and start no sign-in; without JavaScript they open `/download`. Nothing is stored. The page loads `billing.js` for `sales_open` alone: with it on, "Get Max" is a link to `/buy?plan=max` when `max_open` is on too (else it says Max isn't open), and "Get Pro" is a link to `/buy`, signed in or not, also from the Mac app's `pricing?plan=pro&src=…`.
 - Prices are in euros only. `?currency=` and a currency chosen before change nothing.
@@ -103,14 +103,18 @@ With Node 22 and Google Chrome, from the repo root:
 ```
 node --test _tests/addresses.test.mjs
 node --test _tests/analytics.test.mjs
+node --test _tests/banner.test.mjs
 node --test _tests/billing.test.mjs
 node --test _tests/buy.test.mjs
 node --test _tests/withdraw.test.mjs
 node --test _tests/home.test.mjs
 node --test _tests/pricing.test.mjs
+node --test _tests/max.test.mjs
+node --test _tests/sale-pages.test.mjs
+node --test _tests/pages.test.mjs
 ```
 
-The billing, buy and withdraw tests serve a copy of the site with a fake supabase-js and a pretend billing server (`_tests/pay-harness.mjs`). Nothing leaves the machine.
+The billing, banner, buy, max, sale-pages and withdraw tests serve a copy of the site with a fake supabase-js and a pretend billing server (`_tests/pay-harness.mjs`). Nothing leaves the machine.
 
 ## Sign-in hand-off page (`auth/callback`)
 
