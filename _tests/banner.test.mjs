@@ -77,6 +77,7 @@ const WORDS = {
   en: {
     text: "Can we count this visit? If you allow it, PostHog in the EU gets your pages and clicks, page speed, heatmaps and a recording kept 30 days, with typed text hidden. This browser keeps random IDs and details of your visit (the page you arrived on, the site that sent you and campaign tags), and for 90 days how you first found us. Change it later under Analytics.",
     privacy: "Privacy",
+    more: "More",
     allow: "Allow",
     deny: "Don't allow",
     allowed: "Your choice now: allowed.",
@@ -87,6 +88,7 @@ const WORDS = {
   es: {
     text: "¿Podemos contar esta visita? Si lo permites, PostHog recibe en la UE las páginas que abres y tus clics, la velocidad de las páginas, mapas de calor y una grabación de la visita que se guarda 30 días, con el texto que escribes oculto. Este navegador guarda identificadores aleatorios y datos de tu visita (la página a la que llegaste, el sitio desde el que viniste y las etiquetas de campaña) y, durante 90 días, cómo nos encontraste por primera vez. Puedes cambiar tu elección más adelante en «Analítica».",
     privacy: "Privacidad",
+    more: "Más",
     allow: "Permitir",
     deny: "No permitir",
     allowed: "Tu elección actual: permitido.",
@@ -101,11 +103,12 @@ const SAID = `(() => {
   const box = document.querySelector("[data-analytics-banner]"), footer = document.querySelector(".analytics-footer-button");
   const out = { footer: footer.textContent, footerLang: footer.lang };
   if (!box) return out;
-  const [first, ...rest] = box.querySelectorAll("p");
-  const link = first.querySelector("a");
+  const link = box.querySelector("a"), summary = box.querySelector("summary");
   const [allow, deny] = box.querySelectorAll("button");
+  const worded = (word) => box.querySelector('[data-analytics-word="' + word + '"]')?.textContent.trim() ?? "";
   return { ...out, lang: box.lang, region: box.getAttribute("aria-label"), privacy: link.textContent,
-    text: first.textContent.slice(0, -link.textContent.length).trim(), now: rest.map((p) => p.textContent).join(""),
+    text: ["question", "what", "keeps"].map(worded).join(" "), now: worded("allowed") + worded("denied"),
+    more: summary ? summary.textContent : null,
     allow: allow.textContent, deny: deny.textContent, href: link.getAttribute("href") };
 })()`;
 
@@ -215,13 +218,13 @@ describe("the analytics question covers no button or field", { skip }, () => {
   test("Tab reaches the box after the content and before the footer", async () => {
     await asked("account", null, 1280, 800);
     const order = [];
-    for (let i = 0; i < 40 && !order.includes("account-footer_meetings"); i += 1) {
+    for (let i = 0; i < 40 && !order.includes("account-footer_pricing"); i += 1) {
       await t.key("Tab");
       order.push(await t.page.js("document.activeElement.getAttribute('data-cta-id') || document.activeElement.id"));
     }
     const at = (id) => order.indexOf(id);
     assert.ok(at("account-send_code") >= 0 && at("account-send_code") < at("account-banner_allow"), order.join(", "));
-    assert.ok(at("account-banner_deny") < at("account-footer_meetings"), order.join(", "));
+    assert.ok(at("account-banner_deny") < at("account-footer_pricing"), order.join(", "));
   });
 
   // Answered at the end of the page, the box leaves less below than the window
@@ -270,16 +273,18 @@ describe("the analytics question covers no button or field", { skip }, () => {
     }
   });
   /** What the box should say in `lang`; `now` is the line of a box asked again. */
-  const expected = (lang, now = "") => {
-    const { text, privacy, allow, deny, footer, region } = WORDS[lang];
-    return { footer, footerLang: lang, lang, region, privacy, text, now, allow, deny };
+  // /account and /billing/done are in the split shape, with "More"; /buy and /withdraw say it all at once.
+  const expected = (lang, now = "", split = false) => {
+    const { text, privacy, more, allow, deny, footer, region } = WORDS[lang];
+    return { footer, footerLang: lang, lang, region, privacy, text, now, more: split ? more : null, allow, deny };
   };
 
   /** The page's words arrive after its scripts run, so the box is waited for. */
   async function says(lang, now, label) {
     await t.page.until(`document.querySelector("[data-analytics-banner]")?.lang === ${JSON.stringify(lang)}`);
     const { href, ...said } = await t.page.js(SAID);
-    assert.deepEqual(said, expected(lang, now), label);
+    const split = await t.page.js("document.documentElement.hasAttribute('data-pages')");
+    assert.deepEqual(said, expected(lang, now, split), label);
     assert.match(href, /privacy#site-analytics$/, label);
   }
 

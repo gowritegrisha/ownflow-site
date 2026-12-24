@@ -154,7 +154,7 @@ describe("the processor terms list Recall.ai", () => {
 
   test("a new version that says what changed", () => {
     assert.match(dpa, /<p>Version \d{4}-\d{2}-\d{2}\.\d+\. These terms are part of/);
-    assert.match(dpa, /<p>What changed in this version:<\/p>\s*<ul>\s*<li>Amazon Web Services joins the sub-processors\./);
+    assert.match(dpa, /<p>What changed in this version:<\/p>\s*<ul>\s*<li>A call that is written down on your Mac reaches Ownflow only if you ask for its AI notes\./);
   });
 
   test("Recall.ai's start date is in its row", () => {

@@ -1,106 +1,14 @@
-/* /account and /billing/done. They use the site's tokens and the account page's boxes. */
-
-[hidden] {
-  display: none !important;
-}
-
-.lang-switch {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.25rem;
-  margin-bottom: var(--space-3);
-}
-
-.lang-switch button {
-  min-height: 44px;
-  padding: 0 0.9rem;
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--color-meta);
-  font: inherit;
-  font-size: 0.875rem;
-  cursor: pointer;
-}
-
-.lang-switch button[aria-pressed="true"] {
-  border-color: var(--color-edge);
-  color: var(--color-ink);
-  font-weight: 600;
-}
-
-[data-billing-who] .link-button {
-  min-width: 44px;
-  min-height: 44px;
-}
-
-.pay-form {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.pay-form label,
-.pay-label {
-  font-weight: 600;
-}
-
-.pay-form p {
-  margin-bottom: var(--space-2);
-}
-
-.pay-form input {
-  width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-  min-height: var(--control);
-  padding: 0 1rem;
-  border: 1px solid var(--color-edge);
-  border-radius: var(--radius-control);
-  background: #fbfaf7;
-  color: var(--color-ink);
-  font: inherit;
-}
-
-.pay-form input[aria-invalid="true"] {
-  border: 2px solid var(--color-warning);
-}
-
-.field-error {
-  font-weight: 600;
-  color: var(--color-warning);
-}
-
-.pay-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-}
-
-.pay-contract,
-[data-done-lines] p {
-  overflow-wrap: anywhere;
-}
-
-.pay-sign-in {
-  margin-top: var(--space-5);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--color-line);
-}
-
-main .plan-box {
-  margin-bottom: var(--space-4);
-}
-
-/* A long word in a heading wraps on a narrow phone. */
-main h1,
-main h2 {
-  overflow-wrap: anywhere;
-}
-
-main .btn {
-  max-width: 100%;
-  white-space: normal;
-  text-align: center;
-}
+/* /account and /billing/done: what billing.js draws, on top of pages.css. */
+.lang-switch{display:flex;justify-content:flex-end;gap:4px;margin-bottom:12px}
+.lang-switch button{min-height:44px;padding:0 14px;border-radius:22px;color:#fff;font-size:14px}
+.lang-switch button[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px #ffffff8c;font-weight:600}
+[data-billing-who] .link-button{min-width:44px}
+.pay-form{display:grid;gap:8px}
+.pay-form label{font-weight:600}
+.pay-form input{width:100%;min-width:0;min-height:52px;padding:0 16px;border:1.5px solid #12151f8c;border-radius:14px;background:#fff;color:var(--ink);font:inherit}
+.pay-form input[aria-invalid=true]{border:2px solid var(--bad)}
+.field-error{color:var(--bad);font-weight:600}
+.pay-actions{display:grid;gap:8px}
+main .plan-box{margin-bottom:20px}
+main h1,main h2{overflow-wrap:anywhere}
+main .btn{white-space:normal}

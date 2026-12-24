@@ -735,7 +735,10 @@
   // What the banner and the footer's button say. The Spanish was accepted as written (item 354, e11280).
   const BANNER_WORDS = {
     en: {
-      text: "Can we count this visit? If you allow it, PostHog in the EU gets your pages and clicks, page speed, heatmaps and a recording kept 30 days, with typed text hidden. This browser keeps random IDs and details of your visit (the page you arrived on, the site that sent you and campaign tags), and for 90 days how you first found us. Change it later under Analytics. ",
+      question: "Can we count this visit?",
+      what: "If you allow it, PostHog in the EU gets your pages and clicks, page speed, heatmaps and a recording kept 30 days, with typed text hidden.",
+      keeps: "This browser keeps random IDs and details of your visit (the page you arrived on, the site that sent you and campaign tags), and for 90 days how you first found us. Change it later under Analytics. ",
+      more: "More",
       privacy: "Privacy",
       allow: "Allow",
       deny: "Don't allow",
@@ -745,7 +748,10 @@
       region: "Analytics choice",
     },
     es: {
-      text: "¿Podemos contar esta visita? Si lo permites, PostHog recibe en la UE las páginas que abres y tus clics, la velocidad de las páginas, mapas de calor y una grabación de la visita que se guarda 30 días, con el texto que escribes oculto. Este navegador guarda identificadores aleatorios y datos de tu visita (la página a la que llegaste, el sitio desde el que viniste y las etiquetas de campaña) y, durante 90 días, cómo nos encontraste por primera vez. Puedes cambiar tu elección más adelante en «Analítica». ",
+      question: "¿Podemos contar esta visita?",
+      what: "Si lo permites, PostHog recibe en la UE las páginas que abres y tus clics, la velocidad de las páginas, mapas de calor y una grabación de la visita que se guarda 30 días, con el texto que escribes oculto.",
+      keeps: "Este navegador guarda identificadores aleatorios y datos de tu visita (la página a la que llegaste, el sitio desde el que viniste y las etiquetas de campaña) y, durante 90 días, cómo nos encontraste por primera vez. Puedes cambiar tu elección más adelante en «Analítica». ",
+      more: "Más",
       privacy: "Privacidad",
       allow: "Permitir",
       deny: "No permitir",
@@ -865,6 +871,9 @@
     } catch (e) {
       // The whole path, then.
     }
+    // The wrong-address page answers any path; its own name stands for them all.
+    const own = document.body && document.body.getAttribute("data-page-name");
+    if (own) return own;
     const name = path.replace(/^\/+|\/+$/g, "").replace(/\.html?$/, "").replace(/[\/-]/g, "_");
     return !name || name === "index" ? "home" : name;
   }
@@ -894,8 +903,21 @@
     const more = worded("a", "privacy");
     more.href = SITE_ROOT + "privacy#site-analytics";
     more.setAttribute("data-cta-id", pageName() + "-banner_privacy");
-    text.append(worded("span", "text"), more);
-    banner.appendChild(text);
+    if (ownLook()) {
+      // The first view is the question and what is sent; "More" opens the rest.
+      text.append(worded("span", "what"));
+      const details = document.createElement("details");
+      const summary = worded("summary", "more");
+      summary.setAttribute("data-cta-id", pageName() + "-banner_more");
+      const rest = document.createElement("p");
+      rest.append(worded("span", "keeps"), more);
+      details.append(summary, rest);
+      banner.append(worded("b", "question"), text, details);
+    } else {
+      // One run of text; the spaces are those between its three parts.
+      text.append(worded("span", "question"), " ", worded("span", "what"), " ", worded("span", "keeps"), more);
+      banner.appendChild(text);
+    }
 
     if (current) banner.appendChild(worded("p", current === "granted" ? "allowed" : "denied"));
 
@@ -943,10 +965,17 @@
     writeWords();
   }
 
+  // A page marked data-pages styles the question itself, in pages.css.
+  function ownLook() {
+    return document.documentElement.hasAttribute("data-pages");
+  }
+
   function init() {
-    const style = document.createElement("style");
-    style.textContent = STYLE;
-    document.head.appendChild(style);
+    if (!ownLook()) {
+      const style = document.createElement("style");
+      style.textContent = STYLE;
+      document.head.appendChild(style);
+    }
     addFooterButton();
     new MutationObserver(writeWords).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
     const choice = readChoice();

@@ -2,7 +2,7 @@
 
 > Ownflow is free, unlimited dictation in every Mac app, and meeting notes from your Mac with no bot in the call (Apple silicon, macOS 14.4 or later). Speech is turned into text on your Mac. During a call, a small card shows the last lines and answers What to say next, Recap and Follow-up questions. Notes taken from your Mac add no bot to the call, and that audio is not stored as a file. Ownflow's own meeting bot, in testing, joins a Google Meet call only when you invite it and choose it for that call.
 
-Dictation is free and unlimited, and needs no account. Meetings and cloud features need a Google sign-in, with no invitation. Claude Desktop, Claude Code and Cursor can read your Ownflow meetings through a local, read-only MCP server.
+Dictation and calls written down on your Mac are free and unlimited, and need no account. Cloud calls and AI features need a Google sign-in, with no invitation. Claude Desktop, Claude Code and Cursor can read your Ownflow meetings through a local, read-only MCP server.
 
 ## Product
 
@@ -10,7 +10,7 @@ Dictation is free and unlimited, and needs no account. Meetings and cloud featur
 - [Meetings](https://ownflow.ai/meetings): How meeting notes work, where audio, transcripts and notes go, and how long they are kept.
 - [Connect your AI](https://ownflow.ai/connect-ai): Set up Claude Desktop, Claude Code or Cursor to read your Ownflow meetings. The five read-only tools, the trust model and the setup steps.
 - [Pricing](https://ownflow.ai/pricing): Free, with dictation on your Mac and no account, Pro at €18 a month, tax included, and Max at €69 a month. Payments aren’t open yet, so nothing is charged.
-- [Download](https://ownflow.ai/download): Ownflow 0.6.0 for Mac and its install steps.
+- [Download](https://ownflow.ai/download): Ownflow 0.7.0 for Mac and its install steps.
 
 ## Trust and help
 
