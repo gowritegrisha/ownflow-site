@@ -95,7 +95,7 @@ Payments aren’t open yet, so nothing is charged.
 
 VAT included, cancel any time
 
-Euro prices include VAT. Dollar prices are plus US sales tax where it applies.
+Prices include VAT or US sales tax.
 
 Any time. You keep the plan to the end of the paid month.
 
