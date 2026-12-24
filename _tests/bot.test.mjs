@@ -154,21 +154,12 @@ describe("the processor terms list Recall.ai", () => {
 
   test("a new version that says what changed", () => {
     assert.match(dpa, /<p>Version \d{4}-\d{2}-\d{2}\.\d+\. These terms are part of/);
-    assert.match(dpa, /What changed in this version: [^<]*Recall\.ai joins the sub-processors, for the bot only\./);
+    assert.match(dpa, /<p>What changed in this version:<\/p>\s*<ul>\s*<li>Amazon Web Services joins the sub-processors\./);
   });
 
-  test("Recall.ai's start date is 14 days after the version's date, in both places", () => {
-    // Set the version to the day the page is published; the start date follows it.
-    const [, version] = dpa.match(/<p>Version (\d{4}-\d{2}-\d{2})\.\d+\./);
-    const start = new Date(`${version}T00:00:00Z`);
-    start.setUTCDate(start.getUTCDate() + 14);
-    const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-    const written = `${start.getUTCDate()} ${MONTHS[start.getUTCMonth()]} ${start.getUTCFullYear()}`;
-    assert.match(
-      dpa,
-      new RegExp(`Recall\\.ai receives your call data from ${written} at the earliest, 14 days after this version was published\\. Before that date, the bot goes only to Ownflow's own test calls\\.`)
-    );
-    assert.match(row, new RegExp(`From ${written} at the earliest, runs the meeting bot in a Google Meet call you send it to\\. Before that date, only in Ownflow's own test calls\\.`));
+  test("Recall.ai's start date is in its row", () => {
+    // 14 days after version 2026-12-11.1, which added Recall.ai. The other date on the page is Amazon's.
+    assert.match(row, /From 25 December 2026 at the earliest, runs the meeting bot in a Google Meet call you send it to\. Before that date, only in Ownflow's own test calls\./);
     assert.equal([...dpa.matchAll(/\d{1,2} (January|February|March|April|May|June|July|August|September|October|November|December) \d{4}/g)].length, 2, "no other date to keep in step");
   });
 
