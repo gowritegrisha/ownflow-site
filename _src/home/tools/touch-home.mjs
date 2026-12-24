@@ -31,7 +31,7 @@ const one = async (name, run, refuse = false) => {
   const cdp = chrome ? await context.newCDPSession(page) : null;
   const finger = (type, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at === undefined ? [] : [{ x, y: at }] });
   const state = () => page.evaluate(() => ({
-    tip: document.querySelector('#tip b').textContent, pill: document.querySelector('.pl').dataset.st,
+    tip: (document.querySelector('#tip b') || document.querySelector('#tip')).textContent, pill: document.querySelector('.pl').dataset.st,
     down: document.querySelector('[data-job=dictation]').classList.contains('down'),
     playing: !!window.touchedSound && !window.touchedSound.paused, scroll: Math.round(scrollY),
   }));
@@ -43,7 +43,7 @@ await one('tap', async ({ page, x, y, state, wait }) => {
   await page.touchscreen.tap(x, y);
   await wait(1700);
   const a = await state();
-  ok('a tap plays and keeps the keys down', a.down && a.playing && a.tip === 'Held down for you', JSON.stringify(a));
+  ok('a tap plays and keeps the keys down', a.down && a.playing && a.tip === 'Held down for you.', JSON.stringify(a));
   await page.touchscreen.tap(x, y);
   await wait(1700);
   const z = await state();
@@ -60,7 +60,7 @@ if (chrome) {
     await finger('touchStart', y);
     await wait(1500);
     const a = await state();
-    ok('a long touch holds', a.down && a.playing && a.tip === 'Keep holding', JSON.stringify(a));
+    ok('a long touch holds', a.down && a.playing && a.tip === 'Keep holding.', JSON.stringify(a));
     await finger('touchEnd');
     await wait(1700);
     const z = await state();
@@ -70,7 +70,7 @@ if (chrome) {
     await finger('touchStart', y);
     await wait(1200);
     const a = await state();
-    ok('a long first touch says to let go to hear it', a.down && !a.playing && a.tip === 'Let go to hear it', JSON.stringify(a));
+    ok('a long first touch says to let go to hear it', a.down && !a.playing && a.tip === 'Let go to hear it.', JSON.stringify(a));
     await finger('touchEnd');
     await wait(1700);
     const z = await state();
@@ -85,8 +85,8 @@ if (chrome) {
     await wait(700);
     const z = await state();
     // the press is taken back when the browser starts to scroll: nothing is left playing, and the scene goes on showing
-    // itself. A touch that counted would have changed the prompt.
-    ok('a swipe that starts on the keys scrolls and is not a touch', z.scroll > before.scroll + 50 && !z.playing && z.tip === before.tip, JSON.stringify({ before, z }));
+    // itself, so the line may move on. A touch that counted would have said one of these three.
+    ok('a swipe that starts on the keys scrolls and is not a touch', z.scroll > before.scroll + 50 && !z.playing && !['Held down for you.', 'Keep holding.', 'Let go to hear it.'].includes(z.tip), JSON.stringify({ before, z }));
   });
 }
 console.log('touch', engine, `${n} checks`, bad.length ? bad : 'all pass');
