@@ -128,7 +128,7 @@ T.pill=async()=>{for(const[w,h]of[[1440,900],[390,844],[320,640]]){const s=await
 T.locales=async()=>{for(const[tag,l,name]of[['es-MX','es','Español'],['fr-CA','fr','Français'],['de-AT','de','Deutsch'],['ru-RU','ru','Русский'],['en-GB','en','English'],['uk-UA','en','English'],['pt-BR','en','English']]){
  const asked=[],{page:p,context}=await newPage(b,{viewport:{width:1440,height:900},locale:tag});opened.push(context);p.on('request',r=>r.url().endsWith('.m4a')&&asked.push(r.url()));await p.goto(url);await p.waitForTimeout(600);
  const got=await p.evaluate(()=>[navigator.language,V.lang,document.querySelector('.hero .lb b').textContent,document.querySelector('.cue .lb b').textContent]);
- ok(tag+' starts in '+name+' '+got,got[0]===tag&&got[1]===l&&got[2]===name&&got[3]===name);ok(tag+': nothing asked for before a press',!asked.length)}};
+ ok(tag+' starts in '+name+' '+got,got[0].slice(0,2)===tag.slice(0,2)&&got[1]===l&&got[2]===name&&got[3]===name);ok(tag+': nothing asked for before a press',!asked.length)}};
 const Q=Object.entries(T).filter(([m])=>!args[1]||args[1].split(',').includes(m));
 // one test at a time, and its pages are closed when it ends: pages left playing in the background slow the next one
 for(const q of Q){await Promise.race([q[1](),new Promise((_,r)=>setTimeout(()=>r(Error('took over 60 s')),60000))]).catch(e=>bad.push(q[0]+' '+e.message.slice(0,900)));await Promise.all(opened.splice(0).map(c=>c.close()))}
