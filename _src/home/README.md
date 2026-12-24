@@ -25,6 +25,7 @@ The page is "Just say the word": a hero where one of five languages can be heard
 | `voice.json`, `call.json` | Each recording's length, its loudness every 0.05 s, and when every word starts and ends. A word with a fourth value is one that cleanup takes out. |
 | `tools/check-home-v5.mjs` | Checks the built home page in headless Chrome or WebKit through Playwright. |
 | `tools/try-home.mjs`, `tools/steady-home.mjs`, `tools/touch-home.mjs` | Try the scenes and the phone; see that no button moves while a scene changes; touch the two keys. `tools/browser.mjs` is what they share. |
+| `tools/apart-home.mjs`, `tools/boxes.mjs` | Take Say it through every state at 14 window sizes and check that nothing in the scene lies on anything else or is cut. `boxes.mjs` holds the measuring, which `_tests/home.test.mjs` runs too. |
 | `tools/check-pricing.mjs` | The same as the home check, for the pricing page. |
 | `tools/serve-home.mjs` | Serves the repo, for the checks and for a preview. |
 | `landing-v3.src.html`, `v3.css`, `core.js`, `v3.js`, `symbols.html`, `gly.html`, `phone.html`, `tools/check-home.mjs` | An earlier page. Nothing builds them any more. They stay so that `home.css` and `home.js` can be rebuilt from history. |
@@ -67,7 +68,7 @@ node --test --test-force-exit --test-concurrency=1 _tests/*.test.mjs
 node _src/home/tools/serve-home.mjs 8090 &
 PLAYWRIGHT_MODULE=<path to playwright> node _src/home/tools/check-home-v5.mjs http://127.0.0.1:8090/ "$(mktemp -d)" chrome
 PLAYWRIGHT_MODULE=<path to playwright-core> node _src/home/tools/check-home-v5.mjs http://127.0.0.1:8090/ "$(mktemp -d)" webkit
-for check in try steady touch; do
+for check in try steady touch apart; do
   PLAYWRIGHT_MODULE=<path to playwright> node _src/home/tools/$check-home.mjs http://127.0.0.1:8090/ chrome
   PLAYWRIGHT_MODULE=<path to playwright-core> node _src/home/tools/$check-home.mjs http://127.0.0.1:8090/ webkit
 done
@@ -94,6 +95,7 @@ Then open `http://127.0.0.1:8369/`. It serves the files as they are in the worki
 - The six funnel ids and their targets are pinned by `_tests/analytics.test.mjs` and `_tests/home.test.mjs`. On this page they come in this order: `home-header_download`, `home-hero_download`, `home-meetings_link` (the "Catch it." job), `home-connect_ai_link`, `home-close_download`, `home-pricing_link` (footer).
 - Change a button's icon by changing the path's `d`, not by replacing its content: `analytics.js` finds the button from the node that was clicked, and a replaced node is off the page by then.
 - `<main id="main">` holds only sections, each with an `id` and `data-section-view`: `top`, `jobs`, `agents`, `iphone`, `price`, `close`. `#dictation` and `#meetings` stay, because the other pages link to them.
+- Say it is one column: menu bar, mail and languages, pill, keyboard. Each has its own place, so give a new thing in that scene a place in the column, not a fixed position. When the scene is short the keys get lower, and on the smallest phones the keyboard's top row goes. Only the hint may lie on something: keys that are not in use.
 - Pause stops every motion on the page, and every scene and the phone come to rest on their last frame. A scene somebody is using keeps answering.
 - With reduced motion, `?still=1` or no JavaScript, the five scenes stand one below the other in their last frame, and the phone shows its message. Without JavaScript the cards are the plain HTML in their shadow roots, and no control that needs a script shows. The script reads only `?still`; `analytics.js` removes other query names. With reduced motion or `?still=1` the first screen does not move. It shows the words up to the first sentence of the chosen language, and its voice still ends by itself and stops when the visitor scrolls away.
 - When a key press takes its button away, the focus moves on: Hear the call gives it to Pause, Stop to the notes card, and Stop in Ask it to the card in Done. Clicks and taps move no focus. It lands on `.st`, the card's box inside its shadow root. Don't put it on the host: with `tabindex="-1"` there, WebKit's Tab skips the whole card.

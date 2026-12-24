@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
 import { CHROME, HAVE_CHROME, launchChrome } from "./chrome.mjs";
+import { SIZES, walk } from "../_src/home/tools/boxes.mjs";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const read = (name) => fs.readFileSync(path.join(ROOT, name), "utf8");
@@ -586,6 +587,29 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     await openFresh("download.html");
     assert.equal((await state()).opacity, "1");
     await page.js("localStorage.clear(); sessionStorage.clear()");
+  });
+
+  test("in Say it nothing lies on anything else, at every size, at rest, held down, let go and in each language", async () => {
+    // the pointer, where it last went down
+    let spot;
+    const mouse = (type) => page.send("Input.dispatchMouseEvent", { type, ...spot, button: "left", clickCount: 1 });
+    const drive = {
+      js: (expression) => page.js(expression),
+      down: async (selector) => {
+        spot = await page.js(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`);
+        await mouse("mousePressed");
+      },
+      up: () => mouse("mouseReleased"),
+      wait: (ms) => page.wait(ms),
+    };
+    const found = [];
+    for (const [width, height] of SIZES) {
+      await answered("/", { width, height });
+      found.push(...(await walk(drive)).map((problem) => `${width}x${height} ${problem}`));
+    }
+    await page.send("Emulation.clearDeviceMetricsOverride");
+    assert.deepEqual(found, []);
+    assert.deepEqual(page.problems, []);
   });
 
   test("all five scenes open by scrolling, by their links and by keyboard", async () => {
