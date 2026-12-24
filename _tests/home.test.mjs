@@ -205,6 +205,29 @@ describe("the home page's files", () => {
     assert.equal(js.match(/new Audio\(/g).length, 1, "one sound object for the whole page, made on the first press");
   });
 
+  // The script carries each take packed: the loudness as one digit per 0.05 s and the words as a string with the gaps.
+  // Unpacked with the script's own code, they are what voice.json and call.json hold
+  test("the packed words, times and loudness are the ones in voice.json and call.json", () => {
+    const packed = js.match(/const V=\(\(\)=>\{const D=(\{[\s\S]*?\}),N=\[[^\]]*\];(for\(const k in D\)\{[\s\S]*?\})let au=null/);
+    assert.ok(packed, "the script unpacks its takes");
+    const unpacked = new Function(`const D=${packed[1]};${packed[2]};return D`)();
+    const hundredths = (x) => Math.round(x * 100);
+    for (const [name, take] of Object.entries(JSON.parse(read("_src/home/voice.json")))) {
+      const got = unpacked[name];
+      assert.equal(got.len, take.len, name);
+      assert.ok(take.lv.every((n) => Number.isInteger(n) && n >= 0 && n <= 9), `${name}: one digit for each loudness`);
+      assert.equal(got.lv, take.lv.join(""), name);
+      assert.deepEqual(
+        got.w.map(([word, a, b, um]) => [word, hundredths(a), hundredths(b), Boolean(um)]),
+        take.w.map(([word, a, b, um]) => [word, hundredths(a), hundredths(b), Boolean(um)]),
+        name
+      );
+    }
+    const call = JSON.parse(read("_src/home/call.json"));
+    assert.ok(call.lv.every((n) => Number.isInteger(n) && n >= 0 && n <= 9), "call: one digit for each loudness");
+    assert.ok(js.includes(`"lv":"${call.lv.join("")}"`), "the call's loudness");
+  });
+
   test("the six funnel ids keep the order and the targets of the earlier pages", () => {
     const funnel = [
       ["home-header_download", "download"],

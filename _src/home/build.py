@@ -63,6 +63,19 @@ VOICES = json.loads(read('voice.json'))
 MAC_CSS = bare(read('mac.css')).rstrip('\n')
 
 
+def tight(take):
+    # the loudness, one digit every 0.05 s, as a string. Each word as word|silence before it|its length, in 0.01 s
+    out, end = dict(take, lv=''.join(str(n) for n in take['lv'])), 0
+    if isinstance(take['w'][0][0], str):
+        row = []
+        for word, a, b, *um in take['w']:
+            a, b = round(a * 100), round(b * 100)
+            row += [('~' if um else '') + word, str(a - end or ''), str(b - a)]
+            end = b
+        out['w'] = '|'.join(row)
+    return out
+
+
 def said(name):
     # the words of one recording, each with the second it starts at; a word marked in the data is one cleanup takes out
     return ''.join('<span%s data-t="%s">%s </span>' % (' class=um' if len(word) > 3 else '', word[1], word[0])
@@ -96,8 +109,8 @@ for name in ('phone', 'mac'):
     assert script.count('/*@%s-lib*/' % name) == 1, name
     script = script.replace('/*@%s-lib*/' % name, read(name + '-lib.js').rstrip('\n'))
 times = [word[1] for word in VOICES['phone_en']['w']]
-for mark, value in (('voices', json.dumps(VOICES, ensure_ascii=False, separators=(',', ':'))),
-                    ('call', json.dumps(json.loads(read('call.json')), ensure_ascii=False, separators=(',', ':'))),
+for mark, value in (('voices', json.dumps({k: tight(v) for k, v in VOICES.items()}, ensure_ascii=False, separators=(',', ':'))),
+                    ('call', json.dumps(tight(json.loads(read('call.json'))), ensure_ascii=False, separators=(',', ':'))),
                     ('phone_times', json.dumps(times, separators=(',', ':'))),
                     ('phone_css', js_string(bare(read('phone.css')).rstrip('\n'))),
                     ('mac_css', js_string(MAC_CSS))):

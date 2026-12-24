@@ -1,7 +1,7 @@
 /* one voice for the whole page: a new one stops the last, and one switch mutes them all. A recording is fetched
    only when somebody presses for it; a page nobody presses asks for no sound */
-const V=(()=>{const D={{voices}},N=['en','es','fr','de','ru'];let au=null,own=null,muted=false,lang='en';const subs=[];
-const lvl=(k,t)=>{const a=D[k].lv,n=Math.floor(t/.05);return t<0?0:a[n]||0};
+const V=(()=>{const D={{voices}},N=['en','es','fr','de','ru'];for(const k in D){const s=D[k].w.split('|');let t=0;for(D[k].w=[];s[0];){const[c,a,b]=s.splice(0,3),u=c[0]==='~';D[k].w.push([u?c.slice(1):c,(t+=+a)/100,(t+=+b)/100,u])}}let au=null,own=null,muted=false,lang='en';const subs=[];
+const lvl=(k,t)=>{const a=D[k].lv,n=Math.floor(t/.05);return t<0?0:+a[n]||0};
 return{D,N,lvl,get lang(){return lang},get muted(){return muted},el:()=>au,
  play(k,o){if(own&&own!==o)own.lost();own=o;au=au||new Audio();au.pause();if(au.dataset.k!==k||au.error){au.src='assets/home/voice/'+k+'.m4a';au.dataset.k=k}try{au.currentTime=0}catch{}au.muted=muted;return au.play()||Promise.resolve()},
  stop(o){if(au&&own===o){au.pause();own=null}},
