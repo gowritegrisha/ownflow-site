@@ -81,7 +81,7 @@ for (const [w, h] of SIZES) {
   ok(`${size} five sections with ids, none counted`, r.sec);
   ok(`${size} pictures loaded`, r.pictures);
 
-  ok(`${size} euros`, await p.locator('.pro .pr small').textContent() === '€' && /VAT/.test(await p.locator('.max .fine').textContent()));
+  ok(`${size} euros`, await p.locator('.pro .pr small').textContent() === '€' && /Tax included/.test(await p.locator('.max .fine').textContent()));
   for (const plan of ['pro', 'max']) {
     await p.focus(`[data-buy=${plan}]`);
     await p.keyboard.press('Enter');
