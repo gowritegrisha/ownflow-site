@@ -35,13 +35,13 @@ CTA ids that the previous pricing page had and this one does not: every `pricing
 
 ## The home page (`index.html`)
 
-`index.html`, `home-v4.css` and `home-v4.js` are built from `_src/home/`; its README has the build, the checks and the rules the page keeps. The page is "Just say the word": one dictation pill, five jobs, and the apps where the agents act. `home.css` and `home.js` from the previous page stay in place for cached visitors.
+`index.html`, `home-v5.css` and `home-v5.js` are built from `_src/home/`; its README has the build, the checks and the rules the page keeps. The page is "Just say the word": one dictation pill, five jobs that can be tried with a recorded voice, and the apps where the agents act. `home.css`, `home.js`, `home-v4.css` and `home-v4.js` from earlier pages stay in place for cached visitors.
 
 To roll back the home and pricing pages: `git revert` the commit that published them (add `-m 1` if it was a merge commit), then restore the files that a browser still asks for while it holds the new `index.html` or `pricing.html`, which is up to ten minutes, and push both together:
 
 ```sh
 git revert <commit>
-git checkout <commit> -- home-v4.css home-v4.js pricing-v2.css pricing-v2.js 'assets/home/keyboard-*.webp' assets/pricing
+git checkout <commit> -- home-v5.css home-v5.js pricing-v2.css pricing-v2.js assets/home/voice assets/pricing
 git commit -m "Keep the new pages' files for cached visitors"
 ```
 

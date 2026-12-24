@@ -103,7 +103,7 @@ export async function removeProfile(profile) {
   }
 }
 
-export async function launchChrome(prefix = "ownflow-site-chrome-") {
+export async function launchChrome(prefix = "ownflow-site-chrome-", flags = []) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   const proc = spawn(
     CHROME,
@@ -114,6 +114,7 @@ export async function launchChrome(prefix = "ownflow-site-chrome-") {
       "--no-default-browser-check",
       "--remote-debugging-port=0",
       `--user-data-dir=${profile}`,
+      ...flags,
       "about:blank",
     ],
     { stdio: "ignore" }
