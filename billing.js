@@ -806,7 +806,14 @@
       if (withdrawal && withdrawal.state === "requested") {
         withdrawalBox.appendChild(line(t("account_withdrawal_requested", { date: formatDate(withdrawal.received_at) })));
         if (withdrawal.refund_by) {
-          withdrawalBox.appendChild(line(t("account_withdrawal_refund_by", { date: formatDate(withdrawal.refund_by) })));
+          const date = formatDate(withdrawal.refund_by);
+          // A day that has passed is no promise: the money is still owed. A newer
+          // server says the sum; an older one leaves a passed day out.
+          withdrawalBox.appendChild(
+            line(openRefundDay(withdrawal.refund_by)
+              ? t("account_withdrawal_refund_by", { date: date })
+              : t("withdraw_stuck_refund", { amount: formatPrice(withdrawal.amount) || t("first_payment"), date: date }))
+          );
         }
         return;
       }

@@ -260,6 +260,46 @@ describe("account and done", { skip }, () => {
     assert.equal(await t.visible("[data-cta-id=account-withdraw]"), false);
   });
 
+  const ASKED = { state: "requested", received_at: "2027-01-02T09:30:00.000Z" };
+  const ROW = "[data-withdrawal-row]";
+
+  test("a refund day that has passed with no refund is said to be overdue, not promised", async () => {
+    for (const [language, lang, first] of [["en-GB", "en", "your first payment"], ["es-ES", "es", "tu primer pago"]]) {
+      const date = new Intl.DateTimeFormat(language, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date("2027-01-16"));
+      const sum = new Intl.NumberFormat(language, { style: "currency", currency: "EUR", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(18);
+      for (const [amount, said] of [[{ amount: 1800, currency: "eur" }, sum], [undefined, first]]) {
+        await t.fresh({ session: SESSION, language });
+        await t.clock("2027-01-17T12:00:00.000Z");
+        t.srv.state.extra = { withdrawal: { ...ASKED, refund_by: "2027-01-16", amount } };
+        await t.open("account");
+        await t.sees(word("withdraw_stuck_refund", { amount: said, date }, lang), ROW);
+        const row = await t.text(ROW);
+        assert.ok(row.includes(word("account_withdrawal_requested", { date: new Intl.DateTimeFormat(language, { day: "numeric", month: "short", year: "numeric" }).format(new Date(ASKED.received_at)) }, lang)), row);
+        assert.ok(!row.includes(word("account_withdrawal_refund_by", { date }, lang)), row);
+      }
+    }
+  });
+
+  test("the refund day lasts to its end in Madrid, and an older server's answer still reads", async () => {
+    for (const [now, withdrawal, key] of [
+      ["2027-01-16T22:30:00.000Z", { ...ASKED, refund_by: "2027-01-16" }, "account_withdrawal_refund_by"],
+      ["2027-01-16T23:30:00.000Z", { ...ASKED, refund_by: "2027-01-16" }, "withdraw_stuck_refund"],
+      // An older server leaves a passed day out, and never sends a sum.
+      ["2027-01-17T12:00:00.000Z", ASKED, null],
+    ]) {
+      await t.fresh({ session: SESSION });
+      await t.clock(now);
+      t.srv.state.extra = { withdrawal };
+      await t.open("account");
+      await t.sees(word("account_withdrawal_requested", { date: "2 Jan 2027" }), ROW);
+      const row = await t.text(ROW);
+      const drawn = ["account_withdrawal_refund_by", "withdraw_stuck_refund"].filter((k) =>
+        row.includes(word(k, { amount: "your first payment", date: "16 Jan 2027" }))
+      );
+      assert.deepEqual(drawn, key ? [key] : [], `${now}: ${row}`);
+    }
+  });
+
   test("the withdrawal row names the last day until it has passed in Madrid", async () => {
     // 15 January, 00:30 in Madrid; UTC and Los Angeles still read the 14th.
     for (const [refund_until, shown] of [
