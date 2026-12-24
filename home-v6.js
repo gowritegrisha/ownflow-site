@@ -9,6 +9,7 @@ return{D,N,lvl,get lang(){return lang},get muted(){return muted},el:()=>au,
  mute(b){muted=b;if(au)au.muted=b;$$('.snd').forEach(e=>{e.setAttribute('aria-checked',!b);e.querySelector('path').setAttribute('d',b?'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5':'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11')})},
  on:f=>subs.push(f),set(l,from){lang=l;$$('.lng').forEach(g=>{$$('[data-l]',g).forEach(o=>{const y=o.dataset.l===l;o.setAttribute('aria-selected',y);if(y){const b=$('.lb',g),t=$('b',b);t.textContent=o.textContent.trim();t.lang=l;b.setAttribute('aria-label','Language of the voice: '+t.textContent)}})});subs.forEach(f=>f(l,from))}}})();
 $$('.snd').forEach(b=>b.onclick=()=>V.mute(!V.muted));
+$('[data-cue=dictation] .cr').prepend($('.hero .lng').cloneNode(true));
 $$('.lng').forEach(g=>{const b=$('.lb',g),m=$('.lm',g),O=$$('[data-l]',m),from=g.closest('.hero')?'hero':'scene';
 const shut=k=>{if(m.hidden)return;m.hidden=true;b.setAttribute('aria-expanded',false);if(k)b.focus({preventScroll:true})},open=()=>{m.hidden=false;b.setAttribute('aria-expanded',true);(O.find(o=>o.dataset.l===V.lang)||O[0]).focus({preventScroll:true})},take=o=>{shut(true);V.set(o.dataset.l,from)};
 b.onclick=()=>m.hidden?open():shut(true);b.onkeydown=e=>{if((e.key==='ArrowDown'||e.key==='ArrowUp')&&m.hidden){e.preventDefault();open()}};
@@ -17,7 +18,7 @@ document.addEventListener('pointerdown',e=>{if(!g.contains(e.target))shut()});ad
 const H={k:'en_hero',run:null,VB:105,GAP:1.5,
  per(){return V.D[this.k].len+this.GAP},
  lost(){H.run=null;H.show()},
- show(){const b=$('#hb'),on=!!H.run;b.classList.toggle('playing',on);$('path',b).setAttribute('d',on?'M7 7h10v10H7z':'M8 5l11 7-11 7z');$('span',b).textContent=on?'Stop':'Hear it'},
+ show(){const b=$('#hb'),on=!!H.run;$('path',b).setAttribute('d',on?'M7 7h10v10H7z':'M8 5l11 7-11 7z');$('span',b).textContent=on?'Stop':'Hear it'},
  play(){const me=H.run={t:0,ok:false};clock=0;V.play(H.k,H).then(()=>{if(H.run===me){if(me.silent)V.el().currentTime=me.t;me.ok=true;me.silent=false}}).catch(()=>{if(H.run===me)H.lost()});setTimeout(()=>{if(H.run===me&&!me.ok)me.silent=me.ok=true},1500);H.show()},
  tick(d){const me=H.run;if(!me){clock+=d;return}if(!me.ok)return;const a=V.el();me.t=me.silent||a.ended?me.t+d:Math.max(me.t,a.currentTime);clock=me.t;if(me.t>=V.D[H.k].len+.3){V.stop(H);H.run=null;H.show()}}};
 let tw=null;
@@ -419,7 +420,7 @@ const demo=()=>{if(taken||told)return;if(STILL||o.paused()){show('done');st.clas
 return{demo,rest(){if(!taken&&!told)clear()},again(key){taken=true;show();if(key)$('.z-chip',st).focus({preventScroll:true})}}};
 rests.push(p=>{roots.forEach(r=>r.querySelector('.st').classList.toggle('still',STILL||p&&!mine(r.host)));pills.forEach(P=>P.paint())});
 return{pill,fix,stage,call,ended,after}})();
-{const T=$('[data-job=dictation]'),hk=$('#hk'),tip=$('#tip'),say=$('#say'),pl=$('.pl',T),live=$('#live'),still=!moving;
+{const T=$('[data-job=dictation]'),hk=$('#hk'),say=$('#say'),pl=$('.pl',T),live=$('#live'),still=!moving;
 let W=$$('#say [data-t]'),LV=V.D.en_say.lv,LEN=V.D.en_say.len;const SUB={en:'Shared folders',es:'Plan de carpetas compartidas',fr:'Plan des dossiers partagés',de:'Plan für geteilte Ordner',ru:'План по общим папкам'},own={lost(){au=null;if(run&&run.kind!=='demo')idle()}},C=matchMedia('(hover:none)').matches,tap=C?'Tap':'Click';
 const KEYS=C?'the gold keys':'<kbd>⌥ option</kbd> and <kbd>⌘ command</kbd>',TIP={rest:YT+(C?'Tap ':'Hold ')+KEYS+'.',hold:'<b>Keep holding.</b> Let go when you’re done.',end:'<b>Now let go.</b> The ums come out.',latch:'<b>Held down for you.</b> '+tap+' again to let go.',wait:'<b>Let go to hear it.</b>',done:'<b>The ums are gone.</b> '+(C?'Tap':'Hold')+' the keys to hear it again.'};
 let shown1=false,run=null,touched=false,au=null,after=0,rest=1.2;
@@ -431,7 +432,7 @@ const press=d=>{T.classList.toggle('down',d);T.classList.toggle('rest',!d)};
 const quiet=()=>{if(au){V.stop(own);au=null}};
 const text=raw=>{say.className=raw};
 function start(kind){clearTimeout(after);quiet();const me=run={kind,t:0,ok:kind==='demo'};if(kind!=='demo')touched=true;text('raw');words(-1);press(true);pill('hold');level(-1);kind==='demo'?CUE.dictation('demo','',LEN+1.7):setTip(kind);if(kind!=='demo')sound(me)}
-function sound(me){const p=V.play(V.lang+'_say',own);au=V.el();setTimeout(()=>{if(run===me&&!me.ok&&!me.wait){me.ok=true;me.silent=true}},1500); /* the words go on, and a late sound joins them where they are */
+function sound(me){const p=V.play(V.lang+'_say',own);au=V.el();setTimeout(()=>{if(run===me&&!me.ok&&!me.wait){me.ok=true;me.silent=true}},1500);
  p&&p.then(()=>{if(!run)return quiet();if(run===me){if(me.silent){au.currentTime=me.t;me.silent=false}me.ok=true;if(me.wait){me.wait=false;setTip(me.kind)}}}).catch(e=>{if(run!==me)return;if(e.name==='NotAllowedError'&&me.kind==='hold'){me.wait=true;setTip('wait')}else if(e.name!=='AbortError'){me.ok=true;me.silent=true;me.refused=e.name==='NotAllowedError'}})}
 function letGo(){const me=run;if(!me)return;const t=me.t;run=null;quiet();press(false);if(t<+W[0].dataset.t)return idle();pill('work');me.kind==='demo'||setTip('done');after=setTimeout(()=>{text('raw cut');after=setTimeout(()=>{text('');pill('done');if(me.kind==='demo'){shown1=true;setTip('rest')}if(me.kind!=='demo')live.textContent='Inserted: '+W.filter(e=>!e.classList.contains('off')&&!e.classList.contains('um')).map(e=>e.textContent).join('').trim();after=setTimeout(()=>{pill('idle')},2400)},still?0:820)},still?0:380)}
 function idle(){clearTimeout(after);run=null;quiet();press(false);pill('idle');text('');if(!still||touched)words(-1);setTip('rest');rest=1.2}
@@ -448,7 +449,7 @@ const cancel=()=>{if(!held)return;held=false;if(run&&run.t>.6)return letGo();tou
 hk.disabled=false;hk.onpointerdown=e=>{if(e.button)return;skip=true;try{hk.setPointerCapture(e.pointerId)}catch{}down(e)};hk.onpointerup=up;hk.onpointercancel=cancel;hk.oncontextmenu=e=>e.preventDefault();
 for(const t of['touchend','click'])hk.addEventListener(t,()=>{const me=run;if(me&&me.kind==='latch'&&me.refused&&me.t<.6){me.refused=me.ok=me.silent=false;me.t=0;sound(me)}});
 hk.onkeydown=e=>{if(e.key!==' '&&e.key!=='Enter')return;e.preventDefault();if(!e.repeat)down(e)};hk.onkeyup=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();up(e)}};
-hk.onclick=()=>{if(skip){skip=false;return}run&&run.kind==='latch'?letGo():start('latch')}; /* a click with no press before it: VoiceOver and other tools */
+hk.onclick=()=>{if(skip){skip=false;return}run&&run.kind==='latch'?letGo():start('latch')};
 let real=0,rd=false;const drop=()=>{clearTimeout(real);real=0;if(rd){rd=false;cancel()}};
 addEventListener('keydown',e=>{const m=e.key==='Alt'||e.key==='Meta';if(!m){drop();return}if(e.repeat||!e.altKey||!e.metaKey||e.ctrlKey||e.shiftKey||rd||real||!here())return;real=setTimeout(()=>{real=0;if(run&&run.kind==='latch')return letGo();rd=true;held=true;t0=-1e4;before=touched;start('hold')},250)});
 addEventListener('keyup',e=>{if(e.key!=='Alt'&&e.key!=='Meta')return;clearTimeout(real);real=0;if(rd){rd=false;up(e)}});
@@ -459,7 +460,7 @@ rests.push(p=>{if(touched)return;if(p){clearTimeout(after);run=null;quiet();pres
 R.classList.add('try');press(false);setTip('rest');pill('idle');if(!still)words(-1)}
 
 {const l=(navigator.language||'').slice(0,2).toLowerCase();if(l!=='en'&&V.N.includes(l))V.set(l,'browser')}
-{const own=(j,f)=>{const d=$('[data-job='+j+']');return[d,()=>{if(!d.classList.contains('mine')){d.classList.add('mine');f&&f()}}]},live=$('#live'),still=!moving,later=(f,t)=>setTimeout(f,still?0:t),fresh=e=>{e.classList.remove('fresh');void e.offsetWidth;e.classList.add('fresh')};let toDone;
+{const own=(j,f)=>{const d=$('[data-job='+j+']');return[d,()=>{if(!d.classList.contains('mine')){d.classList.add('mine');f&&f()}}]},live=$('#live'),still=!moving,fresh=e=>{e.classList.remove('fresh');void e.offsetWidth;e.classList.add('fresh')};let toDone;
 {const[d,mine]=own('rewrite'),tx=$('.sel',d),again=$('#fxa'),LONG=tx.textContent;
 const say=t=>live.textContent=t;
 const pick=YT+'Pick another style.';CUE.rewrite('turn',pick);

@@ -1,6 +1,6 @@
 /* scenes 2 to 5. Each shows itself once and then waits at "Your turn"; the first touch puts it in the person's hands.
    "told" is set when a show has reached that line: from then on the scene is left as it stands */
-{const own=(j,f)=>{const d=$('[data-job='+j+']');return[d,()=>{if(!d.classList.contains('mine')){d.classList.add('mine');f&&f()}}]},live=$('#live'),still=!moving,later=(f,t)=>setTimeout(f,still?0:t),fresh=e=>{e.classList.remove('fresh');void e.offsetWidth;e.classList.add('fresh')};let toDone;
+{const own=(j,f)=>{const d=$('[data-job='+j+']');return[d,()=>{if(!d.classList.contains('mine')){d.classList.add('mine');f&&f()}}]},live=$('#live'),still=!moving,fresh=e=>{e.classList.remove('fresh');void e.offsetWidth;e.classList.add('fresh')};let toDone;
 /* 2 Fix it. The Rewrite card (mac.js) over the page's mail */
 {const[d,mine]=own('rewrite'),tx=$('.sel',d),again=$('#fxa'),LONG=tx.textContent;
 const say=t=>live.textContent=t;

@@ -9,7 +9,9 @@ return{D,N,lvl,get lang(){return lang},get muted(){return muted},el:()=>au,
  on:f=>subs.push(f),set(l,from){lang=l;$$('.lng').forEach(g=>{$$('[data-l]',g).forEach(o=>{const y=o.dataset.l===l;o.setAttribute('aria-selected',y);if(y){const b=$('.lb',g),t=$('b',b);t.textContent=o.textContent.trim();t.lang=l;b.setAttribute('aria-label','Language of the voice: '+t.textContent)}})});subs.forEach(f=>f(l,from))}}})();
 $$('.snd').forEach(b=>b.onclick=()=>V.mute(!V.muted));
 /* the language choice: one small button with the language in its own name, the same in the hero and under Say it.
-   A choice speaks at once. Arrows, Home, End, Enter and Escape work, and a press outside closes it */
+   A choice speaks at once. Arrows, Home, End, Enter and Escape work, and a press outside closes it.
+   The page holds it once, in the hero; the one under Say it is a copy */
+$('[data-cue=dictation] .cr').prepend($('.hero .lng').cloneNode(true));
 $$('.lng').forEach(g=>{const b=$('.lb',g),m=$('.lm',g),O=$$('[data-l]',m),from=g.closest('.hero')?'hero':'scene';
 const shut=k=>{if(m.hidden)return;m.hidden=true;b.setAttribute('aria-expanded',false);if(k)b.focus({preventScroll:true})},open=()=>{m.hidden=false;b.setAttribute('aria-expanded',true);(O.find(o=>o.dataset.l===V.lang)||O[0]).focus({preventScroll:true})},take=o=>{shut(true);V.set(o.dataset.l,from)};
 b.onclick=()=>m.hidden?open():shut(true);b.onkeydown=e=>{if((e.key==='ArrowDown'||e.key==='ArrowUp')&&m.hidden){e.preventDefault();open()}};
@@ -19,7 +21,7 @@ document.addEventListener('pointerdown',e=>{if(!g.contains(e.target))shut()});ad
 const H={k:'en_hero',run:null,VB:105,GAP:1.5,
  per(){return V.D[this.k].len+this.GAP},
  lost(){H.run=null;H.show()},
- show(){const b=$('#hb'),on=!!H.run;b.classList.toggle('playing',on);$('path',b).setAttribute('d',on?'[[d stop]]':'[[d play]]');$('span',b).textContent=on?'Stop':'Hear it'},
+ show(){const b=$('#hb'),on=!!H.run;$('path',b).setAttribute('d',on?'[[d stop]]':'[[d play]]');$('span',b).textContent=on?'Stop':'Hear it'},
  play(){const me=H.run={t:0,ok:false};clock=0;V.play(H.k,H).then(()=>{if(H.run===me){if(me.silent)V.el().currentTime=me.t;me.ok=true;me.silent=false}}).catch(()=>{if(H.run===me)H.lost()});setTimeout(()=>{if(H.run===me&&!me.ok)me.silent=me.ok=true},1500);H.show()},
  tick(d){const me=H.run;if(!me){clock+=d;return}if(!me.ok)return;const a=V.el();me.t=me.silent||a.ended?me.t+d:Math.max(me.t,a.currentTime);clock=me.t;if(me.t>=V.D[H.k].len+.3){V.stop(H);H.run=null;H.show()}}};
 let tw=null;
