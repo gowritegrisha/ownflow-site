@@ -255,6 +255,7 @@ export async function setup({ salesOpen = true, words = null } = {}) {
   });
 
   let scriptId = null;
+  let clockScript = null;
 
   const t = {
     page,
@@ -268,6 +269,8 @@ export async function setup({ salesOpen = true, words = null } = {}) {
       await page.send("Emulation.setTimezoneOverride", { timezoneId: timezone });
       await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });
       if (scriptId) await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: scriptId });
+      if (clockScript) await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: clockScript });
+      clockScript = null;
       const seed = session
         ? `try { if (!sessionStorage.getItem("__seeded")) { sessionStorage.setItem("__seeded", "1"); localStorage.setItem(${JSON.stringify(SESSION_KEY)}, ${JSON.stringify(JSON.stringify(session))}); } } catch (e) {}`
         : "";
@@ -279,6 +282,13 @@ export async function setup({ salesOpen = true, words = null } = {}) {
       srv.state = freshState();
       stripePages.length = 0;
       page.problems.length = 0;
+    },
+    /** Until the next `fresh`, the page's clock reads `iso`. */
+    async clock(iso) {
+      const { identifier } = await page.send("Page.addScriptToEvaluateOnNewDocument", {
+        source: `{ const Real = Date; const at = ${Date.parse(iso)}; globalThis.Date = class extends Real { constructor(...a) { super(...(a.length ? a : [at])); } static now() { return at; } }; }`,
+      });
+      clockScript = identifier;
     },
     async open(name) {
       await page.open(`${base}/${name}`);

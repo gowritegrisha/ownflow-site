@@ -77,9 +77,9 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
   test("signed in, step 1: the date, the amount and the period end where the server sends them", async () => {
     await t.fresh({ session: SESSION });
     t.srv.state.sub = PRO;
-    t.srv.state.extra = { price: { amount: 1800, currency: "eur" }, refund_until: "2027-01-04" };
+    t.srv.state.extra = { price: { amount: 1800, currency: "eur" }, refund_until: "2099-01-04" };
     await t.open("withdraw");
-    await t.sees(word("withdraw_step1_until", { date: "4 January 2027" }));
+    await t.sees(word("withdraw_step1_until", { date: "4 January 2099" }));
     await t.sees(word("withdraw_step1_money_amount", { amount: "€18" }));
     await t.sees(word("withdraw_step1_cancel_until", { date: "14 January 2027" }));
     assert.equal(await t.page.js("document.querySelector('[data-cta-id=withdraw-cancel]').getAttribute('href')"), "account.html");
@@ -96,6 +96,44 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
     const text = await t.page.js("document.querySelector('[data-withdraw-first]').textContent");
     assert.doesNotMatch(text, /€|withdraw_step1_money_amount/);
   });
+
+  // 15 January, 00:30 in Madrid; UTC and Los Angeles still read the 14th.
+  const NOW = "2027-01-14T23:30:00.000Z";
+  const PRICE = { amount: 1800, currency: "eur" };
+
+  async function firstSignedIn(extra) {
+    await t.fresh({ session: SESSION, timezone: "America/Los_Angeles" });
+    await t.clock(NOW);
+    t.srv.state.sub = PRO;
+    t.srv.state.extra = { price: PRICE, ...extra };
+    await t.open("withdraw");
+    await t.sees(word("withdraw_step1_cancel_until", { date: "14 January 2027" }));
+    return await t.page.js("document.querySelector('[data-withdraw-first]').textContent");
+  }
+
+  for (const [name, refund_until] of [["yesterday", "2027-01-14"], ["a passed timestamp", "2027-01-14T23:00:00.000Z"]]) {
+    test(`signed in, step 1: a last day that is ${name} names no date and no amount`, async () => {
+      const text = await firstSignedIn({ refund_until });
+      assert.ok(text.includes(word("withdraw_step1_lead")) && text.includes(word("withdraw_step1_money")), text);
+      assert.doesNotMatch(text, /€|withdraw_step1_until|withdraw_step1_money_amount/);
+    });
+  }
+
+  for (const [name, refund_until] of [["today", "2027-01-15"], ["a timestamp still ahead", "2027-01-15T00:00:00.000Z"]]) {
+    test(`signed in, step 1: a last day that is ${name} still names the amount`, async () => {
+      const text = await firstSignedIn({ refund_until });
+      assert.ok(text.includes(word("withdraw_step1_until", { date: "15 January 2027" })), text);
+      assert.ok(text.includes(word("withdraw_step1_money_amount", { amount: "€18" })), text);
+    });
+  }
+
+  for (const state of ["requested", "returned"]) {
+    test(`signed in, step 1: a withdrawal already ${state} names no amount`, async () => {
+      const text = await firstSignedIn({ refund_until: "2027-01-20", withdrawal: { state, received_at: "2027-01-02T09:30:00.000Z" } });
+      assert.ok(text.includes(word("withdraw_step1_money")), text);
+      assert.doesNotMatch(text, /€|withdraw_step1_money_amount/);
+    });
+  }
 
   test("signed in, step 1: without them, or when the status can't be read, the button still works", async () => {
     await t.fresh({ session: SESSION });
@@ -427,7 +465,7 @@ async function reach(t, id, options) {
   await t.fresh({ session: state.session || null, ...options });
   if (state.session) {
     t.srv.state.sub = PRO;
-    t.srv.state.extra = { price: { amount: 1800, currency: "eur" }, refund_until: "2027-01-04" };
+    t.srv.state.extra = { price: { amount: 1800, currency: "eur" }, refund_until: "2099-01-04" };
   }
   if (state.withdraw) Object.assign(t.srv.state.withdraw, state.withdraw);
   if (state.down) t.srv.state.fail["POST /billing/withdraw_form"] = "down";

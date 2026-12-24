@@ -279,6 +279,16 @@
   }
 
   /**
+   * The server's refund_until while it is still ahead, else "". A calendar day
+   * lasts to its end in Madrid; a timestamp, to its moment.
+   */
+  function openRefundDay(value) {
+    if (!value) return "";
+    const open = /^\d{4}-\d{2}-\d{2}$/.test(value) ? value >= today() : Date.parse(value) > Date.now();
+    return open ? value : "";
+  }
+
+  /**
    * The server's { amount, currency } in cents, or "" for anything else. With
    * "narrowSymbol", dollars read "$" and not "US$".
    */
@@ -778,7 +788,7 @@
       withdrawalBox.replaceChildren();
       const status = state.status || {};
       const withdrawal = status.withdrawal || null;
-      const until = status.subscription ? formatDate(status.refund_until) : "";
+      const until = status.subscription ? formatDate(openRefundDay(status.refund_until)) : "";
       const link = el("a", { class: "btn btn-secondary", href: "withdraw.html", "data-cta-id": ctaId("withdraw"), text: t("withdraw_here") });
       // Asked for or sent back comes first: the server may still send the date.
       if (withdrawal && withdrawal.state === "requested") {
@@ -1265,10 +1275,12 @@
       }
       const status = state.status || {};
       const sub = status.subscription;
-      const until = sub ? longDate(status.refund_until) : "";
+      const until = sub ? longDate(openRefundDay(status.refund_until)) : "";
       // Only a price with the tax in it is what was paid, and it comes back only
-      // while the server still names the last day (refund_until).
-      const amount = until && status.price && status.price.currency === "eur" ? formatPrice(status.price) : "";
+      // while the last day (refund_until) is still ahead and no withdrawal has
+      // been asked for or sent back.
+      const asked = !!status.withdrawal && ["requested", "returned"].indexOf(status.withdrawal.state) >= 0;
+      const amount = until && !asked && status.price && status.price.currency === "eur" ? formatPrice(status.price) : "";
       const periodEnd = sub ? longDate(sub.current_period_end) : "";
       box.replaceChildren(
         paragraph([until ? add("withdraw_step1_until", { date: until }) : add("withdraw_step1_lead")]),

@@ -239,8 +239,8 @@ describe("account and done", { skip }, () => {
   });
 
   test("the withdrawal row: possible until a date, asked for, sent back", async () => {
-    await account({ sub: PRO, extra: { refund_until: "2027-01-14" }, timezone: "America/Los_Angeles" });
-    await t.sees(word("account_withdrawal_until", { date: "14 Jan 2027" }), "[data-withdrawal-row]");
+    await account({ sub: PRO, extra: { refund_until: "2099-01-14" }, timezone: "America/Los_Angeles" });
+    await t.sees(word("account_withdrawal_until", { date: "14 Jan 2099" }), "[data-withdrawal-row]");
     assert.equal(await t.visible("[data-cta-id=account-withdraw]"), true);
     await account({ extra: { withdrawal: { state: "requested", received_at: "2027-01-02T09:30:00.000Z", refund_by: "2027-01-16" } } });
     await t.sees(word("account_withdrawal_requested", { date: "2 Jan 2027" }), "[data-withdrawal-row]");
@@ -251,13 +251,34 @@ describe("account and done", { skip }, () => {
   });
 
   test("a withdrawal already asked for or sent back wins over the last day", async () => {
-    await account({ sub: PRO, extra: { refund_until: "2027-01-14", withdrawal: { state: "requested", received_at: "2027-01-02T09:30:00.000Z" } } });
+    await account({ sub: PRO, extra: { refund_until: "2099-01-14", withdrawal: { state: "requested", received_at: "2027-01-02T09:30:00.000Z" } } });
     await t.sees(word("account_withdrawal_requested", { date: "2 Jan 2027" }), "[data-withdrawal-row]");
     assert.equal(await t.visible("[data-cta-id=account-withdraw]"), false);
-    assert.ok(!(await t.text("[data-withdrawal-row]")).includes(word("account_withdrawal_until", { date: "14 Jan 2027" })));
-    await account({ sub: PRO, extra: { refund_until: "2027-01-14", withdrawal: { state: "returned" } } });
+    assert.ok(!(await t.text("[data-withdrawal-row]")).includes(word("account_withdrawal_until", { date: "14 Jan 2099" })));
+    await account({ sub: PRO, extra: { refund_until: "2099-01-14", withdrawal: { state: "returned" } } });
     await t.sees(word("account_withdrawal_returned"), "[data-withdrawal-row]");
     assert.equal(await t.visible("[data-cta-id=account-withdraw]"), false);
+  });
+
+  test("the withdrawal row names the last day until it has passed in Madrid", async () => {
+    // 15 January, 00:30 in Madrid; UTC and Los Angeles still read the 14th.
+    for (const [refund_until, shown] of [
+      ["2027-01-14", null],
+      ["2027-01-14T23:00:00.000Z", null],
+      ["2027-01-15", "15 Jan 2027"],
+      ["2027-01-15T12:00:00.000Z", "15 Jan 2027"],
+    ]) {
+      await t.fresh({ session: SESSION, timezone: "America/Los_Angeles" });
+      await t.clock("2027-01-14T23:30:00.000Z");
+      t.srv.state.sub = PRO;
+      t.srv.state.extra = { refund_until };
+      await t.open("account");
+      await t.sees("Renews on 14 Jan 2027.");
+      assert.equal(await t.visible("[data-cta-id=account-withdraw]"), true, refund_until);
+      const row = await t.text("[data-withdrawal-row]");
+      if (shown) assert.ok(row.includes(word("account_withdrawal_until", { date: shown })), row);
+      else assert.ok(!row.includes("account_withdrawal_until"), row);
+    }
   });
 
   test("an older Business subscription reads as Pro; a failed payment and an unconfirmed one say so", async () => {
