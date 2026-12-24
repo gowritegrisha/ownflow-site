@@ -1141,6 +1141,8 @@
       }
     }
 
+    const releaseOpenApp = () => document.documentElement.removeAttribute("data-app-held");
+
     async function poll() {
       const start = Date.now();
       for (;;) {
@@ -1149,16 +1151,20 @@
           status = await api("GET", "/billing/status", null, false, PLANS_HEADERS);
         } catch (e) {
           if (await handleAuthError(e)) {
+            releaseOpenApp();
             session = null;
             set("sign_in");
             return;
           }
           if (e.code !== "network" && e.code !== "unavailable") {
             set("stopped");
+            releaseOpenApp();
             sayError(e);
             return;
           }
         }
+        // Any answer, or none that can come: "Open Ownflow" is there from here on (billing/hold.js).
+        releaseOpenApp();
         const sub = status && status.subscription;
         if (sub && (sub.status === "trialing" || sub.status === "active")) {
           confirmed(status);
@@ -1182,6 +1188,7 @@
       show(one("[data-done-closed]"), !config.sales_open);
       session = await startingSession();
       if (!session) {
+        releaseOpenApp();
         set("sign_in");
         return;
       }

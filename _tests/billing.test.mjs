@@ -393,6 +393,63 @@ describe("account and done", { skip }, () => {
     assert.deepEqual(t.calls(), []);
   });
 
+  // "Open Ownflow" on /billing/done waits for the first answer of /billing/status (billing/hold.js).
+  const appShown = "getComputedStyle(document.querySelector('[data-cta-id=billing_done-open_app]')).visibility === 'visible'";
+
+  test("done: /billing/status is asked, and Open Ownflow is not there before its first answer", async () => {
+    await t.fresh({ session: SESSION });
+    t.srv.state.sub = PRO;
+    t.srv.state.delay = 2000;
+    await t.open("billing/done");
+    for (let i = 0; i < 40 && !t.calls("/billing/status").length; i += 1) await new Promise((r) => setTimeout(r, 50));
+    const asked = t.calls("/billing/status");
+    assert.deepEqual(asked.map((c) => [c.method, c.auth, c.plans]), [["GET", "Bearer stub-token", "max"]]);
+    assert.equal(await t.page.js(appShown), false, "held while the answer is on its way");
+    assert.ok(await t.page.until(appShown, 8000), "shown after the answer");
+    assert.equal(await t.text("[data-done-title]"), "Pro is on");
+  });
+
+  test("done: Open Ownflow comes after any answer, an error, no sign-in, or a few seconds with none", async () => {
+    // an answer without a plan yet, a refusal and a lost connection
+    for (const fail of [null, { status: 500, code: "server_error" }, "down"]) {
+      await t.fresh({ session: SESSION });
+      if (fail) t.srv.state.fail["GET /billing/status"] = fail;
+      await t.open("billing/done");
+      // sooner than hold.js would let go by itself
+      assert.ok(await t.page.until(appShown, 3000), JSON.stringify(fail));
+    }
+    await t.fresh();
+    await t.open("billing/done");
+    assert.ok(await t.page.until(appShown, 3000), "not signed in");
+    await t.fresh({ session: SESSION });
+    t.srv.state.delay = 12000;
+    await t.open("billing/done");
+    assert.equal(await t.page.js(appShown), false);
+    assert.ok(await t.page.until(appShown, 8000), "no answer");
+    assert.equal(await t.text("[data-done-title]"), "Confirming your payment", "the answer is still not there");
+  });
+
+  test("done: without billing.js the link comes back by itself, and without JavaScript it is never held", async () => {
+    await t.fresh({ session: SESSION });
+    await t.page.send("Network.enable");
+    await t.page.send("Network.setBlockedURLs", { urls: ["*/billing.js"] });
+    try {
+      await t.page.open(`${t.base}/billing/done`);
+      assert.equal(await t.page.js(appShown), false, "held before billing.js");
+      assert.ok(await t.page.until(appShown, 8000));
+    } finally {
+      await t.page.send("Network.setBlockedURLs", { urls: [] });
+    }
+    await t.page.send("Emulation.setScriptExecutionDisabled", { value: true });
+    try {
+      await t.page.open(`${t.base}/billing/done`);
+      assert.equal(await t.page.js("document.documentElement.hasAttribute('data-app-held')"), false);
+      assert.equal(await t.page.js(appShown), true);
+    } finally {
+      await t.page.send("Emulation.setScriptExecutionDisabled", { value: false });
+    }
+  });
+
   test("Spanish with lang set, and phone and desktop width, on both pages", async () => {
     for (const width of [360, 390, 1440]) {
       for (const [language, lang] of [["en-GB", "en"], ["es-ES", "es"]]) {

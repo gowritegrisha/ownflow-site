@@ -10,5 +10,7 @@
 .field-error{color:var(--bad);font-weight:600}
 .pay-actions{display:grid;gap:8px}
 main .plan-box{margin-bottom:20px}
+/* /billing/done: hold.js marks the page until the plan was asked for. */
+[data-app-held] [data-open-app]{visibility:hidden}
 main h1,main h2{overflow-wrap:anywhere}
 main .btn{white-space:normal}
