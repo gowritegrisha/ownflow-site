@@ -149,7 +149,7 @@ describe("buy, sales open", { skip }, () => {
   test("the price and currency are the server's: euros in Madrid, dollars in New York", async () => {
     await ready();
     assert.equal(await t.text("[data-buy-price]"), "€18");
-    assert.equal(await t.text("[data-buy-tax]"), "VAT included");
+    assert.equal(await t.text("[data-buy-tax]"), "Tax included");
     await ready({ timezone: "America/New_York" });
     assert.equal(await t.text("[data-buy-price]"), "$18");
     assert.equal(await t.text("[data-buy-tax]"), "Plus US sales tax where it applies");
@@ -162,13 +162,13 @@ describe("buy, sales open", { skip }, () => {
   // word files must hold them exactly.
   const PAY = {
     "en-GB": [
-      "Ownflow Pro", "€18 a month", "VAT included",
+      "Ownflow Pro", "€18 a month", "Tax included",
       "6 hours of cloud calls a month, notes for every call, and Rewrite on your Mac.",
       "Renews every month. Cancel any time. Withdraw within 14 days and get it all back.",
       "Start Pro now. I agree to the terms.", "Continue to payment", "For name@example.com Change",
     ],
     "es-ES": [
-      "Ownflow Pro", "18 € al mes", "IVA incluido",
+      "Ownflow Pro", "18 € al mes", "Impuestos incluidos",
       "6 horas de llamadas en la nube al mes, notas de cada llamada y Rewrite en tu Mac.",
       "Se renueva cada mes. Cancela cuando quieras. Desiste en un plazo de 14 días y recupera todo.",
       "Quiero Pro ya. Acepto las condiciones.", "Continuar al pago", "Para name@example.com Cambiar",

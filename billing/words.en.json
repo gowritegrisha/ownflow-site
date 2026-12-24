@@ -11,7 +11,7 @@
   "plan_pro": "Pro",
   "plan_paid": "A paid plan",
   "price_month": "{price} a month",
-  "tax_eur": "VAT included",
+  "tax_eur": "Tax included",
   "tax_usd": "Plus US sales tax where it applies",
   "pro_includes": "Pro adds 6 hours of cloud calls a month, notes for every call, and Rewrite on your Mac.",
   "err_network": "We couldn't reach Ownflow. Check your connection and try again.",
