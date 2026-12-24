@@ -60,8 +60,8 @@
   </header>
   <main id="content">
     <h1>Privacy</h1>
-    <p>Version 2026-12-23.1. In force from 24 December 2026. This notice covers the Ownflow app for Mac, with or without an account, and this website. The <a href="notice" data-cta-id="privacy-notice_link">full notice</a> says the same in more detail.</p>
-    <p>What changed since version 2026-12-13.2: Counting the steps you use is now your own choice and starts off, and the words in your Mac's dictation history are encrypted. Text that an AI model reads is moving to Amazon, in its EU regions.</p>
+    <p>Version 2026-12-23.2. In force from 24 December 2026. This notice covers the Ownflow app for Mac, with or without an account, and this website. The <a href="notice" data-cta-id="privacy-notice_link">full notice</a> says the same in more detail.</p>
+    <p>What changed since version 2026-12-23.1: A call can be written down on the Mac without an account. If you ask for AI notes for such a call, its text goes to Ownflow's server and the AI provider.</p>
 
     <nav class="toc" aria-label="On this page">
       <ol>
@@ -78,9 +78,9 @@
 
     <section id="free-app">
       <h2>Without an account, and this website</h2>
-      <p>Dictation is recognised on your Mac or iPhone, and your dictation, history and dictionary stay there. Without an account, the Mac app makes only these requests on its own:</p>
+      <p>Dictation is recognised on your Mac or iPhone, and your dictation, history and dictionary stay there. A call you record without an account is written down on your Mac and stays there. Without an account, the Mac app makes only these requests on its own:</p>
       <ul>
-        <li>The speech model download, on the first run and when you choose another model, from GitHub or Ownflow's storage at Supabase. They see your IP address and the file.</li>
+        <li>The speech model download, on the first run, when you choose another model and when you press the button for the model that writes down calls, from GitHub or Ownflow's storage at Supabase. They see your IP address and the file.</li>
         <li>The update check, which asks GitHub whether a newer version exists and downloads it from there. GitHub sees your IP address and the request.</li>
       </ul>
       <p>This website is hosted on GitHub Pages, which receives your IP address and the page you ask for. The site sets no cookies. The Account page signs you in with Google through Supabase. It loads the sign-in code from jsDelivr, which sees your IP address, and your browser keeps the sign-in until you sign out.</p>
@@ -111,7 +111,8 @@
           <li>If you use email sign-in, send the emails it needs: to confirm your address and to reset your password. Ownflow sends no marketing email.</li>
           <li>Keep the words you add to your dictionary, so that your other devices have them.</li>
           <li>Clean up dictation text and rewrite selected text when you are online. The text goes to Ownflow's server and on to the AI provider for that request, and Ownflow doesn't store it. The words in your dictionary go with cleanup, so that names are spelled right.</li>
-          <li>Record a call you start on the Mac, transcribe it and draft notes. The audio goes to Deepgram for transcription and is not stored as a file. The transcript, notes, title, speaker names and typed notes are stored with your account.</li>
+          <li>Record a call you start on the Mac, have it written down in the cloud and draft notes. The audio goes to Deepgram for transcription and is not stored as a file. The transcript, notes, title, speaker names and typed notes are stored with your account.</li>
+          <li>Write AI notes for a call written down on your Mac, only when you ask for them. The text of the call, with what everyone said, and your typed notes go to Ownflow's server and on to the AI provider. Ownflow doesn't store them. The notes are kept on your Mac.</li>
           <li>Help with a call from the meeting card: it sends the AI provider the last 20 minutes of the transcript at most and, with "Include my screen", a picture of the window the card names when you ask.</li>
           <li>Write next steps after a meeting, if you turn on "Suggest next steps after meetings". The AI provider gets the meeting's notes, your typed notes, your own transcript lines and your rules, and writes up to five steps. Your own lines can include other people's words that your microphone picked up. The notes sum up the whole call, so they can include what others said. Any message it drafts, you send yourself. The steps, what you do with them, your rules and your settings are stored with your account.</li>
           <li>List next steps during a call you record, while the same switch is on. This happens without you asking: at most every 90 seconds, and only after new speech has been saved, Ownflow's server sends the AI provider the last 20 minutes of the transcript at most, from everyone on the call, with the steps already on the list. The list is kept only in the app's memory and is gone when the call ends. Ownflow doesn't store it or the text it sent. Pausing stops it.</li>
@@ -129,7 +130,7 @@
     <details class="fold" id="where" open>
       <summary data-cta-id="privacy-fold_where">What stays on your Mac</summary>
       <div class="fold-body">
-        <p>Dictation audio is recognised on the Mac and stays there. So do event details from the calendars you turn on, call detection (which app is using the microphone), your sign-in session and your Google Calendar connection. Meeting audio stays on the Mac only until its transcript is saved. What leaves the Mac is listed above and goes to the recipients below.</p>
+        <p>Dictation audio is recognised on the Mac and stays there. So do event details from the calendars you turn on, call detection (which app is using the microphone), your sign-in session and your Google Calendar connection. Meeting audio stays on the Mac only until its transcript is saved. A call you choose to have written down on this Mac, with or without an account, stays on the Mac: its audio, text and notes reach no server, and it isn't counted. The one exception is its text and your typed notes, when you ask for AI notes. What leaves the Mac is listed above and goes to the recipients below.</p>
       </div>
     </details>
 
@@ -155,11 +156,11 @@
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://aws.amazon.com/privacy/" data-cta-id="privacy-processor_amazon">Amazon Web Services</a></span></th>
-              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Text for cleanup, rewrite, notes, next steps and help with a call, and screen questions with their picture, once each feature has moved. With cleanup and "Fix names", the words in your dictionary go too. Processed in Amazon's EU regions. Amazon does not store it or train on it, except for material flagged as child sexual abuse. The companies that make the models, Anthropic and OpenAI, do not receive it.</span></td>
+              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Text for cleanup, rewrite, notes (also for a call written down on your Mac, when you ask for them), next steps and help with a call, and screen questions with their picture, once each feature has moved. With cleanup and "Fix names", the words in your dictionary go too. Processed in Amazon's EU regions. Amazon does not store it or train on it, except for material flagged as child sexual abuse. The companies that make the models, Anthropic and OpenAI, do not receive it.</span></td>
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://groq.com/privacy-policy" data-cta-id="privacy-processor_groq">Groq</a></span></th>
-              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Text for cleanup, rewrite, notes, help with a call without "Include my screen", and next steps, for the features that have not moved. With cleanup and "Fix names", the words in your dictionary go too. United States. Groq's data processing addendum includes the EU standard contractual clauses. Zero data retention is on in Ownflow's Groq account.</span></td>
+              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Text for cleanup, rewrite, notes (also for a call written down on your Mac, when you ask for them), help with a call without "Include my screen", and next steps, for the features that have not moved. With cleanup and "Fix names", the words in your dictionary go too. United States. Groq's data processing addendum includes the EU standard contractual clauses. Zero data retention is on in Ownflow's Groq account.</span></td>
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://www.anthropic.com/legal/privacy" data-cta-id="privacy-processor_anthropic">Anthropic</a></span></th>
@@ -234,6 +235,10 @@
               <td><span class="cell-label">Kept for</span><span class="cell-value">Until the meeting is deleted.</span></td>
             </tr>
             <tr>
+              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Calls written down on your Mac</span></th>
+              <td><span class="cell-label">Kept for</span><span class="cell-value">Until you delete them. If Ownflow turns off your account, their AI notes and next steps are deleted when you next try to sign in with it on that Mac.</span></td>
+            </tr>
+            <tr>
               <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Dictionary terms</span></th>
               <td><span class="cell-label">Kept for</span><span class="cell-value">Until you delete the term or the account.</span></td>
             </tr>
@@ -273,7 +278,7 @@
         <p>You can ask for access, correction, deletion, restriction, a copy, and to object. You can also complain to a supervisory authority.</p>
         <ul>
           <li>Delete a meeting in the app. Stop and discard drops that recording.</li>
-          <li>Export or delete your whole account in the Mac app, in Settings. Backup copies made before you delete can still hold your data.</li>
+          <li>Export or delete your whole account in the Mac app, in Settings. Calls written down on your Mac are not in the export. Calls you recorded without an account and never added to it stay when you delete the account. Backup copies made before you delete can still hold your data.</li>
           <li>If you signed in with Apple, also remove Ownflow in your Apple Account settings, under Sign in with Apple.</li>
           <li>For anything else, use the <a href="support" data-cta-id="privacy-support_link_2">support page</a>. Other people on a call ask you, the person who recorded.</li>
         </ul>
