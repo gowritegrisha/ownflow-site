@@ -157,7 +157,11 @@ describe("captcha page: static checks", () => {
     };
     walk(SITE);
     assert.ok(pages.length > 10, "the walk found the site's pages");
-    const naming = pages.filter((p) => /captcha/i.test(fs.readFileSync(p, "utf8"))).map((p) => path.relative(SITE, p));
+    // billing.js sends Supabase a captchaToken, so there the word is allowed and a link to the page is not.
+    const link = /["'`/]captcha(\.html)?["'`?#]/i;
+    const naming = pages
+      .filter((p) => (path.relative(SITE, p) === "billing.js" ? link : /captcha/i).test(fs.readFileSync(p, "utf8")))
+      .map((p) => path.relative(SITE, p));
     assert.deepEqual(naming, []);
   });
 });
