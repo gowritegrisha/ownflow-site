@@ -749,7 +749,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     );
     assert.ok(made.length >= 9, `${made.length} found`);
     for (const call of made) assert.match(call, /"data-cta-id"/, call.slice(0, 100));
-    for (const name of ["_src/home/v5.js", "_src/home/voice.js", "_src/home/scene1.js", "_src/home/scenes.js", "home-v4.js", "_src/home/v3.js", "_src/home/core.js", "home.js"]) {
+    for (const name of ["_src/home/v6.js", "_src/home/voice.js", "_src/home/scene1.js", "_src/home/scenes.js", "home-v4.js", "_src/home/v3.js", "_src/home/core.js", "home.js"]) {
       for (const [tag] of fs.readFileSync(path.join(SITE, name), "utf8").matchAll(/<(a|button)[ >][^']*'?[^>]*>/g)) {
         assert.match(tag, /data-cta-id=/, `${name}: ${tag}`);
       }
@@ -803,12 +803,13 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     const tried = await page.js(`(() => {
       const sent = () => window.__ph.calls.filter((c) => c[0] === "capture" && /_click$/.test(c[1])).length;
       const before = sent();
-      const own = [...document.querySelectorAll("button[data-try]")];
+      // the language choices are options, not buttons: they send nothing either
+      const own = [...document.querySelectorAll("button[data-try], .lm [data-l]")];
       const inside = [...document.querySelectorAll(".app, #phone > div")].flatMap((host) => [...(host.shadowRoot?.querySelectorAll("button") ?? [])]);
       for (const el of [...own, ...inside]) if (el.isConnected && !el.disabled) el.click();
       return { own: own.length, inside: inside.length, sent: sent() - before };
     })()`);
-    assert.ok(tried.own >= 16 && tried.inside >= 5, JSON.stringify(tried));
+    assert.ok(tried.own >= 19 && tried.inside >= 5, JSON.stringify(tried));
     assert.equal(tried.sent, 0);
   });
 
@@ -832,7 +833,6 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
       "pricing-max_note_write",
       "pricing-write_bullet_points",
       "pricing-data_cloud",
-      "pricing-compare",
     ];
     for (const id of clicked) await page.js(`document.querySelector('[data-cta-id=${id}]').click()`);
     assert.deepEqual((await captured("cta_click")).map((c) => c[2].cta_id), clicked);
@@ -1761,7 +1761,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     // billing.js reads these before analytics.js takes them out of the address.
     const signIn = ["code", "error", "error_description"];
     const read = new Set();
-    for (const name of ["analytics.js", "billing.js", "site.js", "contact.js", "legal.js", "_src/home/v5.js", "home-v5.js", "_src/home/v3.js", "_src/home/core.js"]) {
+    for (const name of ["analytics.js", "billing.js", "site.js", "contact.js", "legal.js", "_src/home/v6.js", "home-v6.js", "home-v5.js", "_src/home/v3.js", "_src/home/core.js"]) {
       const script = fs.readFileSync(path.join(SITE, name), "utf8");
       for (const [, param] of script.matchAll(/(?:searchParams\.get|URLSearchParams\([^)]*\)\.get|OF\.param)\(\s*["']([^"']+)["']/g)) {
         read.add(param);
@@ -1856,7 +1856,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
         await page.js(NO_NAVIGATION);
         const ids = await page.js(`[...document.querySelectorAll('header a, main a, main button:not([data-try]), main summary, footer a')]
           .filter((e) => e.offsetWidth).map((e) => e.dataset.ctaId)`);
-        assert.equal(ids.length, size.mobile ? 24 : 27, `${size.width}: ${ids.length} controls`); // on a phone the header has one button
+        assert.equal(ids.length, size.mobile ? 25 : 28, `${size.width}: ${ids.length} controls`); // on a phone the header has one button
         const sent = () => page.js(`window.__ph.calls.filter((c) => c[0] === "capture" && /_click$/.test(c[1])).map((c) => c[2].cta_id)`);
         for (const id of ids) {
           const at = `document.querySelector('[data-cta-id=${id}]')`;

@@ -1,6 +1,6 @@
 // Checks the built pricing page in a headless browser through Playwright, over http: the design's own checks at its six
 // sizes and two short windows (header, targets, ids, clipped text, the two paid buttons, the styles,
-// the privacy switch, the table), then the site's rules: payments off, nothing stored or sent before an answer, reduced
+// the privacy switch, the comparison), then the site's rules: payments off, nothing stored or sent before an answer, reduced
 // motion, no JavaScript, no request off the site's own origin, no response of 400 or more and no error in the console.
 //   node _src/home/tools/serve-home.mjs 8090 &
 //   node _src/home/tools/check-pricing.mjs http://127.0.0.1:8090/ <screenshot dir> [chrome|webkit]
@@ -63,10 +63,10 @@ for (const [w, h] of SIZES) {
       dead: q('a').filter(e => !e.getAttribute('href') || e.getAttribute('href') === '#').length,
       head: Math.max(...hd.map(x => x.bottom)) <= box(q('h1')[0]).top,
       row: new Set(hd.map(x => Math.round(x.top + x.height / 2))).size,
-      clip: q('.go,.pp,.up li,.buy dd,.zc,.zt,.pg,.rwk>div,.tx2 li').filter(e => vis(e) && e.scrollWidth > e.clientWidth + 1).map(e => e.className + e.textContent.slice(0, 30)),
+      clip: q('.go,.pp,.up li,.buy dd,.zc,.zt,.pg,.rwk>div,.tx2 li,#compare th,#compare td').filter(e => vis(e) && e.scrollWidth > e.clientWidth + 1).map(e => e.className + e.textContent.slice(0, 30)),
       free: q('.free .go').filter(vis).length,
       edge: Math.max(...[['.site-header .w', '.in'], ['.site-footer .w', '.in'], ['.here', '.pv .in']].map(([a, z]) => Math.max(Math.abs(box(q(a)[0]).left - box(q(z)[0]).left), Math.abs(box(q(a)[0]).right - box(q(z)[0]).right)))),
-      sec: q('main section').length === 5 && q('main section').every(e => e.id) && !q('[data-section-view]').length,
+      sec: q('main section').length === 6 && q('main section').every(e => e.id || e.classList.contains('cmp')) && !q('[data-section-view]').length,
       pictures: q('img').filter(e => e.getAttribute('loading') !== 'lazy').every(e => e.complete && e.naturalWidth > 0),
     };
   });
@@ -78,7 +78,7 @@ for (const [w, h] of SIZES) {
   ok(`${size} nothing clipped`, !r.clip.length, r.clip.join());
   ok(`${size} one Free button`, r.free === 1, String(r.free));
   ok(`${size} header, footer and sections share their edges`, r.edge <= 1, String(r.edge));
-  ok(`${size} five sections with ids, none counted`, r.sec);
+  ok(`${size} six sections, none counted`, r.sec);
   ok(`${size} pictures loaded`, r.pictures);
 
   ok(`${size} euros`, await p.locator('.pro .pr small').textContent() === '€' && /Tax included/.test(await p.locator('.max .fine').textContent()));
@@ -104,9 +104,29 @@ for (const [w, h] of SIZES) {
   if (w === 1440 || w === 390) await p.locator('#data').screenshot({ path: path.join(outDir, `${engine}-pricing-cloud-${w}.png`) });
   await p.keyboard.press('ArrowLeft');
   ok(`${size} back to the Mac by arrow`, !(await p.locator('.up').isVisible()));
-  await p.click('summary');
-  ok(`${size} the table opens`, await p.locator('table').isVisible());
-  if (w === 1440) await p.locator('#compare').screenshot({ path: path.join(outDir, `${engine}-pricing-table.png`) });
+  // the comparison stands open: every cell has words or a tick drawn, and the screen reader's Yes and No take no room
+  const cells = await p.evaluate(() => [...document.querySelectorAll('#compare tbody td')].map(td => {
+    const tick = td.querySelector('svg'), hidden = td.querySelector('.vh');
+    return { empty: !td.innerText.trim() && !tick, tick: tick ? Math.round(tick.getBoundingClientRect().width) : 21, hidden: hidden ? hidden.getBoundingClientRect().width <= 1 : true };
+  }));
+  ok(`${size} the comparison is open, each cell filled and each tick drawn`, await p.locator('#compare table').isVisible() && cells.length > 20 && cells.every(c => !c.empty && c.tick === 21 && c.hidden), JSON.stringify(cells.filter(c => c.empty || c.tick !== 21 || !c.hidden)));
+  if (w === 1440 || w === 390) await p.locator('#compare').screenshot({ path: path.join(outDir, `${engine}-pricing-comparison-${w}.png`) });
+  await p.context().close();
+}
+
+// The three prices are on the first screen of a computer, and the comparison with its heading fits one screen
+{
+  const p = await page(1440, 900, {}, url + '?still=1');
+  await p.evaluate(() => document.fonts.ready);
+  ok('1440x900 the three prices are on the first screen', await p.evaluate(() => [...document.querySelectorAll('.stop .pr')].every(e => e.getBoundingClientRect().bottom <= innerHeight)));
+  await shot(p, 'first-1440x900');
+  await p.context().close();
+}
+for (const [w, h] of [[1280, 720], [390, 844]]) {
+  const p = await page(w, h, {}, url + '?still=1');
+  await p.evaluate(() => document.fonts.ready);
+  const tall = await p.evaluate(() => document.querySelector('#compare table').getBoundingClientRect().bottom - document.querySelector('#compare h2').getBoundingClientRect().top);
+  ok(`${w}x${h} the comparison with its heading fits one screen`, tall <= h, String(tall));
   await p.context().close();
 }
 
