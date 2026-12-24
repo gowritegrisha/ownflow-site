@@ -138,7 +138,7 @@ const card = async (name, k, id, run, slowPress = false) => {
   };
   try {
     await page.goto(url);
-    await page.evaluate(k => { const J = document.querySelector('.jobs'); scrollTo({ top: J.offsetTop + (J.offsetHeight - innerHeight) * (k + .4) / 5, behavior: 'instant' }); }, k);
+    await toScene(page, k, 0.4);
     await page.waitForSelector(`#${id} .z-card`, { timeout: 60000 });
     await page.waitForTimeout(400);
     await run({ page, state, swipe, stops });
