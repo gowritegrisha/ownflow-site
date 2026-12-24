@@ -222,7 +222,7 @@ export async function setup({ salesOpen = true, words = null, banner = false } =
         const route = url.pathname.slice(4);
         const body = text ? JSON.parse(text) : {};
         const auth = req.headers.authorization || null;
-        srv.log.push({ method: req.method, path: url.pathname, route, auth, body });
+        srv.log.push({ method: req.method, path: url.pathname, route, auth, body, plans: req.headers["x-ownflow-plans"] });
         if (srv.state.fail[`${req.method} ${route}`] === "down") {
           req.socket.destroy();
           return;

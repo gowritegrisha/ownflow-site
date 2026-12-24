@@ -20,8 +20,9 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
   before(async () => (t = await setup()));
   after(async () => t?.close());
 
-  async function second(options = {}) {
+  async function second({ sub = null, ...options } = {}) {
     await t.fresh(options);
+    t.srv.state.sub = sub;
     await t.open("withdraw");
     await t.click(START);
   }
@@ -84,7 +85,7 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
     await t.open("withdraw");
     await t.sees(word("withdraw_step1_until", { date: "4 January 2099" }));
     await t.sees(word("withdraw_step1_money_amount", { amount: "€18" }));
-    await t.sees(word("withdraw_step1_cancel_until", { date: "14 January 2027" }));
+    await t.sees(word("withdraw_step1_cancel_until", { date: "14 January 2027", plan: "Pro" }));
     assert.equal(await t.page.js("document.querySelector('[data-cta-id=withdraw-cancel]').getAttribute('href')"), "account");
   });
 
@@ -94,7 +95,7 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
     t.srv.state.extra = { price: { amount: 1800, currency: "eur" } };
     await t.open("withdraw");
     // The period end shows that the status has been read.
-    await t.sees(word("withdraw_step1_cancel_until", { date: "14 January 2027" }));
+    await t.sees(word("withdraw_step1_cancel_until", { date: "14 January 2027", plan: "Pro" }));
     await t.sees(word("withdraw_step1_money"));
     const text = await t.page.js("document.querySelector('[data-withdraw-first]').textContent");
     assert.doesNotMatch(text, /€|withdraw_step1_money_amount/);
@@ -110,14 +111,14 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
     t.srv.state.sub = PRO;
     t.srv.state.extra = { price: PRICE, ...extra };
     await t.open("withdraw");
-    await t.sees(word("withdraw_step1_cancel_until", { date: "14 January 2027" }));
+    await t.sees(word("withdraw_step1_cancel_until", { date: "14 January 2027", plan: "Pro" }));
     return await t.page.js("document.querySelector('[data-withdraw-first]').textContent");
   }
 
   for (const [name, refund_until] of [["yesterday", "2027-01-14"], ["a passed timestamp", "2027-01-14T23:00:00.000Z"]]) {
     test(`signed in, step 1: a last day that is ${name} names no date and no amount`, async () => {
       const text = await firstSignedIn({ refund_until });
-      assert.ok(text.includes(word("withdraw_step1_lead")) && text.includes(word("withdraw_step1_money")), text);
+      assert.ok(text.includes(word("withdraw_step1_lead_plan", { plan: "Pro" })) && text.includes(word("withdraw_step1_money")), text);
       assert.doesNotMatch(text, /€|withdraw_step1_until|withdraw_step1_money_amount/);
     });
   }
@@ -142,7 +143,11 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
     await t.fresh({ session: SESSION });
     t.srv.state.fail["GET /billing/status"] = "down";
     await t.open("withdraw");
-    for (const key of ["withdraw_step1_lead", "withdraw_step1_money", "withdraw_step1_plan", "withdraw_step1_notes", "withdraw_step1_cancel"]) await t.sees(word(key));
+    for (const key of ["withdraw_step1_lead", "withdraw_step1_money", "withdraw_step1_notes"]) await t.sees(word(key));
+    // The plan isn't known, so no sentence names one plan alone.
+    const first = await t.page.js("document.querySelector('[data-withdraw-first]').textContent");
+    assert.doesNotMatch(first, /\{plan\}|Pro ends|keep Pro/);
+    assert.equal(await t.text(TITLE), word("withdraw_title"));
     await t.click(START);
     await t.click(CONFIRM);
     await done();
@@ -175,15 +180,15 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
   });
 
   test("signed in: the fields are filled, and the result says recorded and by when the money comes back", async () => {
-    await second({ session: SESSION });
+    await second({ session: SESSION, sub: PRO });
     assert.equal(await t.page.js("document.querySelector('#withdraw-name').value"), "Ana Example");
     assert.equal(await t.page.js("document.querySelector('#withdraw-email').value"), "name@example.com");
-    await t.sees(word("withdraw_contract_value", { email: "name@example.com" }));
+    await t.sees(word("withdraw_contract_value", { email: "name@example.com", plan: "Pro" }));
     assert.equal(await t.visible("#withdraw-account-email"), false);
     await t.click(CONFIRM);
     const text = await done();
     assert.ok(text.includes(word("withdraw_done_title")));
-    assert.ok(text.includes(word("withdraw_done_plan_ended")));
+    assert.ok(text.includes(word("withdraw_done_plan_ended", { plan: "Pro" })));
     assert.ok(text.includes(word("withdraw_done_refund_by", { amount: "€18", date: "20 January 2027" })), text);
     assert.doesNotMatch(text, /\bsent\b|refunded/i);
     assert.deepEqual(t.calls("/billing/withdraw")[0].body, { name: "Ana Example", language: "en", email: "name@example.com" });
@@ -207,6 +212,22 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
       }
     }
   });
+
+  for (const [language, lang] of [["en-GB", "en"], ["es-ES", "es"]]) {
+    test(`signed in on Max, ${lang}: the page names Max, after asking the server for it by name`, async () => {
+      await t.fresh({ session: SESSION, language });
+      t.srv.state.sub = { ...PRO, plan_id: "max" };
+      await t.open("withdraw");
+      const max = { plan: "Max" };
+      await t.sees(word("withdraw_step1_plan", max, lang));
+      assert.equal(await t.text(TITLE), word("withdraw_title_plan", max, lang));
+      assert.equal(t.calls("/billing/status")[0].plans, "max");
+      await t.click(START);
+      await t.sees(word("withdraw_contract_value", { email: "name@example.com", ...max }, lang));
+      await t.click(CONFIRM);
+      assert.ok((await done()).includes(word("withdraw_done_plan_ended", max, lang)));
+    });
+  }
 
   test("the terms link in the footer follows the page's language", async () => {
     const href = () => t.page.js("document.querySelector('[data-cta-id=withdraw-footer_terms]').getAttribute('href')");
@@ -233,15 +254,15 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
   });
 
   for (const [state, keys] of [
-    ["late", ["withdraw_late_cancel", "withdraw_late_help"]],
+    ["late", ["withdraw_late_cancel_until", "withdraw_late_help"]],
     ["no_payment", ["withdraw_no_payment_text", "withdraw_no_payment_other"]],
   ]) {
     test(`signed in, ${state}: recorded, with no refund date`, async () => {
-      await second({ session: SESSION });
+      await second({ session: SESSION, sub: PRO });
       t.srv.state.withdraw = { state, plan_ended: false, last_day: state === "late" ? "2027-01-14" : null, money_returned: false };
       await t.click(CONFIRM);
       const text = await done();
-      for (const key of keys) assert.ok(text.includes(word(key, { date: "14 January 2027" })), text);
+      for (const key of keys) assert.ok(text.includes(word(key, { date: "14 January 2027", plan: "Pro" })), text);
       if (state === "late") assert.ok(text.includes(word("withdraw_late_text", { date: "14 January 2027" })), text);
       assert.equal(await drawn('[data-line="withdraw_done_refund_by"]'), false, text);
       assert.equal(await t.visible("[data-cta-id=withdraw-late_cancel]"), state === "late");
@@ -574,7 +595,7 @@ async function strangers(t, lang) {
   })()`);
   const patterns = Object.values(WORDS[lang])
     .sort((a, b) => b.length - a.length)
-    .map((v) => new RegExp(v.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{(\w+)\}/g, "(?:\\d{1,2}(?: de)? \\p{L}+(?: de)? \\d{4}(?: \\d\\d:\\d\\d)?|\\d\\d:\\d\\d|[€$]?\\s?[\\d.,]+\\s?[€$]?|[\\w.+-]+@[\\w.-]+\\w|" + WORDS[lang].withdraw_keep_link + ")?"), "gu"));
+    .map((v) => new RegExp(v.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{(\w+)\}/g, "(?:\\d{1,2}(?: de)? \\p{L}+(?: de)? \\d{4}(?: \\d\\d:\\d\\d)?|\\d\\d:\\d\\d|[€$]?\\s?[\\d.,]+\\s?[€$]?|[\\w.+-]+@[\\w.-]+\\w|Pro|Max|" + WORDS[lang].withdraw_keep_link + ")?"), "gu"));
   for (const pattern of patterns) text = text.replace(pattern, " ");
   // The signed-in line shows the account and dots between its parts.
   return text.replace(/support@ownflow\.ai|name@example\.com|Analytics|[\s.·]+/g, "");

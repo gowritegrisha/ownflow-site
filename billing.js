@@ -64,7 +64,7 @@
   const SUPPORT_EMAIL = "support@ownflow.ai";
   const LANGS = ["en", "es"];
   const CURRENCIES = ["eur", "usd"];
-  const PLAN_NAMES = { pro: "plan_pro" };
+  const PLAN_NAMES = { pro: "plan_pro", max: "plan_max" };
   const PLAN_ALIASES = { business: "pro" };
 
   // ---- address bar ---------------------------------------------------------
@@ -317,10 +317,15 @@
     }).format(price.amount / 100);
   }
 
-  function planName(planId) {
+  /** The word key of a plan the server names, or "" for one this page doesn't know. */
+  function planKey(planId) {
     const id = typeof planId === "string" ? planId.toLowerCase() : "";
     const known = Object.prototype.hasOwnProperty.call(PLAN_ALIASES, id) ? PLAN_ALIASES[id] : id;
-    return t(Object.prototype.hasOwnProperty.call(PLAN_NAMES, known) ? PLAN_NAMES[known] : "plan_paid");
+    return Object.prototype.hasOwnProperty.call(PLAN_NAMES, known) ? PLAN_NAMES[known] : "";
+  }
+
+  function planName(planId) {
+    return t(planKey(planId) || "plan_paid");
   }
 
   // ---- the page's message --------------------------------------------------
@@ -603,8 +608,8 @@
   }
 
   /** `anonymous`: no token and no sign-in library, for the open withdrawal form. */
-  async function api(method, path, body, anonymous) {
-    const headers = {};
+  async function api(method, path, body, anonymous, extra) {
+    const headers = Object.assign({}, extra);
     if (!anonymous) {
       const session = await currentSession();
       if (!session) throw new BillingError("unauthorized", 401);
@@ -1281,6 +1286,13 @@
     let sending = false;
     let panel = null;
 
+    /** The plan of a signed-in person, "Pro" or "Max". "" when the server hasn't said, and then both are named. */
+    function ownPlan() {
+      const sub = state.session && state.status && state.status.subscription;
+      const key = sub ? planKey(sub.plan_id) : "";
+      return key ? t(key) : "";
+    }
+
     function prefill() {
       const user = (state.session && state.session.user) || {};
       const meta = user.user_metadata || {};
@@ -1325,15 +1337,21 @@
       const asked = !!status.withdrawal && ["requested", "returned"].indexOf(status.withdrawal.state) >= 0;
       const amount = until && !asked && status.price && status.price.currency === "eur" ? formatPrice(status.price) : "";
       const periodEnd = sub ? longDate(sub.current_period_end) : "";
-      box.replaceChildren(
-        paragraph([until ? add("withdraw_step1_until", { date: until }) : add("withdraw_step1_lead")]),
-        paragraph([
-          amount ? add("withdraw_step1_money_amount", { amount: amount }) : add("withdraw_step1_money"),
-          add("withdraw_step1_plan"),
-          add("withdraw_step1_notes"),
-        ]),
-        paragraph([periodEnd ? add("withdraw_step1_cancel_until", { date: periodEnd }) : add("withdraw_step1_cancel")])
-      );
+      const plan = ownPlan();
+      // A sentence that names one plan is left out while the plan isn't known.
+      const lines = [
+        paragraph([until ? add("withdraw_step1_until", { date: until }) : plan ? add("withdraw_step1_lead_plan", { plan: plan }) : add("withdraw_step1_lead")]),
+        paragraph(
+          [amount ? add("withdraw_step1_money_amount", { amount: amount }) : add("withdraw_step1_money")]
+            .concat(plan ? [add("withdraw_step1_plan", { plan: plan })] : [], add("withdraw_step1_notes"))
+        ),
+      ];
+      if (plan) {
+        lines.push(
+          paragraph([periodEnd ? add("withdraw_step1_cancel_until", { date: periodEnd, plan: plan }) : add("withdraw_step1_cancel", { plan: plan })])
+        );
+      }
+      box.replaceChildren(...lines);
     }
 
     /** Which drawn page the answer is. */
@@ -1349,12 +1367,14 @@
     }
 
     function titleText() {
+      const plan = ownPlan();
+      const title = plan ? t("withdraw_title_plan", { plan: plan }) : t("withdraw_title");
       if (state.step === "second") return t("withdraw_step2_heading");
-      if (state.step === "first") return t("withdraw_title");
+      if (state.step === "first") return title;
       const view = doneView();
       if (view === "withdrawn") return t("withdraw_done_title");
       if (view === "form" || view === "stuck") return t("withdraw_received_title");
-      return t("withdraw_title");
+      return title;
     }
 
     function drawDone() {
@@ -1380,10 +1400,14 @@
       } else if (view === "late") {
         const sub = state.status && state.status.subscription;
         const periodEnd = sub ? longDate(sub.current_period_end) : "";
-        lines = [
-          [add("withdraw_late_text", { date: longDate(done.last_day) })],
-          [periodEnd ? add("withdraw_late_cancel_until", { date: periodEnd }) : add("withdraw_late_cancel"), linked(add("withdraw_late_help"), SUPPORT_EMAIL, supportLink())],
-        ];
+        const plan = ownPlan();
+        lines = [[add("withdraw_late_text", { date: longDate(done.last_day) })]];
+        if (plan) {
+          lines.push([
+            periodEnd ? add("withdraw_late_cancel_until", { date: periodEnd, plan: plan }) : add("withdraw_late_cancel", { plan: plan }),
+            linked(add("withdraw_late_help", { plan: plan }), SUPPORT_EMAIL, supportLink()),
+          ]);
+        }
       } else if (view === "no_payment") {
         lines = [[add("withdraw_no_payment_text")], [add("withdraw_no_payment_other")]];
       } else if (view === "stuck") {
@@ -1395,7 +1419,8 @@
         const money = done.money_returned ? [add("withdraw_already_returned")] : [refundBy()];
         lines = [[add("withdraw_already_recorded", received)], money.concat(add("withdraw_already_nothing"))];
       } else {
-        const plan = done.plan_ended ? [add("withdraw_done_plan_ended")] : done.refund_by ? [add("withdraw_done_plan_ending")] : [];
+        const named = ownPlan();
+        const plan = !named ? [] : done.plan_ended ? [add("withdraw_done_plan_ended", { plan: named })] : done.refund_by ? [add("withdraw_done_plan_ending", { plan: named })] : [];
         lines = [
           [add("withdraw_done_recorded", received)],
           plan.concat(done.refund_by ? [refundBy()] : []),
@@ -1423,7 +1448,8 @@
       inputs.account_email.required = !signedIn;
       if (haveWords()) {
         one("[data-withdraw-contract]").textContent = signedIn
-          ? t("withdraw_contract_value", { email: emailOf(state.session) })
+          && ownPlan()
+          ? t("withdraw_contract_value", { email: emailOf(state.session), plan: ownPlan() })
           : t("withdraw_contract_name");
         title.textContent = titleText();
         drawFirst();
@@ -1532,7 +1558,8 @@
     async function loadStatus() {
       const session = state.session;
       try {
-        const status = await api("GET", "/billing/status");
+        // Without this header the server calls a Max plan "pro" (plan_wire.ts in voice-app).
+        const status = await api("GET", "/billing/status", null, false, { "x-ownflow-plans": "max" });
         if (state.session !== session) return;
         state.status = status;
         draw();
