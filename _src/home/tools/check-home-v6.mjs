@@ -4,7 +4,7 @@
 // a first visit's banner, Pause, the job links and keyboard, reduced motion, no JavaScript, no request off the site's own
 // origin, no response of 400 or more and no error in the console.
 //   node _src/home/tools/serve-home.mjs 8090 &
-//   node _src/home/tools/check-home-v5.mjs http://127.0.0.1:8090/ <screenshot dir> [chrome|webkit]
+//   node _src/home/tools/check-home-v6.mjs http://127.0.0.1:8090/ <screenshot dir> [chrome|webkit]
 // The screenshot folder has to be outside the repo. Playwright is not a dependency of the site: PLAYWRIGHT_MODULE names
 // the package to load (default: playwright for Chrome, playwright-core for WebKit). Chrome is the installed Google
 // Chrome; WebKit is the build that package ships with. Run one engine at a time: the checks open several pages at once.
@@ -14,7 +14,7 @@ import path from 'node:path';
 
 const [url, outDir, engine = 'chrome'] = process.argv.slice(2);
 if (!url || !outDir || !['chrome', 'webkit'].includes(engine)) {
-  console.error('usage: node check-home-v5.mjs <page url> <screenshot dir> [chrome|webkit]');
+  console.error('usage: node check-home-v6.mjs <page url> <screenshot dir> [chrome|webkit]');
   process.exit(2);
 }
 fs.mkdirSync(outDir, { recursive: true });
@@ -23,7 +23,7 @@ const pw = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || (wk ?
 const origin = new URL(url).origin;
 const consent = Number((await (await fetch(new URL('analytics.js', url))).text()).match(/CONSENT_VERSION = (\d+)/)[1]);
 const denied = JSON.stringify({ choice: 'denied', version: consent, saved_at: new Date().toISOString() });
-const builtJs = await (await fetch(new URL('home-v5.js', url))).text();
+const builtJs = await (await fetch(new URL('home-v6.js', url))).text();
 
 const browser = wk ? await pw.webkit.launch() : await pw.chromium.launch({ channel: 'chrome' });
 const bad = [];

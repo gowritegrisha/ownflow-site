@@ -1,4 +1,4 @@
-/* The pricing page. _src/home/build.py writes it to pricing-v2.css. The rules up to "added in the port" are the
+/* The pricing page. _src/home/build.py writes it to pricing-v3.css. The rules up to "added in the port" are the
    design's. */
 @font-face{font-family:Onest;src:url(fonts/onest.woff2) format("woff2");font-weight:100 900}
 html,body{margin:0}body{background:#0a0f1f;color:#fff;font:400 18px/1.5 Onest,-apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
