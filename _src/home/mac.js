@@ -17,9 +17,12 @@ get isOpen(){return!!this.card}set(s){this.st=s;this.fin=null;this.p.set({rec:'c
 show(c){const key=!!this.p.host.shadowRoot.activeElement;if(this.card)this.card.remove();this.card=c;this.at.append(c);this.p.host.classList.add('in');if(!STILL&&this.L)c.animate([{opacity:0,transform:'scale(.94)'},{opacity:1,transform:'none'}],{duration:260,easing:'cubic-bezier(.3,.8,.3,1)'});if(key)requestAnimationFrame(()=>c.querySelector('button')?.focus({preventScroll:true}))}
 hide(){const key=!!this.at.getRootNode().activeElement;this.card?.remove();this.card=null;this.p.host.classList.remove('in');this.p.paint();if(key)this.p.host.shadowRoot.querySelector('button,[tabindex]')?.focus({preventScroll:true})}
 ask(t,f){const was=this.st;this.fin=f;this.p.set('confirm');this.L.after(3000,()=>{if(this.fin===f)this.set(was)})}}
+/* iOS clicks a tap on plain card only if something inside the shadow root listens, so the card's box does. The box has
+   no grey flash of its own; what is in it keeps the usual one */
+const tappable=st=>{st.onclick=()=>{};st.insertAdjacentHTML('beforebegin','<style>.st{-webkit-tap-highlight-color:#0000}.st>*{-webkit-tap-highlight-color:initial}</style>');return st};
 /* a scene with a card and a pill. make(st, L) draws one of the cards. S.key says the last press came from the keyboard.
    A finger that lands on a card may only be starting a scroll, so a touch counts once it clicks, here and in fix */
-const stage=(host,P,first)=>{const r=root(host),st=r.querySelector('.st');st.pill=P;let L=null;for(const x of[r,P.host.shadowRoot]){x.addEventListener('pointerdown',e=>e.pointerType!=='touch'&&first(),true);x.addEventListener('click',e=>{S.key=e.isTrusted&&!e.detail;e.isTrusted&&first()},true);x.addEventListener('keydown',e=>e.key!=='Tab'&&first(),true)}
+const stage=(host,P,first)=>{const r=root(host),st=tappable(r.querySelector('.st'));st.pill=P;let L=null;for(const x of[r,P.host.shadowRoot]){x.addEventListener('pointerdown',e=>e.pointerType!=='touch'&&first(),true);x.addEventListener('click',e=>{S.key=e.isTrusted&&!e.detail;e.isTrusted&&first()},true);x.addEventListener('keydown',e=>e.key!=='Tab'&&first(),true)}
 st.insertAdjacentHTML('beforebegin','<style>.st{border-radius:20px}.st:empty{outline:0}</style>');
 /* A key press that takes its button away would drop the focus, and WebKit then tabs from the top of the page. S.focus
    gives it to the card's place, which stays while cards are drawn in it, so Tab goes on into the card. It can't be the
@@ -27,17 +30,18 @@ st.insertAdjacentHTML('beforebegin','<style>.st{border-radius:20px}.st:empty{out
    scrolling into view can't take it yet, so it asks again for up to three seconds. S.keep holds it there while the
    finished notes replace the card, or mac-lib would send it to the pill */
 const S={st,r,key:false,focus(label,end=performance.now()+3000){st.tabIndex=-1;st.setAttribute('role','group');st.setAttribute('aria-label',label);st.focus({preventScroll:true});if(r.activeElement!==st&&performance.now()<end)requestAnimationFrame(()=>S.focus(label,end))},keep(){if(r.activeElement===st){st.blur();queueMicrotask(()=>st.focus({preventScroll:true}))}},
-clear(){L&&L.end();L=null;st.innerHTML='';P.host.classList.remove('in')},draw(make){S.clear();L=S.L=new Life();return S.api=make(st,L)},ring(q){st.dataset.ring=q||''},tap(q,f){const b=r.querySelector(q);if(!b)return;b.classList.add('tapme');L.after(260,()=>f?f():r.querySelector(q)?.click())}};return S};
+clear(){L&&L.end();L=null;st.innerHTML='';P.host.classList.remove('in')},draw(make){S.clear();L=S.L=new Life();return S.api=make(st,L)},ring(q){st.dataset.ring=q||''},tap(q){const b=r.querySelector(q);if(!b)return;b.classList.add('tapme');L.after(260,()=>mine(host)||r.querySelector(q)?.click())}};return S};
 /* Rewrite over the page's mail */
-const fix=(host,o)=>{ROOT=root(host);const st=ROOT.querySelector('.st');let L=null,taken=false,told=false;
+const fix=(host,o)=>{ROOT=root(host);const st=tappable(ROOT.querySelector('.st'));let L=null,taken=false,told=false,picked=false;
 const clear=()=>{L&&L.end();L=null;st.innerHTML='';st.classList.remove('ring')};
 const api={close(){leave('closed')},replace(t){leave('put',t)},said(k,t){if(taken&&t)o.say(k+': '+t.replace(/<br>/g,' '))}};
 const leave=(how,t)=>{const key=!!ROOT.activeElement;clear();o.off(how,t,key)};
 const show=begin=>{clear();L=new Life();rewrite(L,st,api,begin)};
-const touch=()=>{if(!taken){taken=true;st.classList.remove('ring');o.mine()}};ROOT.addEventListener('pointerdown',e=>e.pointerType!=='touch'&&touch(),true);ROOT.addEventListener('keydown',e=>e.key!=='Tab'&&touch(),true);ROOT.addEventListener('click',e=>e.isTrusted&&touch(),true);
+/* a press on a button takes the card. One on plain card only stops the show: it is still the visitor's turn */
+const touch=e=>{if(picked)return;picked=!!e.target.closest('button');taken=true;st.classList.toggle('ring',!picked);o.mine(picked)};ROOT.addEventListener('pointerdown',e=>e.pointerType!=='touch'&&touch(e),true);ROOT.addEventListener('keydown',e=>e.key!=='Tab'&&touch(e),true);ROOT.addEventListener('click',e=>e.isTrusted&&touch(e),true);
 /* shown once, until somebody touches it: the card opens, Shorter is pressed, the result stays, the styles get the ring */
 const demo=()=>{if(taken||told)return;if(STILL||o.paused()){show('done');st.classList.add('ring');o.turn();return}clear();o.demo(3.7);L=new Life();const l=L;l.after(800,()=>{rewrite(l,st,api);l.after(1100,()=>{const b=$('[data-k=Shorter]',st);if(taken||!b)return;b.classList.add('tapme');l.after(260,()=>{if(taken)return;$('[data-k=Shorter]',st).click();l.after(1500,()=>{if(!taken){told=true;st.classList.add('ring');o.turn()}})})})})};
-return{demo,rest(){if(!taken&&!told)clear()},again(key){taken=true;show();if(key)$('.z-chip',st).focus({preventScroll:true})}}};
+return{demo,rest(){if(!taken&&!told)clear()},again(key){taken=picked=true;show();if(key)$('.z-chip',st).focus({preventScroll:true})}}};
 /* Pause: the pills stop where they are and the rings stop pulsing, except in a scene somebody is using */
 rests.push(p=>{roots.forEach(r=>r.querySelector('.st').classList.toggle('still',STILL||p&&!mine(r.host)));pills.forEach(P=>P.paint())});
 return{pill,fix,stage,call,ended,after}})();
