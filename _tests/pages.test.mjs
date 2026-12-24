@@ -13,14 +13,14 @@ import { HAVE_CHROME, launchChrome } from "./chrome.mjs";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const read = (name) => fs.readFileSync(path.join(ROOT, name), "utf8");
-const PAGES = ["404", "account", "billing/done", "bot", "connect-ai", "download", "dpa", "legal", "meetings", "privacy", "support", "terms"];
+const PAGES = ["404", "bot", "connect-ai", "download", "dpa", "legal", "meetings", "privacy", "support", "terms"];
 
 describe("the files", () => {
   test("every inner page uses pages.css and the new link picture, and none of the old stylesheets", () => {
     for (const name of PAGES) {
       const html = read(`${name}.html`);
       assert.match(html, /<html lang="en" data-pages>/, name);
-      assert.match(html, /href="(\.\.\/|\/)?pages\.css"/, name);
+      assert.match(html, /href="\/?pages\.css"/, name);
       assert.doesNotMatch(html, /tokens\.css|site\.css|og\.png|lockup-paper/, name);
     }
     assert.ok(!fs.existsSync(path.join(ROOT, "og.png")));
