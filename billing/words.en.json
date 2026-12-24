@@ -52,7 +52,7 @@
   "account_withdrawal_requested": "You withdrew on {date}.",
   "account_withdrawal_refund_by": "You get your whole first payment back by {date}.",
   "account_withdrawal_returned": "We've sent your first payment back. Your bank may take a few days to show it.",
-  "first_payment": "your first payment",
+  "first_payment": "your first payment back",
   "still_checking": "Still checking your payment. This can take a minute. Please don't pay again.",
   "payments_closed": "Payments aren’t open right now.",
   "sign_in_email_label": "Email",

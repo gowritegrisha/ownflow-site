@@ -264,7 +264,7 @@ describe("account and done", { skip }, () => {
   const ROW = "[data-withdrawal-row]";
 
   test("a refund day that has passed with no refund is said to be overdue, not promised", async () => {
-    for (const [language, lang, first] of [["en-GB", "en", "your first payment"], ["es-ES", "es", "tu primer pago"]]) {
+    for (const [language, lang, first] of [["en-GB", "en", "your first payment back"], ["es-ES", "es", "la devolución de tu primer pago"]]) {
       const date = new Intl.DateTimeFormat(language, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date("2027-01-16"));
       const sum = new Intl.NumberFormat(language, { style: "currency", currency: "EUR", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(18);
       for (const [amount, said] of [[{ amount: 1800, currency: "eur" }, sum], [undefined, first]]) {
@@ -294,7 +294,7 @@ describe("account and done", { skip }, () => {
       await t.sees(word("account_withdrawal_requested", { date: "2 Jan 2027" }), ROW);
       const row = await t.text(ROW);
       const drawn = ["account_withdrawal_refund_by", "withdraw_stuck_refund"].filter((k) =>
-        row.includes(word(k, { amount: "your first payment", date: "16 Jan 2027" }))
+        row.includes(word(k, { amount: "your first payment back", date: "16 Jan 2027" }))
       );
       assert.deepEqual(drawn, key ? [key] : [], `${now}: ${row}`);
     }

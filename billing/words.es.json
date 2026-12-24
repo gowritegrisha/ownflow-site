@@ -52,7 +52,7 @@
   "account_withdrawal_requested": "Desististe el {date}.",
   "account_withdrawal_refund_by": "Recuperas todo tu primer pago como muy tarde el {date}.",
   "account_withdrawal_returned": "Te hemos devuelto tu primer pago. Tu banco puede tardar unos días en mostrarlo.",
-  "first_payment": "tu primer pago",
+  "first_payment": "la devolución de tu primer pago",
   "still_checking": "Seguimos comprobando tu pago. Puede tardar un minuto. No pagues otra vez.",
   "payments_closed": "Ahora mismo no se puede pagar.",
   "sign_in_email_label": "Correo",
