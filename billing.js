@@ -39,6 +39,12 @@
     api_base: "https://vppwhrhiegiqijxupxvn.supabase.co/functions/v1/api/v1",
     supabase_js_src: "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js",
     supabase_js_integrity: "sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O",
+    // A payment link is followed to this domain and its subdomains only.
+    stripe_domain: "stripe.com",
+    // Cloudflare Turnstile for the emailed code. The same key as SITE_KEY in captcha.js; a site key is public by
+    // design. While it is empty no widget is loaded and sign-in sends no CAPTCHA answer.
+    turnstile_site_key: "",
+    turnstile_src: "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit",
   };
 
   const config = BILLING_CONFIG;
@@ -99,6 +105,19 @@
     }
     return out;
   })();
+
+  // GitHub Pages sends no frame-ancestors, so a page shown inside a frame stops here: it shows nothing, loads nothing
+  // and nothing on it can be pressed.
+  let framed = true;
+  try {
+    framed = window.top !== window.self;
+  } catch (e) {
+    // Not allowed to look: that is a frame.
+  }
+  if (framed) {
+    document.documentElement.style.display = "none";
+    return;
+  }
 
   // ---- small helpers -------------------------------------------------------
 
@@ -464,6 +483,64 @@
     storageSet(window.localStorage, SESSION_KEY, null);
   }
 
+  // ---- CAPTCHA -------------------------------------------------------------
+
+  let turnstilePromise = null;
+
+  function loadTurnstile() {
+    if (turnstilePromise) return turnstilePromise;
+    turnstilePromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = config.turnstile_src;
+      script.referrerPolicy = "strict-origin";
+      script.onload = () => (window.turnstile ? resolve(window.turnstile) : reject(new BillingError("sign_in_unavailable")));
+      script.onerror = () => reject(new BillingError("sign_in_unavailable"));
+      document.head.appendChild(script);
+    });
+    turnstilePromise.catch(() => {
+      turnstilePromise = null;
+    });
+    return turnstilePromise;
+  }
+
+  /**
+   * One widget in `node`. `token()` resolves with the answer, or rejects when
+   * none comes. An answer is good for one request.
+   */
+  function captchaIn(node) {
+    let widget = null;
+    let gone = false;
+    let settle;
+    let refuse;
+    const answer = new Promise((resolve, reject) => {
+      settle = resolve;
+      refuse = reject;
+    });
+    answer.catch(() => {});
+    loadTurnstile().then((turnstile) => {
+      if (gone) return;
+      widget = turnstile.render(node, {
+        sitekey: config.turnstile_site_key,
+        appearance: "interaction-only",
+        language: lang,
+        "response-field": false,
+        callback: settle,
+        "error-callback": () => {
+          refuse(new BillingError("sign_in_unavailable"));
+          return true;
+        },
+      });
+    }, refuse);
+    return {
+      token: () => Promise.race([answer, wait(REQUEST_TIMEOUT_MS).then(() => Promise.reject(new BillingError("sign_in_unavailable")))]),
+      remove() {
+        gone = true;
+        if (widget !== null) window.turnstile.remove(widget);
+        widget = null;
+      },
+    };
+  }
+
   /**
    * The sign-in block, the same on every page that has one: Google, or a code
    * sent by email. `onSession` runs once a typed code signed the person in; a
@@ -471,6 +548,7 @@
    */
   function signInPanel(box, onSession) {
     const state = { step: "start", email: "", error: "" };
+    let captcha = null;
 
     async function google(button) {
       if (isBusy(button)) return;
@@ -507,7 +585,9 @@
       button.textContent = t("sign_in_sending");
       try {
         const client = await loadClient();
-        const result = await client.auth.signInWithOtp({ email: email, options: { emailRedirectTo: returnUrl(), shouldCreateUser: true } });
+        const options = { emailRedirectTo: returnUrl(), shouldCreateUser: true };
+        if (captcha) options.captchaToken = await captcha.token();
+        const result = await client.auth.signInWithOtp({ email: email, options: options });
         if (result.error) {
           fail(result.error.status === 429 ? "err_too_many_emails" : "err_sign_in_failed");
           return;
@@ -553,6 +633,8 @@
     function draw() {
       const typed = box.querySelector("input");
       if (typed && typed.id === "signin-email" && state.step === "start") state.email = typed.value;
+      if (captcha) captcha.remove();
+      captcha = null;
       box.replaceChildren();
       const form = el("form", { class: "pay-form", novalidate: "" });
       const error = state.error ? [el("p", { class: "field-error", id: "signin-error", role: "alert", text: t(state.error) })] : [];
@@ -562,7 +644,10 @@
         box.appendChild(el("p", {}, [googleButton]));
         const [label, input] = field("signin-email", "sign_in_email_label", { type: "email", autocomplete: "email", value: state.email });
         const send = el("button", { type: "submit", class: "btn btn-secondary", "data-cta-id": ctaId("send_code"), text: t("sign_in_send_code") });
-        [label, input].concat(error, [el("p", {}, [send])]).forEach((node) => form.appendChild(node));
+        const check = config.turnstile_site_key ? el("div", { "data-captcha": "" }) : null;
+        [label, input].concat(error, check || [], [el("p", {}, [send])]).forEach((node) => form.appendChild(node));
+        // Not before the box is shown: a widget in a hidden box would wait for nobody.
+        if (check) captcha = captchaIn(check);
         form.addEventListener("submit", (event) => {
           event.preventDefault();
           sendCode(input.value.trim(), send);
@@ -648,9 +733,24 @@
     return data;
   }
 
+  /** A payment link from our API, if it leads to Stripe over https; else "". */
+  function stripeUrl(value) {
+    if (typeof value !== "string") return "";
+    let url;
+    try {
+      url = new URL(value);
+    } catch (e) {
+      return "";
+    }
+    const domain = config.stripe_domain;
+    const theirs = url.hostname === domain || url.hostname.endsWith("." + domain);
+    return url.protocol === "https:" && theirs && !url.username && !url.password ? url.href : "";
+  }
+
   function redirectUrl(out) {
-    if (!out || typeof out.url !== "string" || out.url.indexOf("https://") !== 0) throw new BillingError("fallback");
-    return out.url;
+    const url = stripeUrl(out && out.url);
+    if (!url) throw new BillingError("fallback");
+    return url;
   }
 
   /** A 401 means the stored session is no good: drop it so the page offers sign-in. */
@@ -797,10 +897,11 @@
       }
 
       // With sales closed, no page leads to a payment, an open invoice included.
-      if (config.sales_open && sub.pending_payment_url) {
+      const invoice = config.sales_open ? stripeUrl(sub.pending_payment_url) : "";
+      if (invoice) {
         planBox.appendChild(line(t("account_open_invoice")));
         actions.appendChild(
-          el("a", { class: "btn btn-secondary", href: sub.pending_payment_url, rel: "noopener", "data-cta-id": ctaId("pay_invoice"), "data-cta-private": "", text: t("account_pay_invoice") })
+          el("a", { class: "btn btn-secondary", href: invoice, rel: "noopener", "data-cta-id": ctaId("pay_invoice"), "data-cta-private": "", text: t("account_pay_invoice") })
         );
       }
 
@@ -932,7 +1033,7 @@
         heading = t("done_confirm_title");
         parts = [
           t("done_confirm_text") + " ",
-          el("a", { href: sub.pending_payment_url, rel: "noopener", "data-cta-id": ctaId("confirm_payment"), "data-cta-private": "", text: t("done_confirm_link") }),
+          el("a", { href: stripeUrl(sub.pending_payment_url), rel: "noopener", "data-cta-id": ctaId("confirm_payment"), "data-cta-private": "", text: t("done_confirm_link") }),
           " " + t("still_checking"),
         ];
       } else if (state.view === "still") {
@@ -997,7 +1098,7 @@
           return;
         }
         if (sub && sub.status === "incomplete" && sub.pending_payment_url) {
-          set(config.sales_open ? "confirm" : "still", sub);
+          set(config.sales_open && stripeUrl(sub.pending_payment_url) ? "confirm" : "still", sub);
           return;
         }
         if (Date.now() - start >= CONFIRM_WAIT_MS) {
