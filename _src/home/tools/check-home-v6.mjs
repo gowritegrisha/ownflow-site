@@ -48,7 +48,10 @@ const page = async (w, h, x = {}, address = url) => {
 const shot = (p, name, full = false) => p.screenshot({ path: path.join(outDir, `${engine}-${name}.png`), fullPage: full });
 // the voice and ribbon clock of the built script, in hundredths of a second
 const clock = p => p.evaluate(() => Math.round(clock * 100));
+// on a phone every scene has its own window in its job's block; otherwise the position in the section picks it
 const toScene = (p, k) => p.evaluate(k => {
+  const d = document.querySelectorAll('.desk')[k];
+  if (d.closest('li')) return d.scrollIntoView({ block: 'center', behavior: 'instant' });
   const J = document.querySelector('.jobs');
   scrollTo({ top: J.offsetTop + (J.offsetHeight - innerHeight) * (k + .5) / 5, behavior: 'instant' });
 }, k);
@@ -124,10 +127,12 @@ await Promise.all(SIZES.map(async ([w, h]) => {
   await p.waitForTimeout(1300);
   ok(`${size} ribbon runs`, t !== await clock(p));
   await shot(p, `live-${size}`);
-  await p.click('#hold');
+  const pause = w > 600;
+  if (pause) await p.click('#hold');
+  else await p.waitForTimeout(3000);
   const a = await clock(p);
   await p.waitForTimeout(1200);
-  ok(`${size} pause stops it`, a === await clock(p));
+  ok(`${size} ${pause ? 'pause stops it' : 'the first screen comes to rest by itself'}`, a === await clock(p));
   const g = await p.evaluate(() => {
     const r = e => document.querySelector(e).getBoundingClientRect(), v = [...document.querySelectorAll('.hero .btn')].find(e => e.offsetWidth).getBoundingClientRect();
     return { o: document.documentElement.scrollWidth - innerWidth, gap: r('.hero .pill').top - v.bottom };
@@ -139,6 +144,8 @@ await Promise.all(SIZES.map(async ([w, h]) => {
     await p.waitForTimeout(350);
     const s = await p.evaluate(k => {
       const on = [...document.querySelectorAll('.desk')].findIndex(e => e.classList.contains('on')), d = document.querySelectorAll('.desk')[k], bx = e => e.getBoundingClientRect();
+      // on a phone the block scrolled to is the one that counts, and its window is in view
+      if (d.closest('li')) return { on: d.classList.contains('on') ? k : -1, low: bx(d).bottom <= innerHeight + 1, top: bx(d).top >= 0 };
       return { on, low: bx(d).bottom <= innerHeight + 1, top: bx(document.querySelector('.list')).top >= 0 };
     }, k);
     ok(`${size} scene ${k}`, s.on === k);
@@ -147,7 +154,7 @@ await Promise.all(SIZES.map(async ([w, h]) => {
     ok(`${size} stage fits the screen ${k}`, s.low && s.top, JSON.stringify(s));
     await shot(p, `scene${k}-${size}`);
   }
-  await p.click('#hold'); // on again, so the phone plays through
+  if (pause) await p.click('#hold'); // on again, so the phone plays through
   await toPhone(p);
   ok(`${size} phone shows itself and hands over`, await handedOver(p) && (await phone(p)).sent === 1, JSON.stringify(await phone(p)));
   await shot(p, `phone-${size}`);
@@ -203,7 +210,7 @@ await Promise.all([[1440, 900], [768, 1024], [390, 844]].map(async ([w, h]) => {
 }));
 
 // With Pause on, every scene and the phone come to rest, and nothing moves in them
-await Promise.all([[1440, 900], [390, 844]].map(async ([w, h]) => {
+await Promise.all([[1440, 900]].map(async ([w, h]) => {
   const p = await page(w, h);
   await p.click('#hold');
   for (let k = 0; k < 5; k++) {
@@ -230,7 +237,7 @@ await Promise.all([[1440, 900], [390, 664]].map(async ([w, h]) => {
       else { await p.focus(`.list a[href="#${job}"]`); await p.keyboard.press('Enter'); }
       const got = await p.waitForFunction(k => [...document.querySelectorAll('.desk')][k].classList.contains('on'), k, { timeout: 6000 }).then(() => true, () => false);
       await p.waitForTimeout(700); // the scroll has arrived, and the scene is still the one asked for
-      ok(`${w}x${h} ${job} by ${way}`, got && await openScene(p) === k);
+      ok(`${w}x${h} ${job} by ${way}`, got && await p.evaluate(k => document.querySelectorAll('.desk')[k].classList.contains('on'), k));
     }
   }
   await p.context().close();
@@ -297,7 +304,7 @@ await Promise.all([[844, 390], [667, 375], [720, 450], [640, 350], [568, 320], [
   });
   ok(`${w}x${h} short window: five scenes one below the other, the next heading free, no sideways scroll`, s.stacked && s.shown && s.heading && s.across <= 0, JSON.stringify(s));
   const fit = await p.evaluate(() => {
-    const li = [...document.querySelectorAll('.list li')].map(e => e.getBoundingClientRect());
+    const li = [...document.querySelectorAll('.list>li')].map(e => e.getBoundingClientRect());
     return { gaps: li.slice(1).map((r, k) => Math.round(r.top - li[k].bottom)) };
   });
   for (let k = 1; k < 5; k++) { // each scene comes on as it is scrolled to
@@ -307,7 +314,7 @@ await Promise.all([[844, 390], [667, 375], [720, 450], [640, 350], [568, 320], [
     ok(`${w}x${h} short window: the card of scene ${k} fits`, f.ok, JSON.stringify(f));
   }
   // wider than 1000 px the jobs are a plain list, one right under the other
-  if (w <= 1000) ok(`${w}x${h} short window: 24 px between the jobs`, fit.gaps.length === 4 && fit.gaps.every(x => x === 24), fit.gaps.join());
+  if (w <= 1000 && w > 600) ok(`${w}x${h} short window: 24 px between the jobs`, fit.gaps.length === 4 && fit.gaps.every(x => x === 24), fit.gaps.join());
   await p.click('.list a[href="#meetings"]');
   await p.waitForTimeout(1500);
   ok(`${w}x${h} short window: a job link goes to its scene`, await p.evaluate(() => { const r = document.querySelector('[data-job=meetings]').getBoundingClientRect(); return r.top < innerHeight * 0.6 && r.bottom > innerHeight * 0.3; }));
@@ -315,8 +322,8 @@ await Promise.all([[844, 390], [667, 375], [720, 450], [640, 350], [568, 320], [
   await p.context().close();
 }));
 
-// The first screen and the jobs share one sky, and the pill is whole and clear of the line above it. On a phone it
-// keeps the place it had.
+// The first screen and what follows it share one sky, and the pill is whole and clear of the line above it. On a
+// phone the words stand under it.
 await Promise.all([[1497, 900], [2400, 1300], [1920, 1080], [1280, 720], [1440, 800], [820, 1180], [600, 900], [390, 844], [320, 640]].map(async ([w, h]) => {
   const p = await page(w, h);
   await p.waitForTimeout(500);
@@ -325,10 +332,10 @@ await Promise.all([[1497, 900], [2400, 1300], [1920, 1080], [1280, 720], [1440, 
     return { cut: Math.max(moon.bottom - hero.bottom, moon.right - innerWidth, -moon.left), gap: moon.top - line.bottom, middle: moon.top + moon.height / 2 - hero.top, hero: hero.height };
   });
   ok(`${w}x${h} the pill is whole and clear of the line under the button`, m.cut <= 0 && m.gap > 0, JSON.stringify(m));
-  if (w <= 600) ok(`${w}x${h} the pill keeps its place on a phone`, Math.abs(m.middle - (m.hero - Math.min(150, Math.max(116, h * 0.165)))) <= 1, JSON.stringify(m));
+  if (w <= 600) ok(`${w}x${h} the words stand under the pill`, await p.evaluate(() => document.querySelector('.cap').getBoundingClientRect().top > document.querySelector('.hero .pill').getBoundingClientRect().bottom));
   await shot(p, `first-${w}x${h}`);
   const step = await seam(p);
-  ok(`${w}x${h} no step in colour where the first screen meets the jobs`, step <= 1, String(step));
+  ok(`${w}x${h} no step in colour under the first screen`, step <= 1, String(step));
   await shot(p, `seam-${w}x${h}`);
   await p.context().close();
 }));

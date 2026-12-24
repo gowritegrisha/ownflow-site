@@ -6,7 +6,7 @@
 // pictures.
 //   node _src/home/tools/serve-home.mjs 8090 &
 //   PLAYWRIGHT_MODULE=<path> node _src/home/tools/apart-home.mjs http://127.0.0.1:8090/ [chrome|webkit] [1440x900,390x844] [picture dir]
-import { url, args, engine, launch, newPage, close } from './browser.mjs';
+import { url, args, engine, launch, newPage, close, toScene } from './browser.mjs';
 
 const SIZES = [[390, 844], [390, 664], [768, 1024], [1024, 768], [1280, 720], [1440, 900], [1920, 1080]]
   .filter((size) => !args[1] || args[1] === 'all' || args[1].split(',').includes(size.join('x')));
@@ -95,7 +95,7 @@ for (const [width, height] of SIZES) {
       if (pictures) await page.screenshot({ path: `${pictures}/${engine}-apart-${size}-${state.replace(/\W+/g, '-')}.png` });
     }
   };
-  const to = (page, n) => page.evaluate((n) => { const J = document.querySelector('.jobs'); scrollTo({ top: J.offsetTop + (J.offsetHeight - innerHeight) * (n + 0.5) / 5, behavior: 'instant' }); }, n);
+  const to = toScene;
   const scene = (n) => [`[data-job=${JOBS[n]}]`, `[data-cue=${JOBS[n]}]`, '.list'];
 
   // the scenes while they show themselves
@@ -110,7 +110,8 @@ for (const [width, height] of SIZES) {
   }
   // the hero, then each scene waiting and answered, with Pause on so that everything stands still
   const { context, page } = await open();
-  await page.click('#hold');
+  // a phone has no Pause
+  if (width > 600) await page.click('#hold');
   await page.waitForTimeout(400);
   await check(page, 'hero', ['header', '.hero']);
   await page.evaluate(() => scrollTo({ top: document.querySelector('.hero').offsetHeight - innerHeight, behavior: 'instant' }));

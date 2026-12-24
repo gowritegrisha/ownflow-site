@@ -3,7 +3,7 @@
 // DevTools protocol), so WebKit runs the two taps.
 //   node _src/home/tools/serve-home.mjs 8090 &
 //   PLAYWRIGHT_MODULE=<path> node _src/home/tools/touch-home.mjs http://127.0.0.1:8090/ [chrome|webkit]
-import { url, engine, launch, newPage, close } from './browser.mjs';
+import { url, engine, launch, newPage, close, toScene } from './browser.mjs';
 
 const chrome = engine === 'chrome';
 const browser = await launch(['--autoplay-policy=user-gesture-required']);
@@ -25,7 +25,7 @@ const one = async (name, run, refuse = false) => {
     };
   }, refuse);
   await page.goto(url);
-  await page.evaluate(() => { const J = document.querySelector('.jobs'); scrollTo({ top: J.offsetTop + (J.offsetHeight - innerHeight) * .1, behavior: 'instant' }); });
+  await toScene(page, 0, 0.1);
   await page.waitForTimeout(500);
   const box = await page.locator('#hk').boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
   const cdp = chrome ? await context.newCDPSession(page) : null;
