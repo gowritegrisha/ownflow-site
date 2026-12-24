@@ -1,10 +1,10 @@
 # Build the home and pricing pages: python3 -I _src/home/build.py [out_dir]
-# Writes index.html, home-v5.css and home-v5.js from this folder, and pricing.html, pricing-v2.css and pricing-v2.js from
+# Writes index.html, home-v6.css and home-v6.js from this folder, and pricing.html, pricing-v3.css and pricing-v2.js from
 # _src/pricing (to the repo root unless out_dir is given).
 # The output is committed, because GitHub Pages publishes this repo as it is. A second run changes nothing.
 #
-# The older home.css, home.js, home-v4.css and home-v4.js stay in the repo root as they are: a visitor's cached
-# index.html may still ask for them, and they make a quick rollback. Nothing builds them any more.
+# Older versions (home.css, home.js, home-v4.*, home-v5.*, pricing-v2.css) stay in the repo root as they are: a
+# visitor's cached page may still ask for them, and they make a quick rollback. Nothing builds them any more.
 import json
 import os
 import re
@@ -76,7 +76,7 @@ def card(name):
 
 
 # <!--@name--> in the page takes name.html; [[w a sentence]] wraps each word, so the script can reveal them in turn
-page = re.sub(r'<!--@([\w-]+)-->', lambda m: read(m.group(1) + '.html').rstrip('\n'), read('landing-v5.src.html'))
+page = re.sub(r'<!--@([\w-]+)-->', lambda m: read(m.group(1) + '.html').rstrip('\n'), read('landing-v6.src.html'))
 page = re.sub(r'\[\[say (\w+)\]\]', lambda m: said(m.group(1)), page)
 page = icons(page)
 page = re.sub(r'\[\[card (\w+)\]\]', lambda m: card(m.group(1)), page)
@@ -87,8 +87,8 @@ def part(name):
     return icons(read(name)).rstrip('\n')
 
 
-# the script: v5.js with each /*@name*/ replaced by that file. The libraries go in as they are
-script = icons(read('v5.js'))
+# the script: v6.js with each /*@name*/ replaced by that file. The libraries go in as they are
+script = icons(read('v6.js'))
 for name in ('voice', 'phone', 'mac', 'scene1', 'scenes'):
     assert script.count('/*@%s*/' % name) == 1, name
     script = script.replace('/*@%s*/' % name, part(name + '.js'))
@@ -117,8 +117,8 @@ left = re.findall(r'\{\{\w+\}\}|<!--@[\w-]+-->', pricing)
 assert not left, left
 
 write('index.html', page)
-write('home-v5.css', bare(read('v5.css')))
-write('home-v5.js', bare(script))
+write('home-v6.css', bare(read('v6.css')))
+write('home-v6.js', bare(script))
 write('pricing.html', pricing)
-write('pricing-v2.css', read('pricing.css', PRICING))
+write('pricing-v3.css', read('pricing.css', PRICING))
 write('pricing-v2.js', read('pricing.js', PRICING))

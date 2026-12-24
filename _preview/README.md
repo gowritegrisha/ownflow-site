@@ -11,5 +11,10 @@ Full-page screenshots of the paper look (item 331), made in headless Chrome from
 - `account-pro-eur-1440.png`, `account-pro-usd-1440.png`, `account-pro-eur-390.png`: the account page signed in on Pro, in euros and in dollars, with Manage billing and no plan change. `account-free-1440.png`: signed in on Free. These use a stubbed billing status and the address name@example.com.
 - `home-phone-393.jpg`, `home-computer-1280.jpg`, `pricing-phone-393.jpg`, `pricing-computer-1280.jpg`, `pricing-table-393.jpg`: Home, the pricing page's plans and its table in the current colours, made in headless WebKit.
 - `pricing-tax-cards-1280.jpg`: the Pro and Max cards with the line "Tax included, cancel any time", at 1280 px, made in headless Chrome.
+- `r2-home-1440.jpg`, `r2-home-390.jpg`: Home's first screen with the one small language button (item 560), paused, made in headless Chrome, as are all the `r2-` pictures.
+- `r2-languages-1440.jpg`, `r2-languages-390.jpg`: the language list open.
+- `r2-say-it-*.jpg`, `r2-catch-it-*.jpg`, `r2-done-*.jpg`: three of the five scenes at "Your turn", at 1440 and 390 px.
+- `r2-pricing-1440.jpg`, `r2-pricing-390.jpg`: the pricing page's first screen.
+- `r2-compare-1440.jpg`, `r2-compare-390.jpg`: the plan comparison under the prices, open.
 
 Delete this folder before or after merging; nothing on the site links to it.

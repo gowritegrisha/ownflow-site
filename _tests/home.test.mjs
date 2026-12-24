@@ -1,5 +1,5 @@
 // The home page: static rules on the committed files, and its behaviour in headless Chrome.
-// The page is built by _src/home/build.py; _src/home/tools/check-home-v5.mjs checks how it looks in Chrome and WebKit.
+// The page is built by _src/home/build.py; _src/home/tools/check-home-v6.mjs checks how it looks in Chrome and WebKit.
 // Jekyll does not publish folders that start with "_", so this file is not on the site.
 
 import { after, before, describe, test } from "node:test";
@@ -16,12 +16,12 @@ import { CHROME, HAVE_CHROME, launchChrome } from "./chrome.mjs";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const read = (name) => fs.readFileSync(path.join(ROOT, name), "utf8");
-const BUILT = ["index.html", "home-v5.css", "home-v5.js"];
+const BUILT = ["index.html", "home-v6.css", "home-v6.js"];
 // the previous page's files, which stay for pages that visitors have cached and for a quick rollback
 const PREVIOUS = ["home.css", "home.js"];
 const html = read("index.html");
-const css = read("home-v5.css");
-const js = read("home-v5.js");
+const css = read("home-v6.css");
+const js = read("home-v6.js");
 // the recordings, each fetched when somebody presses for it
 const TAKES = ["call", "phone_en", ...["en", "es", "fr", "de", "ru"].flatMap((l) => [`${l}_hero`, `${l}_say`])];
 const SOURCES = fs
@@ -43,6 +43,7 @@ const CTA_IDS = [
   "header_send_link",
   "hero_download",
   "hero_send_link",
+  "hero_more",
   "hero_pause",
   "jobs_dictation",
   "jobs_rewrite",
@@ -104,17 +105,17 @@ describe("the home page's files", () => {
   });
 
   test("the pages before this one keep their files, for visitors who still hold them", () => {
-    for (const name of [...PREVIOUS, "home-v4.css", "home-v4.js"]) assert.ok(fs.statSync(path.join(ROOT, name)).size > 5000, name);
+    for (const name of [...PREVIOUS, "home-v4.css", "home-v4.js", "home-v5.css", "home-v5.js"]) assert.ok(fs.statSync(path.join(ROOT, name)).size > 5000, name);
     // build.py no longer writes home.css and home.js; the sources are what they were built from
     assert.equal(read("home.css"), read("_src/home/v3.css"), "home.css is v3.css");
     assert.equal(read("home.js"), read("_src/home/core.js") + read("_src/home/v3.js"), "home.js is core.js and v3.js");
-    assert.doesNotMatch(html, /home(-v4)?\.(css|js)\b/, "the page uses the newest files");
+    assert.doesNotMatch(html, /home(-v[45])?\.(css|js)\b/, "the page uses the newest files");
   });
 
   // GitHub Pages lets a browser keep a file for ten minutes. The script a visitor may still hold binds the "Show me
   // again" button, which the page no longer has, and stops there with every job scene hidden
   test("the page asks for its script under an address the older script never had", () => {
-    assert.match(html, /<script src="home-v5\.js" /);
+    assert.match(html, /<script src="home-v6\.js" /);
   });
 
   test("no draft mark, no logo tile, no Google Fonts and no label for what is coming", () => {
@@ -190,7 +191,7 @@ describe("the home page's files", () => {
     const shown = html.replace(/<template\b[\s\S]*?<\/template>/g, "");
     const controls = [...shown.matchAll(/<(a|button|summary)\b((?:"[^"]*"|'[^']*'|[^<>"'])*)>/g)].map((m) => m[2]);
     const tried = controls.filter((attrs) => /\sdata-try\b/.test(attrs));
-    assert.equal(tried.length, 16, "the languages twice, three sound switches, the keys, Hear the call and Try another style");
+    assert.equal(tried.length, 8, "the language button, Hear it, three sound switches, the keys, Hear the call and Try another style");
     for (const attrs of tried) assert.doesNotMatch(attrs, /data-cta-id/, attrs);
     assert.deepEqual(controls.filter((attrs) => !/\sdata-try\b/.test(attrs)).map((attrs) => attrs.match(/data-cta-id="([^"]*)"/)?.[1]), CTA_IDS);
     for (const [, template] of html.matchAll(/<template\b[^>]*>([\s\S]*?)<\/template>/g)) assert.match(template, /<div class="st" inert>/);
@@ -309,7 +310,7 @@ describe("the home page's files", () => {
 
   test("the Done scene shows Ownflow's own card after the call, and nothing is created by itself", () => {
     const start = html.indexOf(">", html.indexOf('data-job="done"')) + 1;
-    const scene = visible(html.slice(start, html.indexOf('<p class="note">')));
+    const scene = visible(html.slice(start, html.indexOf('<div class="cue"')));
     for (const line of [
       "you, on the call", "the plan today", "friday at ten", "two tickets", "notes ready", "30 min", "catch-up with mira and leo",
       "4 things ready. nothing is created until you click.", "follow-up email", "to mira and leo, in mail", "open draft", "next check-in",
@@ -320,8 +321,36 @@ describe("the home page's files", () => {
     assert.doesNotMatch(scene, /\bsent\b/);
   });
 
+  // the line under each scene, one per scene and in their order
+  const cues = () => [...html.matchAll(/<div class="cue" data-cue="(\w+)"[^>]*>([\s\S]*?)(?=<div class="cue"|<p class="vh")/g)].map((m) => [m[1], m[2]]);
+
+  test("one line stands under every scene, and the voice note and sound switch are only where a voice can speak", () => {
+    assert.deepEqual(cues().map(([job]) => job), JOBS);
+    for (const [job, body] of cues()) assert.match(body, /<p role="status"/, job);
+    assert.deepEqual(cues().filter(([, body]) => body.includes("<small>Computer-made voice. Your microphone stays off.</small>")).map(([job]) => job), ["dictation", "meetings"]);
+    assert.deepEqual(cues().filter(([, body]) => body.includes('class="snd"')).map(([job]) => job), ["dictation", "meetings"]);
+    assert.doesNotMatch(html, /class="note"|class="tip"|Show me again/);
+  });
+
+  test("the hero has one pill: the language in its own name, a list of five, and Hear it", () => {
+    const hero = html.slice(html.indexOf('<section class="hero"'), html.indexOf('<section class="jobs"'));
+    assert.equal(hero.match(/class="pill"/g).length, 1);
+    assert.match(hero, /<button type="button" class="lb" data-try aria-haspopup="listbox" aria-expanded="false" aria-label="Language of the voice: English"><b lang="en">English<\/b>/);
+    assert.deepEqual([...hero.matchAll(/<li role="option" tabindex="-1" data-l="(\w+)" lang="\1" aria-selected="(\w+)">([^<]*)</g)].map((m) => [m[1], m[2], m[3]]),
+      [["en", "true", "English"], ["es", "false", "Español"], ["fr", "false", "Français"], ["de", "false", "Deutsch"], ["ru", "false", "Русский"]]);
+    assert.match(hero, /<button type="button" class="hb" id="hb" data-try>[\s\S]*?<span>Hear it<\/span><\/button>/);
+    assert.match(hero, /<a class="more" href="#jobs" data-cta-id="home-hero_more">See what it does/);
+    assert.doesNotMatch(hero, /class="snd"|role="group" aria-label="Hear it in"/);
+  });
+
+  test("the tile between the app icons shows the exact mark with an empty hole", () => {
+    const icon = read("assets/home/app-icon.svg");
+    assert.match(icon, /fill-rule="evenodd"/);
+    assert.doesNotMatch(icon, /<circle|#e3653c/i);
+  });
+
   test("the voice is said to be computer-made and the microphone off, and Say it holds two keys", () => {
-    assert.ok(html.includes('<p class="note">Computer-made voice. Your microphone stays off.</p>'));
+    assert.ok(html.includes('<small>Computer-made voice. Your microphone stays off.</small>'));
     assert.ok(html.includes("<span>Hold two keys and talk. The words land in the app you have open.</span>"));
     assert.doesNotMatch(html, /Hold a key and talk/);
   });
@@ -473,6 +502,17 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     const spot = { ...at, ...after, button: "left", clickCount: 1 };
     await page.send("Input.dispatchMouseEvent", { type: "mousePressed", ...spot });
     await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...spot });
+  };
+
+  // the same press without the scroll: a scroll closes the language list, as it should
+  const tap = async (selector) => {
+    const spot = await page.js(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`);
+    for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, ...spot, button: "left", clickCount: 1 });
+  };
+  // picks a language in the hero's list, as a visitor at the top of the page does
+  const choose = async (l) => {
+    await tap(".hero .lb");
+    await tap(`.hero .lm [data-l=${l}]`);
   };
 
   test("the banner asks, nothing loads before an answer, and the footer can reopen it", async () => {
@@ -645,10 +685,10 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
 
   test("Pause stops all motion: the hero, the close, every scene and the phone come to rest", async () => {
     await answered("/");
-    const clock = () => page.js("document.getElementById('clk').textContent");
+    const clock = () => page.js("Math.round(clock * 100)");
     await page.wait(400);
     const first = await clock();
-    assert.notEqual(await page.until(`document.getElementById('clk').textContent !== ${JSON.stringify(first)}`, 3000), false, "the hero moves");
+    assert.notEqual(await page.until(`Math.round(clock * 100) !== ${first}`, 3000), false, "the hero moves");
     await press("#hold");
     assert.equal(await page.js("document.documentElement.classList.contains('hold')"), true);
     assert.deepEqual(
@@ -682,7 +722,7 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     assert.deepEqual(await phone(), { state: "turn", sent: 1, typed: "" }, "the phone shows the message as sent");
     assert.equal(await running(), 0);
     // the close's button starts them again, and both say so
-    await press(".stop");
+    await press(".end .stop");
     assert.equal(await page.js("document.documentElement.classList.contains('hold')"), false);
     assert.deepEqual(
       await page.js("[...document.querySelectorAll('button.hold')].map((b) => b.getAttribute('aria-label'))"),
@@ -697,7 +737,7 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     await page.js("document.querySelector('#phone').scrollIntoView({ block: 'center', behavior: 'instant' })");
     assert.ok(await page.until("document.querySelector('#pnow').dataset.k === 'demo'", 5000), "showing");
     await page.wait(1200);
-    await page.js("document.querySelector('.stop').click()");
+    await page.js("document.querySelector('.end .stop').click()");
     assert.deepEqual(await phone(), { state: "turn", sent: 1, typed: "" });
     await page.wait(4500);
     assert.deepEqual(await phone(), { state: "turn", sent: 1, typed: "" }, "no timer moves it");
@@ -787,6 +827,7 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     for (const [width, height] of [[844, 390], [720, 450], [640, 400], [960, 600]]) {
       await answered("/", { width, height });
       assert.deepEqual(await stacked(), want, `${width}x${height}`);
+      assert.ok(await page.js("[...document.querySelectorAll('.cue')].every((c) => c.previousElementSibling.dataset.job === c.dataset.cue && c.offsetHeight > 0)"), `${width}x${height}: each line under its own scene`);
       const heading = await page.js(`(() => { const h = document.querySelector('#agents h2'); h.scrollIntoView({ block: 'center', behavior: 'instant' });
         const r = h.getBoundingClientRect(); return h.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) })()`);
       assert.ok(heading, `${width}x${height}: the next heading is not covered`);
@@ -849,7 +890,7 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
       await answered("/", { width, height });
       const { whole, clear, middle, hero } = await pill();
       assert.deepEqual({ whole, clear }, { whole: true, clear: true }, `${width}x${height}`);
-      const place = hero - Math.min(176, Math.max(132, height * 0.19));
+      const place = hero - Math.min(150, Math.max(116, height * 0.165));
       assert.ok(Math.abs(middle - place) <= 1, `${width}x${height}: ${middle}, not ${place}`);
     }
     await page.send("Emulation.clearDeviceMetricsOverride");
@@ -921,8 +962,8 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     await page.send("Emulation.clearDeviceMetricsOverride");
   });
 
-  test("if home-v5.js does not load, the page shows its content", async () => {
-    await page.send("Network.setBlockedURLs", { urls: ["*home-v5.js*"] });
+  test("if home-v6.js does not load, the page shows its content", async () => {
+    await page.send("Network.setBlockedURLs", { urls: ["*home-v6.js*"] });
     try {
       await answered("/");
       assert.equal(await page.js("document.documentElement.classList.contains('js')"), false);
@@ -949,8 +990,8 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     try {
       await answered("/");
       page.problems.length = 0;
-      const first = await page.js("document.getElementById('clk').textContent");
-      assert.ok(await page.until(`document.getElementById('clk').textContent !== ${JSON.stringify(first)}`, 3000), "the hero moves");
+      const first = await page.js("Math.round(clock * 100)");
+      assert.ok(await page.until(`Math.round(clock * 100) !== ${first}`, 3000), "the hero moves");
       assert.deepEqual(page.problems, []);
     } finally {
       await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
@@ -980,7 +1021,7 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     assert.deepEqual(sounds(), [], "scrolling through every scene asks for no sound");
     await page.js("window.scrollTo({ top: 0, behavior: 'instant' })");
     await page.wait(300);
-    await press("#hl [data-l=fr]");
+    await choose("fr");
     assert.ok(await page.until("!!V.el() && V.el().dataset.k === 'fr_hero'"));
     await page.wait(500);
     assert.deepEqual([...new Set(sounds())], [`${base}/assets/home/voice/fr_hero.m4a`]);
@@ -1014,7 +1055,7 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
       await page.open(`${base}/`);
       assert.deepEqual(await picture(), want, "no JavaScript");
       // nothing promises a try that can't happen
-      assert.equal(await page.js("[...document.querySelectorAll('.tip, .snd, .lang, #hear')].filter((e) => e.offsetWidth).length"), 0);
+      assert.equal(await page.js("[...document.querySelectorAll('.cue, .snd, .lng, .hb, #hear')].filter((e) => e.offsetWidth).length"), 0);
       assert.equal(await page.js("document.querySelector('#hk').disabled"), true);
     } finally {
       await page.send("Emulation.setScriptExecutionDisabled", { value: false });
@@ -1031,5 +1072,117 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
       await reducedMotion(false);
     }
     await page.send("Emulation.clearDeviceMetricsOverride");
+  });
+
+  // the browser's first language picks the voice, if it is one of the five; the later ones do not count
+  test("the voice starts in the browser's first language, and nothing is asked for before a press", async () => {
+    const version = await page.send("Browser.getVersion");
+    const speaks = async (acceptLanguage) => {
+      await page.send("Emulation.setUserAgentOverride", { userAgent: version.userAgent, acceptLanguage });
+      requests.length = 0;
+      await answered("/");
+      await page.wait(300);
+      return page.js(`[navigator.language, V.lang, document.querySelector('.hero .lb b').textContent, document.querySelector('.cue[data-cue=dictation] .lb b').textContent,
+        document.querySelector('.hero .lm [aria-selected=true]').dataset.l, document.querySelector('#say').lang]`);
+    };
+    try {
+      for (const [tag, list, lang, name] of [
+        ["es-MX", "es-MX,es,en", "es", "Español"], ["fr-CA", "fr-CA,fr", "fr", "Français"], ["de-AT", "de-AT,de", "de", "Deutsch"], ["ru-RU", "ru-RU,ru", "ru", "Русский"],
+        ["en-GB", "en-GB,en", "en", "English"], ["uk-UA", "uk-UA,uk,ru", "en", "English"], ["pt-BR", "pt-BR,pt", "en", "English"],
+      ]) {
+        const [is, lang_, hero, scene, selected, written] = await speaks(list);
+        assert.equal(is, tag, "the override took");
+        assert.deepEqual([lang_, hero, scene, selected, written || "en"], [lang, name, name, lang, lang], tag);
+        assert.deepEqual(sounds(), [], `${tag}: no recording before a press`);
+      }
+    } finally {
+      await page.send("Emulation.setUserAgentOverride", { userAgent: version.userAgent, acceptLanguage: "en-US,en" });
+      await page.send("Emulation.clearDeviceMetricsOverride");
+    }
+  });
+
+  const key = async (name, code, text) => {
+    const event = { key: name, code: name === " " ? "Space" : name, windowsVirtualKeyCode: code, ...(text ? { text } : {}) };
+    await page.send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", ...event });
+    await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...event });
+  };
+  const KEYS = { Enter: [13, "\r"], Escape: [27], ArrowDown: [40], ArrowUp: [38], Home: [36], End: [35], " ": [32, " "] };
+  const hit = (name) => key(name, ...KEYS[name]);
+
+  test("the language list works with the arrows, Home, End, Enter and Escape, and the focus returns to its button", async () => {
+    await answered("/");
+    const list = () =>
+      page.js(`({ open: !document.querySelector('.hero .lm').hidden, expanded: document.querySelector('.hero .lb').getAttribute('aria-expanded'),
+        at: document.activeElement.dataset.l || (document.activeElement.classList.contains('lb') ? 'button' : document.activeElement.tagName),
+        lang: V.lang })`);
+    await page.js("document.querySelector('.hero .lb').focus()");
+    await hit("Enter");
+    assert.deepEqual(await list(), { open: true, expanded: "true", at: "en", lang: "en" });
+    for (const [name, at] of [["ArrowDown", "es"], ["ArrowDown", "fr"], ["ArrowUp", "es"], ["End", "ru"], ["ArrowDown", "en"], ["ArrowUp", "ru"], ["Home", "en"]]) {
+      await hit(name);
+      assert.equal((await list()).at, at, name);
+    }
+    await hit("Escape");
+    assert.deepEqual(await list(), { open: false, expanded: "false", at: "button", lang: "en" });
+    await hit("ArrowDown");
+    assert.equal((await list()).at, "en", "arrow down opens on the chosen one");
+    await hit("ArrowDown");
+    await hit("Enter");
+    assert.deepEqual(await list(), { open: false, expanded: "false", at: "button", lang: "es" });
+    assert.ok(await page.until("!!V.el() && V.el().dataset.k === 'es_hero' && !V.el().paused", 8000), "a choice speaks at once");
+    await hit("ArrowUp");
+    assert.equal((await list()).at, "es");
+    await hit("End");
+    await hit(" ");
+    assert.deepEqual(await list(), { open: false, expanded: "false", at: "button", lang: "ru" });
+    // a press outside closes it
+    await tap(".hero .lb");
+    assert.equal((await list()).open, true);
+    await tap(".hero h1");
+    assert.equal((await list()).open, false);
+    await page.send("Emulation.clearDeviceMetricsOverride");
+    assert.deepEqual(page.problems, []);
+  });
+
+  test("Hear it and Stop never change the width of the pill, in any language", async () => {
+    for (const [width, height] of [[1440, 900], [390, 844], [320, 640]]) {
+      await answered("/", { width, height });
+      const box = () => page.js("(() => { const r = document.querySelector('.hero .pill').getBoundingClientRect(), b = document.querySelector('#hb'); return [r.width, r.height, b.textContent.trim()] })()");
+      const [w, h] = await box();
+      for (const l of ["en", "es", "fr", "de", "ru"]) {
+        await choose(l);
+        assert.ok(await page.until("document.querySelector('#hb').textContent.trim() === 'Stop'", 8000), `${width} ${l}: playing`);
+        assert.deepEqual(await box(), [w, h, "Stop"], `${width} ${l}`);
+        await tap("#hb");
+        assert.deepEqual(await box(), [w, h, "Hear it"], `${width} ${l}`);
+      }
+      assert.ok(w <= width - 20 && h <= 60, `${width}: ${w} x ${h}`);
+    }
+    await page.send("Emulation.clearDeviceMetricsOverride");
+  });
+
+  // a scene shows itself once; after that it waits at "Your turn", also when the visitor comes back to it
+  test("every scene shows itself once and then waits at Your turn", async () => {
+    requests.length = 0;
+    await answered("/");
+    const line = (n) => page.js(`(() => { const c = document.querySelectorAll('.cue')[${n}]; return [c.dataset.k, c.querySelector('p').textContent] })()`);
+    const turned = (n) => page.until(`document.querySelectorAll('.cue')[${n}].dataset.k === 'turn'`, 25000);
+    const shown = [];
+    for (let n = 0; n < JOBS.length; n++) {
+      await scene(n);
+      assert.ok(await page.until(`document.querySelectorAll('.cue')[${n}].dataset.k === 'demo'`, 6000), `${JOBS[n]}: Showing you how`);
+      assert.equal((await line(n))[1], "Showing you how", JOBS[n]);
+      assert.ok(await turned(n), `${JOBS[n]}: then Your turn`);
+      shown.push((await line(n))[1]);
+      assert.match(shown[n], /^Your turn\./, JOBS[n]);
+    }
+    for (let n = 0; n < JOBS.length; n++) {
+      await scene(n);
+      await page.wait(1500);
+      assert.deepEqual(await line(n), ["turn", shown[n]], `${JOBS[n]}: it waits`);
+    }
+    assert.deepEqual(sounds(), [], "a scene showing itself asks for no sound");
+    await page.send("Emulation.clearDeviceMetricsOverride");
+    assert.deepEqual(page.problems, []);
   });
 });

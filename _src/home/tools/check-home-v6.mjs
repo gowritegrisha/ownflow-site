@@ -4,7 +4,7 @@
 // a first visit's banner, Pause, the job links and keyboard, reduced motion, no JavaScript, no request off the site's own
 // origin, no response of 400 or more and no error in the console.
 //   node _src/home/tools/serve-home.mjs 8090 &
-//   node _src/home/tools/check-home-v5.mjs http://127.0.0.1:8090/ <screenshot dir> [chrome|webkit]
+//   node _src/home/tools/check-home-v6.mjs http://127.0.0.1:8090/ <screenshot dir> [chrome|webkit]
 // The screenshot folder has to be outside the repo. Playwright is not a dependency of the site: PLAYWRIGHT_MODULE names
 // the package to load (default: playwright for Chrome, playwright-core for WebKit). Chrome is the installed Google
 // Chrome; WebKit is the build that package ships with. Run one engine at a time: the checks open several pages at once.
@@ -14,7 +14,7 @@ import path from 'node:path';
 
 const [url, outDir, engine = 'chrome'] = process.argv.slice(2);
 if (!url || !outDir || !['chrome', 'webkit'].includes(engine)) {
-  console.error('usage: node check-home-v5.mjs <page url> <screenshot dir> [chrome|webkit]');
+  console.error('usage: node check-home-v6.mjs <page url> <screenshot dir> [chrome|webkit]');
   process.exit(2);
 }
 fs.mkdirSync(outDir, { recursive: true });
@@ -23,7 +23,7 @@ const pw = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || (wk ?
 const origin = new URL(url).origin;
 const consent = Number((await (await fetch(new URL('analytics.js', url))).text()).match(/CONSENT_VERSION = (\d+)/)[1]);
 const denied = JSON.stringify({ choice: 'denied', version: consent, saved_at: new Date().toISOString() });
-const builtJs = await (await fetch(new URL('home-v5.js', url))).text();
+const builtJs = await (await fetch(new URL('home-v6.js', url))).text();
 
 const browser = wk ? await pw.webkit.launch() : await pw.chromium.launch({ channel: 'chrome' });
 const bad = [];
@@ -46,7 +46,8 @@ const page = async (w, h, x = {}, address = url) => {
   return p;
 };
 const shot = (p, name, full = false) => p.screenshot({ path: path.join(outDir, `${engine}-${name}.png`), fullPage: full });
-const clock = p => p.textContent('#clk');
+// the voice and ribbon clock of the built script, in hundredths of a second
+const clock = p => p.evaluate(() => Math.round(clock * 100));
 const toScene = (p, k) => p.evaluate(k => {
   const J = document.querySelector('.jobs');
   scrollTo({ top: J.offsetTop + (J.offsetHeight - innerHeight) * (k + .5) / 5, behavior: 'instant' });
@@ -72,7 +73,7 @@ const seam = async p => {
 // The line under the scenes against the darkest pixel really behind it, which the scene's shadow darkens
 const noteContrast = async p => {
   const box = await p.evaluate(() => {
-    const note = document.querySelector('.note'), r = document.createRange(); r.selectNodeContents(note);
+    const note = document.querySelector('.cue[data-cue=dictation] small'), r = document.createRange(); r.selectNodeContents(note);
     const { x, y, width, height } = r.getBoundingClientRect(); note.style.visibility = 'hidden';
     return { x, y, width, height };
   });
@@ -82,7 +83,7 @@ const noteContrast = async p => {
     img.onload = () => {
       const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
       const x = c.getContext('2d'); x.drawImage(img, 0, 0);
-      const d = x.getImageData(0, 0, c.width, c.height).data, note = document.querySelector('.note');
+      const d = x.getImageData(0, 0, c.width, c.height).data, note = document.querySelector('.cue[data-cue=dictation] small');
       note.style.visibility = '';
       const light = rgb => rgb.map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0);
       let behind = 1;
@@ -324,7 +325,7 @@ await Promise.all([[1497, 900], [2400, 1300], [1920, 1080], [1280, 720], [1440, 
     return { cut: Math.max(moon.bottom - hero.bottom, moon.right - innerWidth, -moon.left), gap: moon.top - line.bottom, middle: moon.top + moon.height / 2 - hero.top, hero: hero.height };
   });
   ok(`${w}x${h} the pill is whole and clear of the line under the button`, m.cut <= 0 && m.gap > 0, JSON.stringify(m));
-  if (w <= 600) ok(`${w}x${h} the pill keeps its place on a phone`, Math.abs(m.middle - (m.hero - Math.min(176, Math.max(132, h * 0.19)))) <= 1, JSON.stringify(m));
+  if (w <= 600) ok(`${w}x${h} the pill keeps its place on a phone`, Math.abs(m.middle - (m.hero - Math.min(150, Math.max(116, h * 0.165)))) <= 1, JSON.stringify(m));
   await shot(p, `first-${w}x${h}`);
   const step = await seam(p);
   ok(`${w}x${h} no step in colour where the first screen meets the jobs`, step <= 1, String(step));
@@ -392,7 +393,7 @@ await Promise.all([1440, 768, 390].map(async w => {
   const p = await page(1440, 900, { javaScriptEnabled: false });
   for (const id of CARDS) ok(`without JavaScript the card of ${id} is visible`, await p.locator(`#${id} .z-card`).isVisible());
   ok('without JavaScript there is the phone picture and no control that promises a try', await p.locator('#phone img').isVisible()
-    && !await p.locator('#tip').isVisible() && !await p.locator('.snd').first().isVisible() && !await p.locator('.lang').first().isVisible() && !await p.locator('#hear').isVisible());
+    && !await p.locator('#tip').isVisible() && !await p.locator('.snd').first().isVisible() && !await p.locator('.lng').first().isVisible() && !await p.locator('#hear').isVisible());
   await shot(p, 'nojs-1440', true);
   await p.context().close();
 }

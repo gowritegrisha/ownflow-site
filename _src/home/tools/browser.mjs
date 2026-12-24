@@ -1,6 +1,6 @@
 // The browsers of the checks that try the page (try-home, steady-home, touch-home). Headless; the recordings play at
 // volume 0, so a run is silent while everything else about the sound stays as it is. The analytics banner is answered
-// with "no" beforehand. PLAYWRIGHT_MODULE names Playwright, as for check-home-v5.
+// with "no" beforehand. PLAYWRIGHT_MODULE names Playwright, as for check-home-v6.
 import { createRequire } from 'node:module';
 
 export const [url, ...args] = process.argv.slice(2);

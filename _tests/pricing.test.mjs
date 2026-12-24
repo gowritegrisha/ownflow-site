@@ -15,19 +15,20 @@ import { CHROME, HAVE_CHROME, launchChrome } from "./chrome.mjs";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const read = (name) => fs.readFileSync(path.join(ROOT, name), "utf8");
-const BUILT = ["pricing.html", "pricing-v2.css", "pricing-v2.js"];
+const BUILT = ["pricing.html", "pricing-v3.css", "pricing-v2.js"];
 const html = read("pricing.html");
-const css = read("pricing-v2.css");
+const css = read("pricing-v3.css");
 const js = read("pricing-v2.js");
 const SITE = "https://ownflow.ai/";
 const RELEASES = "https://github.com/gowritegrisha/ownflow-releases/releases/latest";
-const SECTIONS = ["plans", "included", "max", "compare", "data"];
+// by id, or by class where a section has none
+const SECTIONS = ["plans", "compare", "included", "max", "cmp", "data"];
 // every link, button and summary of the page, in the order it has in the markup; the last three are in the notes
 const CTA_IDS = [
   "skip_link", "header_logo", "header_jobs", "header_pricing", "header_log_in", "header_download", "header_send_link",
   "replay", "free_download", "free_send_link", "pro_checkout", "max_checkout",
   "write_fix", "write_shorter", "write_formal", "write_friendly", "write_warmer", "write_bullet_points",
-  "compare", "terms_link", "privacy_link", "data_local", "data_cloud",
+  "terms_link", "privacy_link", "data_local", "data_cloud",
   "footer_pricing", "footer_support", "footer_changelog", "footer_log_in", "footer_privacy", "footer_terms", "footer_legal",
 ].map((slot) => `pricing-${slot}`);
 const NOTE_IDS = ["pricing-pro_note_download", "pricing-max_note_download", "pricing-max_note_write"];
@@ -114,9 +115,9 @@ describe("the pricing page's files", () => {
   });
 
   // privacy.html names section views only for the home page, so this page reports none
-  test("five sections, none counted", () => {
+  test("six sections, none counted", () => {
     const sections = tags.filter((t) => t.name === "section");
-    assert.deepEqual(sections.map((t) => t.attrs.id), SECTIONS);
+    assert.deepEqual(sections.map((t) => t.attrs.id || t.attrs.class), SECTIONS);
     assert.doesNotMatch(html, /data-section-view/);
   });
 
@@ -143,14 +144,40 @@ describe("the pricing page's files", () => {
   test("calls: written down on the Mac without an account, in the cloud with one", () => {
     const text = visible(markup);
     for (const line of [
-      "Calls written down on your Mac, no account No limit No limit No limit",
-      "Calls written down in the cloud, with an account",
+      "Dictation and calls on your Mac No limit, no account",
+      "Cloud calls with live words Free for now 6 hours a month 20 hours a month",
       "Calls you keep on your Mac",
       "Sound of calls in the cloud",
       "Calls in the cloud and AI need an account.",
     ])
       assert.ok(text.includes(line), line);
     assert.doesNotMatch(text, /Calls and AI need an account|Calls written down, with an account/);
+  });
+
+  test("the comparison stands open under the prices, and each cell says what is live", () => {
+    const at = (id) => html.indexOf(`<section class="${id === "plans" ? "sky" : id === "compare" ? "cp" : "has"}" id="${id}">`);
+    assert.ok(at("plans") >= 0 && at("plans") < at("compare") && at("compare") < at("included"), "directly under the three prices");
+    assert.doesNotMatch(html, /<details|Compare everything|Coming later/);
+    const section = html.match(/<section class="cp" id="compare">([\s\S]*?)<\/section>/)[1];
+    assert.match(section, /<h2>What’s in each plan\.<\/h2><p>Payments aren’t open yet\. Until they are, the Pro column is free with an account\.<\/p>/);
+    // a tick or a dash says Yes or No to a screen reader; the dash itself is hidden from it
+    const words = (cell) => cell.replace(/<span aria-hidden="true">[^<]*<\/span>/g, "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+    const rows = [...section.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((row) => [...row[1].matchAll(/<(th|td)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((cell) => words(cell[2])));
+    assert.deepEqual(rows, [
+      ["", "Free €0", "Pro €18 a month", "Max €69 a month"],
+      ["Dictation and calls on your Mac", "No limit, no account"],
+      ["AI notes for your calls", "Free for now", "Every call", "Every call"],
+      ["Next steps and a follow-up draft", "Free for now", "Every call", "Every call"],
+      ["Rewrite any text", "Free for now", "Yes", "Yes"],
+      ["Your calls in Claude, ChatGPT or Cursor", "Free for now", "All calls", "All calls"],
+      ["Cloud calls with live words", "Free for now", "6 hours a month", "20 hours a month"],
+      ["Cleaned-up dictation, help on a cloud call", "Free for now", "Yes", "Yes"],
+      ["Goes to calls, hands tasks to agents", "No", "No", "Yes"],
+      ["Your own workflows, the strongest AI", "No", "No", "Yes"],
+    ]);
+    assert.doesNotMatch(section, /role="/, "a plain table needs none");
+    // the Free card names the Mac alone until the iPhone app is public
+    assert.ok(html.includes('<p class="wh">Writes down what you say, on your Mac.</p>'));
   });
 
   test("structured data offers the three plans, none of the paid ones as in stock, and only lines of the page", () => {
@@ -172,7 +199,7 @@ describe("the pricing page's files", () => {
     assert.equal(meta("og:image"), `${SITE}og-word.png`);
     assert.equal(meta("twitter:image"), `${SITE}og-word.png`);
     for (const name of ["og:description", "twitter:description"]) assert.equal(meta(name), meta("description"), name);
-    assert.match(read("sitemap.xml"), /<loc>https:\/\/ownflow\.ai\/pricing<\/loc>\s*<lastmod>2026-12-23<\/lastmod>/);
+    assert.match(read("sitemap.xml"), /<loc>https:\/\/ownflow\.ai\/pricing<\/loc>\s*<lastmod>2026-12-24<\/lastmod>/);
   });
 
   test("llms.txt and llms-full.txt name the three plans, in lines of the page", () => {
@@ -411,6 +438,16 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
     }
   });
 
+  test("the three prices are on the first screen, and the comparison with its heading fits one screen", async () => {
+    await answered("/pricing?still=1", { width: 1440, height: 900 });
+    assert.deepEqual(await page.js("[...document.querySelectorAll('.stop .pr')].map((e) => e.getBoundingClientRect().bottom <= innerHeight)"), [true, true, true]);
+    for (const [width, height] of [[1280, 720], [390, 844]]) {
+      await answered("/pricing?still=1", { width, height });
+      const tall = await page.js("document.querySelector('#compare table').getBoundingClientRect().bottom - document.querySelector('#compare h2').getBoundingClientRect().top");
+      assert.ok(tall <= height, `${width}x${height}: ${tall}`);
+    }
+  });
+
   test("a paid price copies with a space before 'a month'", async () => {
     await answered("/pricing");
     const copied = (plan) =>
@@ -504,11 +541,11 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
   test("up to 600 px the table shows all three plans, with no sideways scroll and no word spilling over", async () => {
     for (const width of PHONES) {
       await answered("/pricing", at(width));
-      await press("summary");
-      const fit = await page.js(`(() => { const box = document.querySelector('.tw'), cells = [...box.querySelectorAll('th, td')];
-        const spill = cells.filter((cell) => { const r = document.createRange(); r.selectNodeContents(cell); const c = cell.getBoundingClientRect();
-          return [...r.getClientRects()].some((w) => w.right > c.right + 0.5 || w.left < c.left - 0.5) }).map((cell) => cell.textContent);
-        return { across: box.scrollWidth - box.clientWidth, outside: [...box.querySelectorAll('thead th')].filter((th) => th.getBoundingClientRect().right > innerWidth + 0.5).length, spill };
+      const fit = await page.js(`(() => { const box = document.querySelector('#compare'), cells = [...box.querySelectorAll('th, td')];
+        const rects = (cell) => { const out = [], walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+          for (let n; (n = walk.nextNode()); ) { if (n.parentElement.closest('.vh')) continue; const r = document.createRange(); r.selectNodeContents(n); out.push(...r.getClientRects()) } return out };
+        const spill = cells.filter((cell) => { const c = cell.getBoundingClientRect(); return rects(cell).some((w) => w.right > c.right + 0.5 || w.left < c.left - 0.5) }).map((cell) => cell.textContent);
+        return { across: document.documentElement.scrollWidth - innerWidth, outside: [...box.querySelectorAll('thead th')].filter((th) => th.getBoundingClientRect().right > innerWidth + 0.5).length, spill };
       })()`);
       assert.deepEqual(fit, { across: 0, outside: 0, spill: [] }, String(width));
     }
@@ -517,14 +554,13 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
   test("on phones no word is cut off: each stays inside the screen and every box that clips", async () => {
     for (const width of [320, 393, 430]) {
       await answered("/pricing?still=1", at(width));
-      await press("summary");
       await press("[data-w=cloud]");
       await page.wait(700);
       const cut = await page.js(`(() => { const out = [];
         const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
         for (let node; (node = walk.nextNode()); ) {
           const el = node.parentElement;
-          if (!node.nodeValue.trim() || el.closest('script, style, .skip, [data-analytics-banner]') || !el.getClientRects().length || getComputedStyle(el).visibility === 'hidden') continue;
+          if (!node.nodeValue.trim() || el.closest('script, style, .skip, .vh, [data-analytics-banner]') || !el.getClientRects().length || getComputedStyle(el).visibility === 'hidden') continue;
           const range = document.createRange(); range.selectNodeContents(node);
           for (const r of range.getClientRects()) {
             if (!r.width) continue;
