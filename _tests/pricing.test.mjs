@@ -356,7 +356,7 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
         tax: [...document.querySelectorAll('[data-tax-line]')].map((e) => e.textContent),
         switches: document.querySelectorAll('[data-currency], .cur').length,
         dollars: /\\$|dollar/i.test(document.body.innerText) })`);
-    const euro = { signs: "€€€", tax: ["VAT included", "VAT included"], switches: 0, dollars: false };
+    const euro = { signs: "€€€", tax: ["Tax included", "Tax included"], switches: 0, dollars: false };
     await answered("/pricing", { timezone: "Europe/Madrid" });
     assert.deepEqual(await shown(), euro);
     await answered("/pricing", { timezone: "America/New_York" });
