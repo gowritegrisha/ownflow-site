@@ -20,6 +20,9 @@
  *   does not float: it stands in the page after the content and before the
  *   footer, over no button or field. Answering it there moves nothing the
  *   visitor sees above it.
+ * - The banner and the footer's button are in the language the page shows
+ *   (<html lang>): Spanish where the visitor's page is Spanish, else English,
+ *   and they follow the page's language button. One answer counts in both.
  * - After "Allow" PostHog also records heatmaps and a replay of the visit,
  *   with everything typed into a field hidden, and page speed. No heatmap, no
  *   scroll depth and no replay on the pricing, account and checkout-done pages:
@@ -729,6 +732,48 @@
 }
 `;
 
+  // What the banner and the footer's button say. The Spanish was accepted as written (item 354, e11280).
+  const BANNER_WORDS = {
+    en: {
+      text: "Can we count this visit? If you allow it, PostHog in the EU gets your pages and clicks, page speed, heatmaps and a recording kept 30 days, with typed text hidden. This browser keeps random IDs and details of your visit (the page you arrived on, the site that sent you and campaign tags), and for 90 days how you first found us. Change it later under Analytics. ",
+      privacy: "Privacy",
+      allow: "Allow",
+      deny: "Don't allow",
+      allowed: "Your choice now: allowed.",
+      denied: "Your choice now: not allowed.",
+      footer: "Analytics",
+      region: "Analytics choice",
+    },
+    es: {
+      text: "¿Podemos contar esta visita? Si lo permites, PostHog recibe en la UE las páginas que abres y tus clics, la velocidad de las páginas, mapas de calor y una grabación de la visita que se guarda 30 días, con el texto que escribes oculto. Este navegador guarda identificadores aleatorios y datos de tu visita (la página a la que llegaste, el sitio desde el que viniste y las etiquetas de campaña) y, durante 90 días, cómo nos encontraste por primera vez. Puedes cambiar tu elección más adelante en «Analítica». ",
+      privacy: "Privacidad",
+      allow: "Permitir",
+      deny: "No permitir",
+      allowed: "Tu elección actual: permitido.",
+      denied: "Tu elección actual: no permitido.",
+      footer: "Analítica",
+      region: "Elección sobre la analítica",
+    },
+  };
+
+  let footerButton = null;
+
+  // Only a page with a language button is ever anything but English, and it says which on <html lang>.
+  function writeWords() {
+    const lang = document.documentElement.lang === "es" ? "es" : "en";
+    const words = BANNER_WORDS[lang];
+    if (footerButton) {
+      footerButton.lang = lang;
+      footerButton.textContent = words.footer;
+    }
+    if (!banner) return;
+    banner.lang = lang;
+    banner.setAttribute("aria-label", words.region);
+    banner.querySelectorAll("[data-analytics-word]").forEach((node) => {
+      node.textContent = words[node.getAttribute("data-analytics-word")];
+    });
+  }
+
   let banner = null;
 
   let sectionWatch = null;
@@ -835,41 +880,40 @@
     banner = document.createElement("div");
     banner.className = "analytics-banner";
     banner.setAttribute("role", "region");
-    banner.setAttribute("aria-label", "Analytics choice");
     banner.setAttribute("data-analytics-banner", "");
     if (firstVisit) waitForSection();
 
+    // An element whose words writeWords fills in.
+    const worded = (tag, word) => {
+      const node = document.createElement(tag);
+      node.setAttribute("data-analytics-word", word);
+      return node;
+    };
+
     const text = document.createElement("p");
-    text.textContent =
-      "Can we count this visit? If you allow it, PostHog in the EU gets your pages and clicks, page speed, heatmaps and a recording kept 30 days, with typed text hidden. This browser keeps random IDs and details of your visit (the page you arrived on, the site that sent you and campaign tags), and for 90 days how you first found us. Change it later under Analytics. ";
-    const more = document.createElement("a");
+    const more = worded("a", "privacy");
     more.href = SITE_ROOT + "privacy#site-analytics";
-    more.textContent = "Privacy";
     more.setAttribute("data-cta-id", pageName() + "-banner_privacy");
-    text.appendChild(more);
+    text.append(worded("span", "text"), more);
     banner.appendChild(text);
 
-    if (current) {
-      const now = document.createElement("p");
-      now.textContent = current === "granted" ? "Your choice now: allowed." : "Your choice now: not allowed.";
-      banner.appendChild(now);
-    }
+    if (current) banner.appendChild(worded("p", current === "granted" ? "allowed" : "denied"));
 
     const actions = document.createElement("div");
     actions.className = "analytics-banner-actions";
     [
-      ["granted", "Allow", "allow"],
-      ["denied", "Don't allow", "deny"],
-    ].forEach((pair) => {
-      const button = document.createElement("button");
+      ["granted", "allow"],
+      ["denied", "deny"],
+    ].forEach(([choice, word]) => {
+      const button = worded("button", word);
       button.type = "button";
-      button.setAttribute("data-analytics-choice", pair[0]);
-      button.setAttribute("data-cta-id", pageName() + "-banner_" + pair[2]);
-      button.textContent = pair[1];
-      button.addEventListener("click", () => choose(pair[0], focusBack));
+      button.setAttribute("data-analytics-choice", choice);
+      button.setAttribute("data-cta-id", pageName() + "-banner_" + word);
+      button.addEventListener("click", () => choose(choice, focusBack));
       actions.appendChild(button);
     });
     banner.appendChild(actions);
+    writeWords();
 
     const footer = standsInPage() && document.querySelector(".site-footer");
     if (footer) {
@@ -892,10 +936,11 @@
     button.type = "button";
     button.className = "analytics-footer-button";
     button.setAttribute("data-cta-id", pageName() + "-footer_analytics");
-    button.textContent = "Analytics";
     button.addEventListener("click", () => openBanner(button));
     item.appendChild(button);
     list.appendChild(item);
+    footerButton = button;
+    writeWords();
   }
 
   function init() {
@@ -903,6 +948,7 @@
     style.textContent = STYLE;
     document.head.appendChild(style);
     addFooterButton();
+    new MutationObserver(writeWords).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
     const choice = readChoice();
     if (choice === "granted") {
       start();

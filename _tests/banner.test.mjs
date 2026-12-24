@@ -72,6 +72,43 @@ const PLACE = `(() => {
   return wrong;
 })()`;
 
+// The words of the box, as accepted (the Spanish: item 354, e11280).
+const WORDS = {
+  en: {
+    text: "Can we count this visit? If you allow it, PostHog in the EU gets your pages and clicks, page speed, heatmaps and a recording kept 30 days, with typed text hidden. This browser keeps random IDs and details of your visit (the page you arrived on, the site that sent you and campaign tags), and for 90 days how you first found us. Change it later under Analytics.",
+    privacy: "Privacy",
+    allow: "Allow",
+    deny: "Don't allow",
+    allowed: "Your choice now: allowed.",
+    denied: "Your choice now: not allowed.",
+    footer: "Analytics",
+    region: "Analytics choice",
+  },
+  es: {
+    text: "¿Podemos contar esta visita? Si lo permites, PostHog recibe en la UE las páginas que abres y tus clics, la velocidad de las páginas, mapas de calor y una grabación de la visita que se guarda 30 días, con el texto que escribes oculto. Este navegador guarda identificadores aleatorios y datos de tu visita (la página a la que llegaste, el sitio desde el que viniste y las etiquetas de campaña) y, durante 90 días, cómo nos encontraste por primera vez. Puedes cambiar tu elección más adelante en «Analítica».",
+    privacy: "Privacidad",
+    allow: "Permitir",
+    deny: "No permitir",
+    allowed: "Tu elección actual: permitido.",
+    denied: "Tu elección actual: no permitido.",
+    footer: "Analítica",
+    region: "Elección sobre la analítica",
+  },
+};
+
+// Everything the box and the footer's button say, and in which language.
+const SAID = `(() => {
+  const box = document.querySelector("[data-analytics-banner]"), footer = document.querySelector(".analytics-footer-button");
+  const out = { footer: footer.textContent, footerLang: footer.lang };
+  if (!box) return out;
+  const [first, ...rest] = box.querySelectorAll("p");
+  const link = first.querySelector("a");
+  const [allow, deny] = box.querySelectorAll("button");
+  return { ...out, lang: box.lang, region: box.getAttribute("aria-label"), privacy: link.textContent,
+    text: first.textContent.slice(0, -link.textContent.length).trim(), now: rest.map((p) => p.textContent).join(""),
+    allow: allow.textContent, deny: deny.textContent, href: link.getAttribute("href") };
+})()`;
+
 /** Two frames, so that layout and scrolling have settled. */
 const SETTLED = "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))";
 /** Where the reader sees the content, in the window. */
@@ -232,4 +269,69 @@ describe("the analytics question covers no button or field", { skip }, () => {
       }
     }
   });
+  /** What the box should say in `lang`; `now` is the line of a box asked again. */
+  const expected = (lang, now = "") => {
+    const { text, privacy, allow, deny, footer, region } = WORDS[lang];
+    return { footer, footerLang: lang, lang, region, privacy, text, now, allow, deny };
+  };
+
+  /** The page's words arrive after its scripts run, so the box is waited for. */
+  async function says(lang, now, label) {
+    await t.page.until(`document.querySelector("[data-analytics-banner]")?.lang === ${JSON.stringify(lang)}`);
+    const { href, ...said } = await t.page.js(SAID);
+    assert.deepEqual(said, expected(lang, now), label);
+    assert.match(href, /privacy#site-analytics$/, label);
+  }
+
+  test("in Spanish, the box and the footer's button say the accepted words", async () => {
+    for (const [name, session] of PAGES) {
+      await t.fresh({ session, language: "es-ES" });
+      t.srv.state.sub = name === "billing/done" ? PRO : null;
+      await t.open(name);
+      await says("es", "", name);
+    }
+  });
+
+  test("the box follows the page's language button while it is open, and both buttons stay one size", async () => {
+    for (const [name, session] of PAGES) {
+      for (const [width, height] of TWO_SIZES) {
+        await asked(name, session, width, height);
+        await says("en", "", name);
+        for (const lang of ["es", "en"]) {
+          await t.click(`[data-lang-switch] [data-lang="${lang}"]`);
+          await says(lang, "", `${name} ${width} x ${height}, switched to ${lang}`);
+          const [allow, deny] = await t.page.js(
+            `[...document.querySelectorAll("[data-analytics-choice]")].map((b) => { const r = b.getBoundingClientRect(); return [r.width, r.height]; })`);
+          assert.ok(Math.abs(allow[0] - deny[0]) < 0.5 && allow[1] === deny[1], `${name} ${width} x ${height} ${lang}: ${allow} and ${deny}`);
+        }
+      }
+    }
+  });
+
+  test("asked again in Spanish, the box says the choice now, and an answer counts in English too", async () => {
+    for (const [choice, key] of [["denied", "denied"], ["granted", "allowed"]]) {
+      await t.fresh({ language: "es-ES" });
+      await t.open("account");
+      await says("es", "", choice);
+      await t.click(`[data-analytics-choice="${choice}"]`);
+      await t.click(".analytics-footer-button");
+      await says("es", WORDS.es[key], choice);
+      await t.click('[data-lang-switch] [data-lang="en"]');
+      await says("en", WORDS.en[key], choice);
+      await t.open("account");
+      assert.equal(await t.page.js("document.querySelector('[data-analytics-banner]') === null"), true, `${choice}: not asked again`);
+      assert.equal(await t.page.js("document.querySelector('.analytics-footer-button').textContent"), WORDS.en.footer);
+    }
+  });
+
+  // The Spanish text is the longer one.
+  for (const [name, session] of PAGES) {
+    test(`/${name} in Spanish: the box covers nothing and stands in its place`, async () => {
+      await t.fresh({ session, language: "es-ES" });
+      t.srv.state.sub = name === "billing/done" ? PRO : null;
+      await t.open(name);
+      await says("es", "", name);
+      await measure();
+    });
+  }
 });

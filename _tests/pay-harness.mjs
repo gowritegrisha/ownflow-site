@@ -98,7 +98,10 @@ function copySite(dest, port, salesOpen, words, banner) {
     },
   });
   const analytics = path.join(dest, "analytics.js");
-  fs.writeFileSync(analytics, fs.readFileSync(analytics, "utf8").replace(/posthog_key: "[^"]*",/, `posthog_key: "${banner ? "phc_test" : ""}",`));
+  // With the banner on, PostHog's host is this server too: a test that presses "Allow" sends nothing outside.
+  fs.writeFileSync(analytics, fs.readFileSync(analytics, "utf8")
+    .replace(/posthog_key: "[^"]*",/, `posthog_key: "${banner ? "phc_test" : ""}",`)
+    .replace(/posthog_api_host: "[^"]*",/, `posthog_api_host: "http://127.0.0.1:${port}/ph",`));
   const file = path.join(dest, "billing.js");
   let text = fs.readFileSync(file, "utf8");
   const integrity = "sha384-" + crypto.createHash("sha384").update(FAKE_SUPABASE).digest("base64");
@@ -194,7 +197,7 @@ function answer(state, method, route, auth, body) {
 /**
  * `words` swaps the copy's word files, for a layout check with text of a real length.
  * `banner` leaves the analytics question on, under a key of no project: nothing
- * loads or is sent unless a test presses "Allow".
+ * loads unless a test presses "Allow", and what it then sends stays here.
  */
 export async function setup({ salesOpen = true, words = null, banner = false } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ownflow-pay-site-"));
