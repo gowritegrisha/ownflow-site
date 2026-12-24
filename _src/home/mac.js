@@ -28,15 +28,15 @@ st.insertAdjacentHTML('beforebegin','<style>.st{border-radius:20px}.st:empty{out
 const S={st,r,key:false,focus(label,end=performance.now()+3000){st.tabIndex=-1;st.setAttribute('role','group');st.setAttribute('aria-label',label);st.focus({preventScroll:true});if(r.activeElement!==st&&performance.now()<end)requestAnimationFrame(()=>S.focus(label,end))},keep(){if(r.activeElement===st){st.blur();queueMicrotask(()=>st.focus({preventScroll:true}))}},
 clear(){L&&L.end();L=null;st.innerHTML='';P.host.classList.remove('in')},draw(make){S.clear();L=S.L=new Life();return S.api=make(st,L)},ring(q){st.dataset.ring=q||''},tap(q,f){const b=r.querySelector(q);if(!b)return;b.classList.add('tapme');L.after(260,()=>f?f():r.querySelector(q)?.click())}};return S};
 /* Rewrite over the page's mail */
-const fix=(host,o)=>{ROOT=root(host);const st=ROOT.querySelector('.st');let L=null,taken=false;
+const fix=(host,o)=>{ROOT=root(host);const st=ROOT.querySelector('.st');let L=null,taken=false,told=false;
 const clear=()=>{L&&L.end();L=null;st.innerHTML='';st.classList.remove('ring')};
 const api={close(){leave('closed')},replace(t){leave('put',t)},said(k,t){if(taken&&t)o.say(k+': '+t.replace(/<br>/g,' '))}};
 const leave=(how,t)=>{const key=!!ROOT.activeElement;clear();o.off(how,t,key)};
 const show=begin=>{clear();L=new Life();rewrite(L,st,api,begin)};
 const touch=()=>{if(!taken){taken=true;st.classList.remove('ring');o.mine()}};ROOT.addEventListener('pointerdown',touch,true);ROOT.addEventListener('keydown',e=>e.key!=='Tab'&&touch(),true);ROOT.addEventListener('click',e=>e.isTrusted&&touch(),true);
-/* until somebody touches it: the card opens, Shorter is pressed, the result stays, the styles get the ring */
-const demo=()=>{if(taken)return;if(STILL||o.paused()){show('done');st.classList.add('ring');o.turn();return}clear();o.demo(3.7);L=new Life();const l=L;l.after(800,()=>{rewrite(l,st,api);l.after(1100,()=>{const b=$('[data-k=Shorter]',st);if(taken||!b)return;b.classList.add('tapme');l.after(260,()=>{if(taken)return;$('[data-k=Shorter]',st).click();l.after(1500,()=>{if(!taken){st.classList.add('ring');o.turn()}})})})})};
-return{demo,rest(){if(!taken)clear()},again(key){taken=true;show();if(key)$('.z-chip',st).focus({preventScroll:true})}}};
+/* shown once, until somebody touches it: the card opens, Shorter is pressed, the result stays, the styles get the ring */
+const demo=()=>{if(taken||told)return;if(STILL||o.paused()){show('done');st.classList.add('ring');o.turn();return}clear();o.demo(3.7);L=new Life();const l=L;l.after(800,()=>{rewrite(l,st,api);l.after(1100,()=>{const b=$('[data-k=Shorter]',st);if(taken||!b)return;b.classList.add('tapme');l.after(260,()=>{if(taken)return;$('[data-k=Shorter]',st).click();l.after(1500,()=>{if(!taken){told=true;st.classList.add('ring');o.turn()}})})})})};
+return{demo,rest(){if(!taken&&!told)clear()},again(key){taken=true;show();if(key)$('.z-chip',st).focus({preventScroll:true})}}};
 /* Pause: the pills stop where they are and the rings stop pulsing, except in a scene somebody is using */
 rests.push(p=>{roots.forEach(r=>r.querySelector('.st').classList.toggle('still',STILL||p&&!mine(r.host)));pills.forEach(P=>P.paint())});
 return{pill,fix,stage,call,ended,after}})();

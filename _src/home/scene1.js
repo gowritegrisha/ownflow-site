@@ -42,7 +42,7 @@ addEventListener('blur',()=>{drop();cancel()});document.addEventListener('visibi
 V.on((l,from)=>{const d=V.D[l+'_say'];if(run)idle();LV=d.lv;LEN=d.len;say.innerHTML='';d.w.forEach(([w,t,,um])=>{const e=document.createElement('span');e.dataset.t=t;if(um)e.className='um';e.textContent=w+' ';say.append(e)});say.lang=l;W=$$('#say [data-t]');$('.mail.say dd[data-s]').textContent=SUB[l];
  if(from==='scene')start('latch');else{text('');if(!still)words(touched||shown1?99:-1)}});
 /* Pause on the page: an untouched scene stands on the finished mail; Play lets it show itself again */
-rests.push(p=>{if(touched)return;if(p){clearTimeout(after);run=null;quiet();press(false);pill('idle');text('');words(99)}else if(!shown1){words(-1);rest=1.2}});
+rests.push(p=>{if(touched)return;if(p){clearTimeout(after);run=null;quiet();press(false);pill('idle');text('');words(99);setTip('rest')}else if(!shown1){words(-1);rest=1.2}});
 R.classList.add('try');press(false);setTip('rest');pill('idle');if(!still)words(-1)}
 
 /* the voice starts in the browser's first language, if we have it, and in English if we don't. Only the first one counts: the others in the list are a guess. It never plays by itself */
