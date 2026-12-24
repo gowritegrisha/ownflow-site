@@ -42,7 +42,7 @@ The pricing page's files, in `_src/pricing/`:
 | `know.html` | Know: connected apps and a question. |
 | `json-ld.html` | The structured data. |
 | `pricing.css` | Becomes `pricing-v2.css`. |
-| `pricing.js` | Becomes `pricing-v2.js`: the currency switch, the two paid buttons while payments are off, and the pictures. |
+| `pricing.js` | Becomes `pricing-v2.js`: the two paid buttons while payments are off, and the pictures. |
 
 The pricing page keeps the home page's rules below, except that its sections carry no `data-section-view`, so it reports none. Its keyboard picture is `assets/pricing/keyboard.webp`. It loads no billing script and starts no sign-in (see "The pricing page" in the root README).
 
