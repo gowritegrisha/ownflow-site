@@ -1,10 +1,10 @@
 # Build the home and pricing pages: python3 -I _src/home/build.py [out_dir]
-# Writes index.html, home-v4.css and home-v4.js from this folder, and pricing.html, pricing-v2.css and pricing-v2.js from
+# Writes index.html, home-v5.css and home-v5.js from this folder, and pricing.html, pricing-v2.css and pricing-v2.js from
 # _src/pricing (to the repo root unless out_dir is given).
 # The output is committed, because GitHub Pages publishes this repo as it is. A second run changes nothing.
 #
-# The older home.css and home.js stay in the repo root as they are: a visitor's cached index.html may still ask for
-# them, and they make a quick rollback. Nothing builds them any more.
+# The older home.css, home.js, home-v4.css and home-v4.js stay in the repo root as they are: a visitor's cached
+# index.html may still ask for them, and they make a quick rollback. Nothing builds them any more.
 import json
 import os
 import re
@@ -48,13 +48,63 @@ def icons(text):
     return re.sub(r'\[\[s (\w+) ([^\]]+)\]\]', lambda m: brand_icon(m.group(1), m.group(2)), text)
 
 
+
+def js_string(text):
+    # text for a single-quoted string in the script
+    return text.replace('\\', '\\\\').replace("'", "\\'").replace('\n', ' ').replace('</', '<\\/')
+
+
+def bare(text):
+    # without the comments that have their own lines; the sources keep them, visitors don't download them
+    return re.sub(r'(?m)^[ \t]*/\*(?:(?!\*/)[\s\S])*\*/[ \t]*$\n?', '', text)
+
+
+VOICES = json.loads(read('voice.json'))
+MAC_CSS = bare(read('mac.css')).rstrip('\n')
+
+
+def said(name):
+    # the words of one recording, each with the second it starts at; a word marked in the data is one cleanup takes out
+    return ''.join('<span%s data-t="%s">%s </span>' % (' class=um' if len(word) > 3 else '', word[1], word[0])
+                   for word in VOICES[name]['w'])
+
+
+def card(name):
+    # a card as it ends up, for a page without JavaScript: a declarative shadow root the script later takes over
+    return '<template shadowrootmode="open"><style>%s</style><div class="st" inert>%s</div></template>' % (
+        MAC_CSS, read('card-%s.html' % name).rstrip('\n'))
+
+
 # <!--@name--> in the page takes name.html; [[w a sentence]] wraps each word, so the script can reveal them in turn
-page = re.sub(r'<!--@([\w-]+)-->', lambda m: read(m.group(1) + '.html').rstrip('\n'), read('landing-v4.src.html'))
+page = re.sub(r'<!--@([\w-]+)-->', lambda m: read(m.group(1) + '.html').rstrip('\n'), read('landing-v5.src.html'))
+page = re.sub(r'\[\[say (\w+)\]\]', lambda m: said(m.group(1)), page)
 page = icons(page)
+page = re.sub(r'\[\[card (\w+)\]\]', lambda m: card(m.group(1)), page)
 page = re.sub(r'\[\[w ([^\]]+)\]\]', lambda m: words(m.group(1)), page)
-script = icons(read('v4.js'))
+
+
+def part(name):
+    return icons(read(name)).rstrip('\n')
+
+
+# the script: v5.js with each /*@name*/ replaced by that file. The libraries go in as they are
+script = icons(read('v5.js'))
+for name in ('voice', 'phone', 'mac', 'scene1', 'scenes'):
+    assert script.count('/*@%s*/' % name) == 1, name
+    script = script.replace('/*@%s*/' % name, part(name + '.js'))
+for name in ('phone', 'mac'):
+    assert script.count('/*@%s-lib*/' % name) == 1, name
+    script = script.replace('/*@%s-lib*/' % name, read(name + '-lib.js').rstrip('\n'))
+times = [word[1] for word in VOICES['phone_en']['w']]
+for mark, value in (('voices', json.dumps(VOICES, ensure_ascii=False, separators=(',', ':'))),
+                    ('call', json.dumps(json.loads(read('call.json')), ensure_ascii=False, separators=(',', ':'))),
+                    ('phone_times', json.dumps(times, separators=(',', ':'))),
+                    ('phone_css', js_string(bare(read('phone.css')).rstrip('\n'))),
+                    ('mac_css', js_string(MAC_CSS))):
+    assert script.count('{{%s}}' % mark) == 1, mark
+    script = script.replace('{{%s}}' % mark, value)
 for built in (page, script):
-    left = re.findall(r'\{\{\w+\}\}|\[\[[a-z]+ [^\]]+\]\]', built)
+    left = re.findall(r'\{\{\w+\}\}|\[\[[a-z]+ [^\]]+\]\]|/\*@[\w-]+\*/', built)
     assert not left, left
 
 # the pricing page: <!--@name--> takes _src/pricing/name.html, and so does one inside that file
@@ -67,8 +117,8 @@ left = re.findall(r'\{\{\w+\}\}|<!--@[\w-]+-->', pricing)
 assert not left, left
 
 write('index.html', page)
-write('home-v4.css', read('v4.css'))
-write('home-v4.js', script)
+write('home-v5.css', bare(read('v5.css')))
+write('home-v5.js', bare(script))
 write('pricing.html', pricing)
 write('pricing-v2.css', read('pricing.css', PRICING))
 write('pricing-v2.js', read('pricing.js', PRICING))
