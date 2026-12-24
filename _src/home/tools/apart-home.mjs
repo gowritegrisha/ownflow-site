@@ -1,7 +1,9 @@
 // Nothing lies on a control or on text (SPEC "Done means"): in the hero and in all five scenes, while a scene shows
 // itself, at "Your turn" and after the press, and with the language lists open. A thing is covered when the topmost
 // element at its points is neither it nor part of it (shadow roots included); it is cut when a box that hides what runs
-// past it ends inside it. Overlays that take no pointer (pointer-events:none) are not seen; look at the pictures.
+// past it ends inside it. A call's tiles count as things too. One card belongs where it lies (rule 4): on a short phone
+// the call card covers the whole call. Overlays that take no pointer (pointer-events:none) are not seen; look at the
+// pictures.
 //   node _src/home/tools/serve-home.mjs 8090 &
 //   PLAYWRIGHT_MODULE=<path> node _src/home/tools/apart-home.mjs http://127.0.0.1:8090/ [chrome|webkit] [1440x900,390x844] [picture dir]
 import { url, args, engine, launch, newPage, close } from './browser.mjs';
@@ -15,9 +17,14 @@ const JOBS = ['dictation', 'rewrite', 'meetings', 'ask', 'done'];
 function look(selectors) {
   const parent = (e) => (e.parentNode?.nodeType === 11 ? e.parentNode.host : e.parentElement);
   const within = (a, b) => { for (let n = a; n; n = parent(n)) if (n === b) return true; return false; };
+  // the topmost thing a visitor sees at a point: hit testing also finds what has opacity 0, which `shown` leaves out
   const deep = (x, y) => {
-    let e = document.elementFromPoint(x, y);
-    while (e?.shadowRoot) { const inner = e.shadowRoot.elementFromPoint(x, y); if (!inner || inner === e) break; e = inner; }
+    let e = document.elementsFromPoint(x, y).find(shown);
+    while (e?.shadowRoot) {
+      const root = e.shadowRoot, inner = root.elementsFromPoint(x, y).find((c) => c.getRootNode() === root && shown(c));
+      if (!inner) break;
+      e = inner;
+    }
     return e;
   };
   const shown = (e) => {
@@ -25,6 +32,8 @@ function look(selectors) {
     return true;
   };
   const name = (e) => `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''}${e.classList?.length ? `.${[...e.classList].slice(0, 2).join('.')}` : ''}${e.textContent?.trim() ? ` "${e.textContent.trim().slice(0, 20)}"` : ''}`;
+  const onCard = (e) => { for (let n = e; n; n = parent(n)) if (n.classList?.contains('z-card')) return true; return false; };
+  const meant = (el, hit) => el.closest('.tiles') && onCard(hit) && matchMedia('(max-width:600px) and (max-height:780px)').matches;
   const atoms = [], problems = new Set();
   const read = (from) => {
     for (const node of from.childNodes) {
@@ -35,7 +44,7 @@ function look(selectors) {
         range.selectNodeContents(node);
         for (const box of range.getClientRects()) if (box.width >= 2 && box.height >= 4) atoms.push({ el, box, text: true, what: `"${node.textContent.trim().slice(0, 28)}"` });
       } else if (node.nodeType === 1 && !/^(STYLE|TEMPLATE|SCRIPT)$/.test(node.tagName)) {
-        if (node.matches('button,a[href],[role=button],[role=option]') && shown(node)) {
+        if (node.matches('button,a[href],[role=button],[role=option],.tile') && shown(node)) {
           const box = node.getBoundingClientRect();
           if (box.width > 1 && box.height > 1) atoms.push({ el: node, box, what: name(node) });
         }
@@ -52,7 +61,7 @@ function look(selectors) {
     for (const [x, y] of points) {
       if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
       const hit = deep(x, y);
-      if (hit && !within(hit, el) && !within(el, hit)) { problems.add(`${what} is under ${name(hit)}`); break; }
+      if (hit && !within(hit, el) && !within(el, hit) && !meant(el, hit)) { problems.add(`${what} is under ${name(hit)}`); break; }
     }
     // the keyboard is a slice of a real one and runs past the sides
     if (el.closest('.kb') && !el.closest('.hk')) continue;
