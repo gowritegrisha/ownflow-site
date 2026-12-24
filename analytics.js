@@ -16,6 +16,8 @@
  *   invisible, until the section it must not cover is above the screen: the
  *   five jobs (#jobs) on the home page, the plans (#plans) on the pricing page.
  *   Tab or a screen reader reaches it at once, and it shows when it takes focus.
+ *   On the pages of a purchase (data-billing-page, pricing apart) the banner
+ *   does not float: it stands at the top of the page, over no button or field.
  * - After "Allow" PostHog also records heatmaps and a replay of the visit,
  *   with everything typed into a field hidden, and page speed. No heatmap, no
  *   scroll depth and no replay on the pricing, account and checkout-done pages:
@@ -654,6 +656,13 @@
 .analytics-banner-wait:not(:focus-within) {
   opacity: 0;
   pointer-events: none;
+}
+/* The pages of a purchase are a column of buttons and fields, which a floating box lies over at most sizes of window.
+   There it stands in the page, above everything else, and moves the page down until it is answered. The pricing
+   page's box keeps floating: it waits unseen for the plans, and in the page it would leave a hole. */
+[data-billing-page]:not([data-billing-page="pricing"]) .analytics-banner {
+  position: static;
+  margin: 1rem;
 }
 .analytics-banner p {
   margin: 0 0 0.75rem;

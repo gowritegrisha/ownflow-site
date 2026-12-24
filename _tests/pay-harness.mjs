@@ -89,7 +89,7 @@ window.ownflowAnalytics = {
 };
 `;
 
-function copySite(dest, port, salesOpen, words) {
+function copySite(dest, port, salesOpen, words, banner) {
   fs.cpSync(SITE, dest, {
     recursive: true,
     filter: (src) => {
@@ -98,7 +98,7 @@ function copySite(dest, port, salesOpen, words) {
     },
   });
   const analytics = path.join(dest, "analytics.js");
-  fs.writeFileSync(analytics, fs.readFileSync(analytics, "utf8").replace(/posthog_key: "[^"]*",/, 'posthog_key: "",'));
+  fs.writeFileSync(analytics, fs.readFileSync(analytics, "utf8").replace(/posthog_key: "[^"]*",/, `posthog_key: "${banner ? "phc_test" : ""}",`));
   const file = path.join(dest, "billing.js");
   let text = fs.readFileSync(file, "utf8");
   const integrity = "sha384-" + crypto.createHash("sha384").update(FAKE_SUPABASE).digest("base64");
@@ -191,8 +191,12 @@ function answer(state, method, route, auth, body) {
   }
 }
 
-/** `words` swaps the copy's word files, for a layout check with text of a real length. */
-export async function setup({ salesOpen = true, words = null } = {}) {
+/**
+ * `words` swaps the copy's word files, for a layout check with text of a real length.
+ * `banner` leaves the analytics question on, under a key of no project: nothing
+ * loads or is sent unless a test presses "Allow".
+ */
+export async function setup({ salesOpen = true, words = null, banner = false } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ownflow-pay-site-"));
   const srv = { log: [], state: freshState() };
   const server = http.createServer((req, res) => {
@@ -237,7 +241,7 @@ export async function setup({ salesOpen = true, words = null } = {}) {
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = server.address().port;
-  copySite(root, port, salesOpen, words);
+  copySite(root, port, salesOpen, words, banner);
   const base = `http://127.0.0.1:${port}`;
   const chrome = await launchChrome("ownflow-pay-chrome-");
   const page = chrome.page;
