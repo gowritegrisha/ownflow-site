@@ -1,5 +1,5 @@
 /* The rest of ownflow.ai: download, account, payment done, support, connect-ai, meetings, bot, the legal pages and 404.
-   Header, footer, type, sky and buttons are those of the approved pricing page (../ownflow-site-colours-r2).
+   Header, footer, type, sky and buttons are those of the approved pricing page.
    Rules: no blue directly above yellow, orange or cream (rose stands between them); no moon, crescent or glowing disc. */
 @font-face{font-family:Onest;src:url(fonts/onest.woff2) format("woff2");font-weight:100 900}
 :root{--night:#0a0f1f;--ink:#12151f;--soft:#51566a;--paper:#f6f0e8;--card:#fffdf9;--line:#12151f26;--gold:#f6cf93;--bad:#a3271b;--sf:-apple-system,"SF Pro Text",system-ui,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,monospace}

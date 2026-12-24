@@ -13,7 +13,7 @@ import { HAVE_CHROME, launchChrome } from "./chrome.mjs";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const read = (name) => fs.readFileSync(path.join(ROOT, name), "utf8");
-const PAGES = ["404", "account", "billing/done", "bot", "connect-ai", "download", "dpa", "legal", "meetings", "privacy", "support", "terms"];
+const PAGES = ["404", "account", "billing/done", "bot", "connect-ai", "download", "dpa", "legal", "meetings", "notice", "privacy", "support", "terms"];
 
 describe("the files", () => {
   test("every inner page uses pages.css and the new link picture, and none of the old stylesheets", () => {

@@ -243,7 +243,7 @@ describe("the home page's files", () => {
     for (const value of [meta("property", "og:description"), meta("name", "twitter:description")]) assert.equal(value, description);
     assert.equal(meta("property", "og:image"), `${SITE}og-word.png`);
     assert.equal(meta("name", "twitter:image"), `${SITE}og-word.png`);
-    // the share picture is a file of its own, 1200 x 630, so the other pages keep og.png
+    // the share picture is a file of its own, 1200 x 630
     const png = fs.readFileSync(path.join(ROOT, "og-word.png"));
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
     assert.equal(meta("property", "og:url"), SITE);
