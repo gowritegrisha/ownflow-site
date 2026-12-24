@@ -102,7 +102,7 @@ const flow=(how,k)=>async()=>{const s=await open(WAYS[how]),name=how+' '+['Say i
  ok(name+': and its answer '+(await line(s,k))[1],await says(s,k,ANSWER[k]))};
 for(const how of Object.keys(WAYS))for(let k=0;k<5;k++)T[how+k]=flow(how,k);
 // a scene shows itself once; after that it waits, also when the visitor comes back to it
-const once=list=>async()=>{const s=await open();for(const k of list){await J(s,k);await when(s,k,'turn',30000);const first=await line(s,k);await J(s,(k+2)%5);await s.w(500);await J(s,k);await s.w(1800);const again=await line(s,k);ok(k+': it waits '+again,again[0]==='turn'&&again[1]===first[1])}};
+const once=list=>async()=>{const s=await open();for(const k of list){await J(s,k);await when(s,k,'demo',12000);await when(s,k,'turn',30000);const first=await line(s,k);await J(s,(k+2)%5);await s.w(500);await J(s,k);await s.w(1800);const again=await line(s,k);ok(k+': it waits '+again,again[0]==='turn'&&again[1]===first[1])}};
 T.once1=once([0,1]);T.once2=once([2]);T.once3=once([3,4]);
 // taking over while a scene shows itself: the line says Your turn and no answer, and the show presses nothing
 T.over_ask=async()=>{const s=await open();await J(s,3);await s.p.waitForSelector('#askcard [data-q]',{timeout:12000});await point(s,'#askcard .z-h');await s.w(4500);const l=await line(s,3),c=await s.p.textContent('#askcard .z-card');ok('Ask it, taken over: '+l,l[0]==='turn'&&/^Your turn\./.test(l[1]));ok('and no question was asked for the visitor',!/Finding the answer|Five teams go first/.test(c))};
