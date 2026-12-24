@@ -184,5 +184,10 @@
   "buy_signed_out_lead_max": "Inicia sesión antes, para que Max vaya a la cuenta correcta.",
   "buy_move_to_max": "Para pasar a Max, escribe a support@ownflow.ai. No se te ha cobrado nada.",
   "buy_already_max": "Ya tienes Max, así que no se te ha cobrado nada.",
-  "buy_max_closed": "Todavía no se puede pagar Max. No se te cobra nada."
+  "buy_max_closed": "Todavía no se puede pagar Max. No se te cobra nada.",
+  "price_link": "Precios",
+  "pricing_link": "Precios",
+  "log_in_link": "Iniciar sesión",
+  "header_download": "Descargar para Mac",
+  "header_send_link": "Enviarme el enlace para Mac"
 }

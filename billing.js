@@ -293,7 +293,7 @@
   }
 
   /** terms.html has the Spanish below the English. */
-  const termsHref = () => (lang === "es" ? "terms#es" : "terms");
+  const termsHref = () => siteRoot() + (lang === "es" ? "terms#es" : "terms");
 
   /** Writes the fixed text of the page and runs what each part drew itself. */
   function redraw() {
@@ -436,6 +436,14 @@
     const code = error && error.code ? error.code : "";
     say(() => {
       const parts = [t(MESSAGE_KEYS[code] || "err_fallback")];
+      if (code === "account_disabled") {
+        // "Write to support" carries the address, as a link.
+        const found = parts[0].match(/write to support|escribe a soporte/i);
+        if (found) {
+          const link = el("a", { href: "mailto:" + SUPPORT_EMAIL, "data-cta-id": ctaId("support_email"), text: found[0] });
+          parts.splice(0, 1, parts[0].slice(0, found.index), link, parts[0].slice(found.index + found[0].length));
+        }
+      }
       if (code === "subscription_exists") {
         parts.push(" ", el("a", { href: accountHref(), "data-cta-id": ctaId("go_to_account"), text: t("go_to_account") }));
       } else if (code === "subscription_missing") {
@@ -820,12 +828,13 @@
     if (!session) return;
     const out = el("button", { type: "button", class: "link-button", "data-action": "sign_out", "data-cta-id": ctaId("sign_out"), text: t("sign_out") });
     out.addEventListener("click", signOut);
-    const parts = [t("signed_in_as") + " ", el("strong", { text: emailOf(session) }), " · "];
+    // The links stand on their own line, with no dots that could end one.
+    const links = el("span", { class: "who-links" });
     if (page !== "account") {
-      parts.push(el("a", { href: accountHref(), "data-cta-id": ctaId("your_account"), text: t("your_account") }), " · ");
+      links.appendChild(el("a", { href: accountHref(), "data-cta-id": ctaId("your_account"), text: t("your_account") }));
     }
-    parts.push(out);
-    box.appendChild(el("p", {}, parts));
+    links.appendChild(out);
+    box.appendChild(el("p", {}, [t("signed_in_as") + " ", el("strong", { text: emailOf(session) }), links]));
   }
 
   async function signOutAndReload() {
@@ -1022,6 +1031,8 @@
       show(one("[data-account-signed-in]"), !!state.session);
       if (!state.session) return;
       drawPlan();
+      // "Manage billing opens Stripe…" is about the button, so it comes and goes with it.
+      show(one("[data-portal-line]"), !!planBox.querySelector('[data-action="portal"]'));
       drawWithdrawal();
     }
 
@@ -1106,7 +1117,7 @@
         parts = [
           t("done_confirm_text") + " ",
           el("a", { href: stripeUrl(sub.pending_payment_url), rel: "noopener", "data-cta-id": ctaId("confirm_payment"), "data-cta-private": "", text: t("done_confirm_link") }),
-          " " + t("still_checking"),
+          ". " + t("still_checking"),
         ];
       } else if (state.view === "still") {
         heading = t("done_still_title");
