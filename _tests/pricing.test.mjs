@@ -161,7 +161,8 @@ describe("the pricing page's files", () => {
     assert.ok(at("plans") >= 0 && at("plans") < at("compare") && at("compare") < at("included"), "directly under the three prices");
     assert.doesNotMatch(html, /<details|Compare everything|Coming later/);
     const section = html.match(/<section class="cp" id="compare">([\s\S]*?)<\/section>/)[1];
-    assert.match(section, /<h2>What’s in each plan\.<\/h2><p>Payments aren’t open yet\. Until they are, the Pro column is free with an account\.<\/p>/);
+    // no line between the heading and the table: the line that stood there is for a site that sells nothing
+    assert.match(section, /<h2>What’s in each plan\.<\/h2><table>/);
     // a tick or a dash says Yes or No to a screen reader; the dash itself is hidden from it
     const words = (cell) => cell.replace(/<span aria-hidden="true">[^<]*<\/span>/g, "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
     const rows = [...section.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((row) => [...row[1].matchAll(/<(th|td)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((cell) => words(cell[2])));
