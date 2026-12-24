@@ -222,11 +222,11 @@ The first run walks you through the microphone, Accessibility and the speech mod
 
 Ownflow checks for new versions in Settings › About. and installs signed updates. What changed in each version is in the [release notes](https://github.com/gowritegrisha/ownflow-releases/releases/latest).
 
-Still on the 0.2.0 test build? It can't update itself, so download this one and drag it over the old copy in Applications.
+If your copy can't update itself, download this one and drag it over the old copy in Applications.
 
 ## Meetings and the cloud
 
-Sign in with Google in Ownflow to turn on meeting notes, cleanup and rewrite. No invitation is needed while the test is open, and the test has room for 100 people.
+Sign in with Google in Ownflow to turn on meeting notes, cleanup and rewrite. No invitation is needed.
 
 You tell the other people. The app doesn't.
 
