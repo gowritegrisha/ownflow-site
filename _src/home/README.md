@@ -25,7 +25,7 @@ The page is "Just say the word": a hero where one of five languages can be heard
 | `voice.json`, `call.json` | Each recording's length, its loudness every 0.05 s, and when every word starts and ends. A word with a fourth value is one that cleanup takes out. The build packs them into strings, one digit for each loudness, so a loudness stays between 0 and 9; the script unpacks them. |
 | `tools/check-home-v6.mjs` | Checks the built home page in headless Chrome or WebKit through Playwright. |
 | `tools/apart-home.mjs` | Sees that nothing lies on a control or on text, in the hero and all five scenes, at seven sizes. |
-| `tools/try-home.mjs`, `tools/steady-home.mjs`, `tools/touch-home.mjs` | Try the hero, the scenes and the phone, by mouse, finger and keyboard; see that no button moves while a scene changes; touch the two keys. `tools/browser.mjs` is what they share. |
+| `tools/try-home.mjs`, `tools/steady-home.mjs`, `tools/touch-home.mjs` | Try the hero, the scenes and the phone, by mouse, finger and keyboard; see that no button moves while a scene changes; touch the two keys and the four cards. `tools/browser.mjs` is what they share. |
 | `tools/check-pricing.mjs` | The same as the home check, for the pricing page. |
 | `tools/serve-home.mjs` | Serves the repo, for the checks and for a preview. |
 | `landing-v3.src.html`, `v3.css`, `core.js`, `v3.js`, `symbols.html`, `gly.html`, `phone.html`, `tools/check-home.mjs` | An earlier page. Nothing builds them any more. They stay so that `home.css` and `home.js` can be rebuilt from history. |
@@ -78,7 +78,7 @@ kill %1
 gzip -9c index.html home-v6.css home-v6.js | wc -c    # a rough figure; home.test.mjs holds the limit of 70000, with Node's gzip
 ```
 
-Name the test files: `node --test _tests/` runs no test on Node 22. Run one browser at a time: sound starts late on a loaded machine. The browsers are headless and play the recordings at volume 0. `touch-home` holds and drags a finger in Chrome only; WebKit runs its two taps. The page checker takes a few minutes per engine and writes screenshots to the folder you give it, which has to be outside the repo.
+Name the test files: `node --test _tests/` runs no test on Node 22. Run one browser at a time: sound starts late on a loaded machine. The browsers are headless and play the recordings at volume 0. `touch-home` holds and drags a finger in Chrome only. In WebKit it runs the taps, and sends a swipe on a card as `pointerdown` and `pointercancel`. The page checker takes a few minutes per engine and writes screenshots to the folder you give it, which has to be outside the repo.
 
 ## Preview
 

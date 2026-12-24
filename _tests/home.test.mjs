@@ -1376,6 +1376,7 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
 
   test("on a phone the wave falls into the first sentence by itself, and one button starts and stops the voice", async () => {
     await answered("/", PHONE_SIZE);
+    requests.length = 0;
     assert.equal(await wordsOut(), 0, "it starts as a wave");
     const top = await pillTop();
     assert.ok(await page.until("document.querySelectorAll('.cap .in').length === 6", 10000), "the first sentence has fallen");
