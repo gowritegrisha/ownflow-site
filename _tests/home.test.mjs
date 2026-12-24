@@ -489,8 +489,12 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
   const reducedMotion = (on) =>
     page.send("Emulation.setEmulatedMedia", { features: on ? [{ name: "prefers-reduced-motion", value: "reduce" }] : [] });
   // Two frames after the jump: Chrome drops a smooth scroll (a job link clicked next) that starts before the jump is drawn.
+  // On a phone every scene has its own window in the job's block, and that window is scrolled to; otherwise the scroll
+  // position in the section picks the scene
   const scene = async (n) => {
-    await page.js(`(() => { const J = document.querySelector('.jobs'); window.scrollTo({ top: J.offsetTop + (J.offsetHeight - innerHeight) * (${n} + 0.5) / 5, behavior: 'instant' }) })()`);
+    await page.js(`(() => { const d = document.querySelectorAll('.desk')[${n}];
+      if (d.closest('li')) return d.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const J = document.querySelector('.jobs'); window.scrollTo({ top: J.offsetTop + (J.offsetHeight - innerHeight) * (${n} + 0.5) / 5, behavior: 'instant' }) })()`);
     await page.js("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))");
   };
   const opened = () => page.js(`[...document.querySelectorAll('.desk')].findIndex((d) => d.classList.contains('on'))`);
@@ -1271,6 +1275,95 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     }
     await page.send("Emulation.setTouchEmulationEnabled", { enabled: false });
     await page.send("Emulation.clearDeviceMetricsOverride");
+    assert.deepEqual(page.problems, []);
+  });
+
+  // A finger or a mouse that presses a card or the iPhone beside its buttons stops the show where it is. Safari sends a
+  // click for a finger's tap only when the element under it listens itself, so those boxes carry an empty handler
+  const lineOf = (n) => page.js(`document.querySelectorAll('.cue')[${n}].querySelector('p').textContent`);
+  const spotOf = (expression) => page.js(`(() => { const e = ${expression}, r = e.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, button: !!e.closest('button') } })()`);
+  const shadowOf = (id) => `document.querySelector('#${id}').shadowRoot`;
+  // [scene, the card's id, what tells that the show has put its card up and may be stopped]
+  const TAPPED = [
+    [1, "fix", `${shadowOf("fix")}.querySelector('.z-card')`],
+    [2, "callcard", `${shadowOf("callcard")}.querySelector('.z-card .z-say, .z-card .z-m')`],
+    // here the show has asked its question by itself, and the answer is still to come
+    [3, "askcard", `/Finding the answer/.test(${shadowOf("askcard")}.querySelector('.z-card')?.textContent)`],
+    [4, "donecard", `${shadowOf("donecard")}.querySelector('.z-card')`],
+  ];
+
+  for (const [name, size, finger] of [["a finger on a phone", { width: 390, height: 844 }, true], ["a mouse on a computer", { width: 1440, height: 900 }, false]]) {
+    test(`${name} pressing a card beside its buttons stops the show with Your turn`, async () => {
+      if (finger) await page.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+      try {
+        for (const [n, id, ready] of TAPPED) {
+          await answered("/", size);
+          await scene(n);
+          assert.ok(await page.until(`document.querySelectorAll('.cue')[${n}].dataset.k === 'demo' && ${ready}`, 15000), `${id}: showing`);
+          const header = `(${shadowOf(id)}.querySelector('.z-card .z-h b') || ${shadowOf(id)}.querySelector('.z-card .z-h time'))`;
+          // a card opens over a few hundred milliseconds, and until it has, its own header is not under the finger
+          assert.ok(await page.until(`(() => { const r = ${header}.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.id === '${id}' })()`, 5000), `${id}: the card is open`);
+          const at = await spotOf(header);
+          assert.equal(at.button, false, `${id}: the spot is beside the buttons`);
+          if (finger) {
+            await page.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: at.x, y: at.y }] });
+            await page.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+          } else {
+            for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, x: at.x, y: at.y, button: "left", clickCount: 1 });
+          }
+          assert.ok(await page.until(`document.querySelectorAll('.cue')[${n}].dataset.k === 'turn'`, 3000), `${id}: the line turns`);
+          const line = await lineOf(n);
+          assert.match(line, /^Your turn\./, id);
+          await page.wait(3000);
+          assert.equal(await lineOf(n), line, `${id}: and it stays`);
+        }
+      } finally {
+        await page.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+        await page.send("Emulation.clearDeviceMetricsOverride");
+      }
+      assert.deepEqual(page.problems, []);
+    });
+  }
+
+  test("on the iPhone a tap beside the buttons throws the dictation away, and a swipe leaves the show to send it", async () => {
+    const PHONE = "document.querySelector('#phone > div').shadowRoot";
+    const shows = async () => {
+      await answered("/", { width: 390, height: 844 });
+      await page.js("document.querySelector('#phone').scrollIntoView({ block: 'center', behavior: 'instant' })");
+      // the dictation is on once the keyboard offers the check mark
+      assert.ok(await page.until(`${PHONE}.querySelector('.ck')`, 8000), "dictating");
+      await page.wait(200);
+    };
+    const line = () => page.js("document.querySelector('#pnow p').textContent");
+    await page.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+    try {
+      await shows();
+      const at = await spotOf(`${PHONE}.querySelector('.hh')`);
+      await page.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: at.x, y: at.y }] });
+      await page.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      assert.ok(await page.until("/^Your turn\\./.test(document.querySelector('#pnow p').textContent)", 3000), `tapped: ${await line()}`);
+      await page.wait(5000);
+      assert.equal((await phone()).sent, 0, "nothing was sent");
+      assert.match(await line(), /^Your turn\./, "and the line stays");
+
+      await shows();
+      const from = await spotOf(`${PHONE}.querySelector('.hh')`);
+      const before = await page.js("scrollY");
+      await page.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: from.x, y: from.y }] });
+      for (let up = 10; up <= 80; up += 10) {
+        await page.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x, y: from.y - up }] });
+        await page.wait(16);
+      }
+      await page.wait(150);
+      await page.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      assert.ok(await page.until(`scrollY > ${before} + 30`, 3000), "the page scrolled");
+      assert.ok(await page.until("document.querySelector('#pnow').dataset.k === 'turn'", 8000), "the show ran to its end");
+      assert.equal((await phone()).sent, 1, "and sent its message");
+    } finally {
+      await page.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+      await page.send("Emulation.clearDeviceMetricsOverride");
+    }
     assert.deepEqual(page.problems, []);
   });
 });

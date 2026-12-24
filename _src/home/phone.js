@@ -21,6 +21,6 @@ const demo=()=>{if(mode!=='wait'||STILL)return;mode='demo';pre=true;o.state('dem
 /* Pause on the page: the show is not played out, the message it ends with is there at once */
 const rest=()=>{if(mode!=='wait'&&mode!=='demo')return;const wasDemo=mode==='demo';mode='rest';if(wasDemo&&k.T)k.T.discard();send.classList.remove('tapme');ed.clear();ed.put(K1,'t');bubble();step(1);o.state('turn')};
 /* the first real touch ends the demo; what is on the screen stays, and the person goes on from there */
-ROOT.addEventListener('pointerdown',()=>{if(mode==='demo'){mode='you';o.state(k.T?'rec':'turn')}},true);ROOT.addEventListener('keydown',()=>{if(mode==='demo'){mode='you';o.state('turn')}},true);
+const take=e=>{if(mode==='demo'){mode='you';k.T&&!e.target.closest('button')?k.T.discard():o.state(k.T?'rec':'turn')}};ph.onclick=()=>{};ROOT.addEventListener('pointerdown',e=>e.pointerType!=='touch'&&take(e),true);ROOT.addEventListener('click',take,true);ROOT.addEventListener('keydown',()=>{if(mode==='demo'){mode='you';o.state('turn')}},true);
 if(STILL){ed.put(K1,'t');pre=true;show();o.state('turn')}
 return{demo,rest,length:DEMO,halt(){if(k.T)k.T.discard()},still(b){scr.classList.toggle('still',STILL||b)}}}})();
