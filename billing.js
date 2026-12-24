@@ -184,6 +184,9 @@
     return node;
   }
 
+  /** Google's mark, on the sign-in button. */
+  const GOOGLE_MARK = '<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+
   const one = (selector) => document.querySelector(selector);
   const all = (selector) => Array.from(document.querySelectorAll(selector));
 
@@ -683,6 +686,7 @@
       const error = state.error ? [el("p", { class: "field-error", id: "signin-error", role: "alert", text: t(state.error) })] : [];
       if (state.step === "start") {
         const googleButton = el("button", { type: "button", class: "btn", "data-action": "sign_in_google", "data-cta-id": ctaId("sign_in"), text: t("sign_in_google") });
+        googleButton.insertAdjacentHTML("afterbegin", GOOGLE_MARK);
         googleButton.addEventListener("click", () => google(googleButton));
         box.appendChild(el("p", {}, [googleButton]));
         const [label, input] = field("signin-email", "sign_in_email_label", { type: "email", autocomplete: "email", value: state.email });
@@ -736,7 +740,7 @@
   }
 
   /** `anonymous`: no token and no sign-in library, for the open withdrawal form. */
-  async function api(method, path, body, anonymous, extra) {
+  async function api(method, path, body, anonymous, extra, leaving) {
     const headers = Object.assign({}, extra);
     if (!anonymous) {
       const session = await currentSession();
@@ -749,6 +753,7 @@
     let response;
     let data = null;
     try {
+      if (leaving) leaving();
       response = await fetch(config.api_base + path, {
         method: method,
         headers: headers,
@@ -890,8 +895,8 @@
       const maxHere = maxOpen() && Array.isArray(status.max_prices);
 
       const given = sub ? "" : status.granted_plan_id;
-      // Max given, or Pro given while Max is offered: named as it is, with nothing to buy.
-      if (given === "max" || (given && maxHere)) {
+      // A given plan is named as it is, with nothing to buy, whether or not Max is offered.
+      if (given) {
         planBox.appendChild(el("p", { class: "plan-name", text: planName(given) }));
         if (planKey(given) === "plan_pro") planBox.appendChild(line(t("account_given_pro")));
         planBox.appendChild(el("p", {}, [el("a", { href: "pricing", "data-cta-id": ctaId("see_plans"), text: t("see_what_plans_have") })]));
@@ -1148,7 +1153,8 @@
       for (;;) {
         let status = null;
         try {
-          status = await api("GET", "/billing/status", null, false, PLANS_HEADERS);
+          // The first time, billing/hold.js starts counting its few seconds here.
+          status = await api("GET", "/billing/status", null, false, PLANS_HEADERS, window.ownflowStatusAsked);
         } catch (e) {
           if (await handleAuthError(e)) {
             releaseOpenApp();

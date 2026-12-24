@@ -40,13 +40,25 @@ describe("Max closed by the site's switch, Pro on sale", { skip }, () => {
   }
 
   test("account: the server offering Max changes nothing", async () => {
-    for (const [sub, extra] of [[null, { max_prices: MAX_PRICES }], [PRO, { max_prices: [] }], [null, { max_prices: [], granted_plan_id: "pro" }]]) {
+    for (const [sub, extra] of [[null, { max_prices: MAX_PRICES }], [PRO, { max_prices: [] }]]) {
       await t.fresh({ session: SESSION });
       Object.assign(t.srv.state, { sub, extra });
       await t.open("account");
       await t.sees(word(sub ? "plan_pro" : "plan_free"), "[data-plan-box] .plan-name");
       const box = await t.text("[data-plan-box]");
       for (const line of [word("get_max"), word("account_move_to_max"), word("account_given_pro")]) assert.ok(!box.includes(line), line);
+    }
+  });
+
+  test("account: a given Pro is named, with nothing to pay, also with Max closed", async () => {
+    for (const language of ["en-GB", "es-ES"]) {
+      const lang = language.slice(0, 2);
+      await t.fresh({ session: SESSION, language });
+      t.srv.state.extra = { max_prices: MAX_PRICES, granted_plan_id: "pro" };
+      await t.open("account");
+      await t.sees(word("account_given_pro", {}, lang), "[data-plan-box]");
+      assert.equal(await t.text("[data-plan-box] .plan-name"), word("plan_pro", {}, lang));
+      assert.equal(await t.page.js("document.querySelectorAll('[data-plan-box] a[href^=buy], [data-plan-box] button').length"), 0);
     }
   });
 

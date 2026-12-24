@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { CHROME, HAVE_CHROME } from "./chrome.mjs";
-import { PRO, SESSION, SITE, WORDS, setup, word } from "./pay-harness.mjs";
+import { PRO, SESSION, SITE, WORDS, setup, swapped, switches, word } from "./pay-harness.mjs";
 
 const skip = HAVE_CHROME ? false : `no Chrome at ${CHROME}`;
 
@@ -129,6 +129,13 @@ describe("words and publishing", () => {
     assert.doesNotMatch(code, /sales_open: true/);
   });
 
+  test("the tests' copy of the site takes the two switches either way", () => {
+    for (const was of [false, true]) {
+      const file = `sales_open: ${was},\n    max_open: ${was},`;
+      assert.equal(swapped(file, switches(!was, !was)), `sales_open: ${!was},\n    max_open: ${!was},`);
+    }
+  });
+
   test("no price is written in the site's scripts or these pages", () => {
     for (const file of ["billing.js", ...pages, "billing/words.en.json", "billing/words.es.json"]) {
       assert.doesNotMatch(fs.readFileSync(path.join(SITE, file), "utf8"), /[€$]\s?\d/, file);
@@ -198,6 +205,10 @@ describe("account and done", { skip }, () => {
     await t.open("account");
     await t.sees(word("account_signed_out_lead"));
     assert.equal(await t.visible("#signin-email"), true);
+    const mark = "[data-action=sign_in_google] svg[aria-hidden=true]";
+    assert.equal(await t.page.js(`document.querySelector('${mark}')?.querySelectorAll("path").length`), 4, "Google's mark");
+    assert.equal(await t.visible(mark), true);
+    assert.equal(await t.text("[data-action=sign_in_google]"), word("sign_in_google"));
     await t.click("[data-action=sign_in_google]");
     assert.ok(await t.page.until("window.__sb && window.__sb.calls.some((c) => c[0] === 'signInWithOAuth')"));
     assert.equal(await t.page.js("window.__sb.calls.find((c) => c[0] === 'signInWithOAuth')[1].options.redirectTo"), `${t.base}/account`);
@@ -429,6 +440,22 @@ describe("account and done", { skip }, () => {
     assert.equal(await t.text("[data-done-title]"), "Confirming your payment", "the answer is still not there");
   });
 
+  test("done: the few seconds start when the status request leaves, not with the page", async () => {
+    await t.fresh({ session: SESSION });
+    t.srv.state.libraryDelay = 6000;
+    t.srv.state.delay = 12000;
+    // Not t.open: it waits for the page's load, which waits for the library.
+    await t.page.send("Page.navigate", { url: `${t.base}/billing/done` });
+    await t.page.wait(5500);
+    assert.deepEqual(t.calls("/billing/status"), [], "not asked yet");
+    assert.equal(await t.page.js(appShown), false, "held while nothing is asked");
+    for (let i = 0; i < 80 && !t.calls("/billing/status").length; i += 1) await t.page.wait(50);
+    assert.equal(t.calls("/billing/status").length, 1);
+    await t.page.wait(3000);
+    assert.equal(await t.page.js(appShown), false, "held for the answer");
+    assert.ok(await t.page.until(appShown, 5000), "no answer");
+  });
+
   test("done: without billing.js the link comes back by itself, and without JavaScript it is never held", async () => {
     await t.fresh({ session: SESSION });
     await t.page.send("Network.enable");
@@ -436,7 +463,7 @@ describe("account and done", { skip }, () => {
     try {
       await t.page.open(`${t.base}/billing/done`);
       assert.equal(await t.page.js(appShown), false, "held before billing.js");
-      assert.ok(await t.page.until(appShown, 8000));
+      assert.ok(await t.page.until(appShown, 25000));
     } finally {
       await t.page.send("Network.setBlockedURLs", { urls: [] });
     }

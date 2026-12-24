@@ -102,6 +102,20 @@ window.ownflowAnalytics = {
 };
 `;
 
+/** billing.js with each `[pattern, text]` in place; each pattern has to be there exactly once. */
+export function swapped(code, swaps) {
+  return swaps.reduce((text, [from, to]) => {
+    assert.equal((text.match(from) || []).length, 1, `billing.js: expected one ${from}`);
+    return text.replace(from, to);
+  }, code);
+}
+
+/** Sets the two switches, whichever way the repository has them: they change in the sale hour. */
+export const switches = (salesOpen, maxOpen) => [
+  [/sales_open: (?:false|true),/g, `sales_open: ${salesOpen},`],
+  [/max_open: (?:false|true),/g, `max_open: ${maxOpen},`],
+];
+
 function copySite(dest, port, salesOpen, words, banner, captcha, maxOpen) {
   fs.cpSync(SITE, dest, {
     recursive: true,
@@ -116,24 +130,18 @@ function copySite(dest, port, salesOpen, words, banner, captcha, maxOpen) {
     .replace(/posthog_key: "[^"]*",/, `posthog_key: "${banner ? "phc_test" : ""}",`)
     .replace(/posthog_api_host: "[^"]*",/, `posthog_api_host: "http://127.0.0.1:${port}/ph",`));
   const file = path.join(dest, "billing.js");
-  let text = fs.readFileSync(file, "utf8");
   const integrity = "sha384-" + crypto.createHash("sha384").update(FAKE_SUPABASE).digest("base64");
   const swaps = [
     [/api_base: "[^"]*",/g, `api_base: "http://127.0.0.1:${port}/api",`],
     [/supabase_js_src: "[^"]*",/g, `supabase_js_src: "http://127.0.0.1:${port}/sb/supabase.js",`],
     [/supabase_js_integrity: "[^"]*",/g, `supabase_js_integrity: "${integrity}",`],
-    [/sales_open: false,/g, `sales_open: ${salesOpen},`],
-    [/max_open: false,/g, `max_open: ${maxOpen},`],
+    ...switches(salesOpen, maxOpen),
     // Stripe's pages are pretend ones too, answered inside Chrome.
     [/stripe_domain: "stripe\.com",/g, `stripe_domain: "stripe.test",`],
     [/turnstile_site_key: "",/g, `turnstile_site_key: "${captcha ? "test-site-key" : ""}",`],
     [/turnstile_src: "[^"]*",/g, `turnstile_src: "http://127.0.0.1:${port}/ts/api.js",`],
   ];
-  for (const [from, to] of swaps) {
-    assert.equal((text.match(from) || []).length, 1, `billing.js: expected one ${from}`);
-    text = text.replace(from, to);
-  }
-  fs.writeFileSync(file, text);
+  fs.writeFileSync(file, swapped(fs.readFileSync(file, "utf8"), swaps));
   if (words) {
     for (const lang of ["en", "es"]) fs.writeFileSync(path.join(dest, `billing/words.${lang}.json`), JSON.stringify(words(lang, WORDS[lang])));
   }
@@ -151,6 +159,8 @@ function freshState() {
     /** "METHOD /route" → { status, code, message } or "down". */
     fail: {},
     delay: 0,
+    /** How late the sign-in library comes. */
+    libraryDelay: 0,
     withdrawals: new Set(),
     /** Languages whose word file answers 404. */
     noWords: [],
@@ -233,7 +243,7 @@ export async function setup({ salesOpen = true, words = null, banner = false, ca
       }
       if (url.pathname === "/sb/supabase.js") {
         srv.log.push({ method: req.method, path: url.pathname });
-        res.writeHead(200, { "content-type": TYPES[".js"], "access-control-allow-origin": "*" }).end(FAKE_SUPABASE);
+        setTimeout(() => res.writeHead(200, { "content-type": TYPES[".js"], "access-control-allow-origin": "*" }).end(FAKE_SUPABASE), srv.state.libraryDelay);
         return;
       }
       if (url.pathname === "/ts/api.js") {
