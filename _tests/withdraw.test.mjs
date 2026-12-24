@@ -158,7 +158,7 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
       assert.equal(await focused(), true);
       const [call] = t.calls("/billing/withdraw_form");
       assert.equal(call.auth, null);
-      assert.deepEqual(call.body, { name: "Ana Example", account_email: account });
+      assert.deepEqual(call.body, { name: "Ana Example", language: "en", account_email: account });
       assert.ok(!t.srv.log.some((r) => r.path === "/sb/supabase.js"), "no sign-in library");
       assert.deepEqual(t.events(), []);
     }
@@ -185,7 +185,7 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
     assert.ok(text.includes(word("withdraw_done_refund_by", { amount: "€18", date: "20 January 2027" })), text);
     assert.ok(text.includes(word("withdraw_done_email", { email: "name@example.com" })), text);
     assert.doesNotMatch(text, /\bsent\b|refunded/i);
-    assert.deepEqual(t.calls("/billing/withdraw")[0].body, { name: "Ana Example", email: "name@example.com" });
+    assert.deepEqual(t.calls("/billing/withdraw")[0].body, { name: "Ana Example", language: "en", email: "name@example.com" });
     assert.equal(t.calls("/billing/withdraw")[0].auth, "Bearer stub-token");
     assert.equal(t.calls("/billing/withdraw_form").length, 0);
   });
@@ -338,6 +338,10 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
     await t.click(CONFIRM);
     await done();
     assert.equal(t.calls("/billing/withdraw_form").length, 1);
+    assert.deepEqual(t.calls().filter((c) => c.method === "POST").map((c) => [c.route, c.body.language]), [
+      ["/billing/withdraw", "en"],
+      ["/billing/withdraw_form", "en"],
+    ]);
   });
 
   test("the way back: step 1 again, with what was typed kept", async () => {
@@ -365,6 +369,21 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
     await t.sees(word("withdraw_form_check"));
   });
 
+  test("both calls name the language on screen at the press, not the browser's", async () => {
+    for (const [session, route] of [[null, "/billing/withdraw_form"], [SESSION, "/billing/withdraw"]]) {
+      for (const pressed of [null, "en"]) {
+        await second({ session, language: "es-ES" });
+        if (pressed) await t.click(`[data-lang=${pressed}]`);
+        const shown = pressed || "es";
+        assert.ok(await t.page.until(`document.documentElement.lang === "${shown}"`), shown);
+        if (!session) await fill();
+        await t.click(CONFIRM);
+        await done();
+        assert.equal(t.calls(route)[0].body.language, shown, `${route} ${shown}`);
+      }
+    }
+  });
+
   test("no word file at all: the form keeps its labels and still sends the withdrawal", async () => {
     await t.fresh();
     t.srv.state.noWords = ["en", "es"];
@@ -380,6 +399,7 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
     await t.click(CONFIRM);
     await done();
     assert.equal(t.calls("/billing/withdraw_form").length, 1);
+    assert.equal(t.calls("/billing/withdraw_form")[0].body.language, "en", "the page's own text is English");
     assert.equal(await t.page.js(`document.querySelector('${CONFIRM}').textContent`), "Confirm withdrawal");
   });
 
@@ -390,6 +410,11 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
     assert.equal(await t.page.js("document.documentElement.lang"), "en");
     assert.equal(await t.text(START), "Withdraw from contract here");
     assert.equal(await t.visible("[data-cta-id=withdraw-no_words_support]"), false);
+    await t.click(START);
+    await fill();
+    await t.click(CONFIRM);
+    await done();
+    assert.equal(t.calls("/billing/withdraw_form")[0].body.language, "en");
   });
 
   test("keyboard only, from the first step to the last page", async () => {

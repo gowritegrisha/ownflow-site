@@ -1456,7 +1456,8 @@
       label(confirm, "withdraw_sending");
       state.error = "";
       drawError();
-      const body = { name: name };
+      // The language on screen: the server writes its emails in it.
+      const body = { name: name, language: lang };
       if (!signedIn) body.account_email = accountEmail;
       if (email) body.email = email;
       try {
