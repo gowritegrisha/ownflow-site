@@ -149,6 +149,9 @@ await Promise.all(SIZES.map(async ([w, h]) => {
       return { on, low: bx(d).bottom <= innerHeight + 1, top: bx(document.querySelector('.list')).top >= 0 };
     }, k);
     ok(`${size} scene ${k}`, s.on === k);
+    // without Pause a phone's show draws its card a moment after its window is in view
+    if (!pause && k) await p.waitForFunction(id => !!document.getElementById(id).shadowRoot.querySelector('.z-card'), CARDS[k - 1], { timeout: 8000 }).catch(() => {});
+    if (!pause && k) await p.waitForTimeout(700); // and it opens over a few hundred milliseconds
     const f = await fits(p, k);
     ok(`${size} card fits ${k}`, f.ok, JSON.stringify(f));
     ok(`${size} stage fits the screen ${k}`, s.low && s.top, JSON.stringify(s));
