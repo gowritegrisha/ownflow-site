@@ -17,7 +17,7 @@ if (!root || !outDir || !['chrome', 'webkit'].includes(engine)) {
 fs.mkdirSync(outDir, { recursive: true });
 const wk = engine === 'webkit';
 const pw = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || (wk ? 'playwright-core' : 'playwright'));
-const url = new URL('pricing.html', root).href;
+const url = new URL('pricing', root).href;
 const origin = new URL(url).origin;
 const consent = Number((await (await fetch(new URL('analytics.js', url))).text()).match(/CONSENT_VERSION = (\d+)/)[1]);
 const denied = JSON.stringify({ choice: 'denied', version: consent, saved_at: new Date().toISOString() });
@@ -141,7 +141,7 @@ for (const [w, h] of [[1440, 900], [768, 1024], [390, 844]]) {
 // Without JavaScript the paid buttons download, and every line about the cloud is shown
 for (const [w, h] of [[1440, 900], [390, 844]]) {
   const p = await page(w, h, { javaScriptEnabled: false });
-  ok(`${w} without JavaScript the paid buttons download`, /download\.html$/.test(await p.locator('[data-buy=max]').getAttribute('href')) && await p.locator('.max .pr').isVisible());
+  ok(`${w} without JavaScript the paid buttons download`, /^download$/.test(await p.locator('[data-buy=max]').getAttribute('href')) && await p.locator('.max .pr').isVisible());
   ok(`${w} without JavaScript the cloud column stands, with no switch`, await p.locator('.up li').first().isVisible() && !(await p.locator('.sw').isVisible()) && !(await p.locator('.cur').isVisible()));
   await shot(p, `nojs-${w}`, true);
   await p.context().close();
