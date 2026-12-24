@@ -1115,7 +1115,7 @@
       let terms = {};
       try {
         status = await api("GET", "/billing/status");
-        if (!status.subscription) terms = await api("GET", "/billing/terms");
+        if (!status.subscription && !status.granted_plan_id) terms = await api("GET", "/billing/terms");
       } catch (e) {
         if (await handleAuthError(e)) {
           state.session = null;
@@ -1135,6 +1135,12 @@
           return;
         }
         view(sub.status === "incomplete" ? "checking" : "held");
+        return;
+      }
+      // Pro given rather than bought (the owner's or a beta grant): a purchase would buy nothing, whatever
+      // prices came with the answer.
+      if (status.granted_plan_id) {
+        view("held");
         return;
       }
       state.offer = offerOf(status, terms);

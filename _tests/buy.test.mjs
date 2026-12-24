@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { CHROME, HAVE_CHROME } from "./chrome.mjs";
-import { PRO, SESSION, SITE, setup, word } from "./pay-harness.mjs";
+import { PRICES, PRO, SESSION, SITE, setup, word } from "./pay-harness.mjs";
 
 const GO = "[data-buy-continue]";
 const BOX = "#buy-consent";
@@ -54,6 +54,22 @@ describe("buy, sales open", { skip }, () => {
     await t.fresh({ session: SESSION, ...options });
     await t.open("buy");
     assert.ok(await t.page.until("document.querySelector('[data-buy-continue]').checkVisibility()"), "ready to buy");
+  }
+
+  // Pro given, not bought: the account holds no subscription, and a purchase would buy it nothing.
+  for (const [language, lang] of [["en-GB", "en"], ["es-ES", "es"]]) {
+    test(`Pro by a grant, ${lang}: already on Pro, and nothing to pay`, async () => {
+      // The server sends no price with a grant; a price sent all the same sells nothing either.
+      for (const prices of [PRICES, []]) {
+        await t.fresh({ session: SESSION, language });
+        Object.assign(t.srv.state, { prices, extra: { granted_plan_id: "pro" } });
+        await t.open("buy");
+        await t.sees(word("buy_already_pro", {}, lang));
+        for (const selector of [GO, BOX, "[data-buy-price]", "[data-signin] button"]) assert.equal(await t.visible(selector), false, selector);
+        assert.deepEqual(t.calls().map((c) => c.route), ["/billing/status"]);
+        assert.deepEqual(t.page.problems, []);
+      }
+    });
   }
 
   test("signed out: what Pro is and the conditions, Google or email, and no button to pay", async () => {
