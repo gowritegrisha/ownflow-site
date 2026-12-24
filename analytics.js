@@ -778,6 +778,9 @@
     } catch (e) {
       // The whole path, then.
     }
+    // The wrong-address page answers any path; its own name stands for them all.
+    const own = document.body && document.body.getAttribute("data-page-name");
+    if (own) return own;
     const name = path.replace(/^\/+|\/+$/g, "").replace(/\.html?$/, "").replace(/[\/-]/g, "_");
     return !name || name === "index" ? "home" : name;
   }
@@ -797,15 +800,35 @@
     banner.setAttribute("data-analytics-banner", "");
     if (firstVisit) waitForSection();
 
+    const question = "Can we count this visit?";
+    const what =
+      "If you allow it, PostHog in the EU gets your pages and clicks, page speed, heatmaps and a recording kept 30 days, with typed text hidden. ";
+    const keeps =
+      "This browser keeps random IDs and details of your visit (the page you arrived on, the site that sent you and campaign tags), and for 90 days how you first found us. Change it later under Analytics. ";
     const text = document.createElement("p");
-    text.textContent =
-      "Can we count this visit? If you allow it, PostHog in the EU gets your pages and clicks, page speed, heatmaps and a recording kept 30 days, with typed text hidden. This browser keeps random IDs and details of your visit (the page you arrived on, the site that sent you and campaign tags), and for 90 days how you first found us. Change it later under Analytics. ";
     const more = document.createElement("a");
     more.href = SITE_ROOT + "privacy#site-analytics";
     more.textContent = "Privacy";
     more.setAttribute("data-cta-id", pageName() + "-banner_privacy");
-    text.appendChild(more);
-    banner.appendChild(text);
+    if (ownLook()) {
+      // The first view is the question and what is sent; "More" opens the rest.
+      const title = document.createElement("b");
+      title.textContent = question;
+      text.textContent = what.trim();
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = "More";
+      summary.setAttribute("data-cta-id", pageName() + "-banner_more");
+      const rest = document.createElement("p");
+      rest.textContent = keeps;
+      rest.appendChild(more);
+      details.append(summary, rest);
+      banner.append(title, text, details);
+    } else {
+      text.textContent = question + " " + what + keeps;
+      text.appendChild(more);
+      banner.appendChild(text);
+    }
 
     if (current) {
       const now = document.createElement("p");
@@ -850,10 +873,17 @@
     list.appendChild(item);
   }
 
+  // A page marked data-pages styles the question itself, in pages.css.
+  function ownLook() {
+    return document.documentElement.hasAttribute("data-pages");
+  }
+
   function init() {
-    const style = document.createElement("style");
-    style.textContent = STYLE;
-    document.head.appendChild(style);
+    if (!ownLook()) {
+      const style = document.createElement("style");
+      style.textContent = STYLE;
+      document.head.appendChild(style);
+    }
     addFooterButton();
     const choice = readChoice();
     if (choice === "granted") {

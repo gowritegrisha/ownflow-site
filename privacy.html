@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-pages>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,57 +11,38 @@
   <meta property="og:title" content="Ownflow privacy notice">
   <meta property="og:description" content="What Ownflow stores, what leaves your Mac, who receives it and how long it is kept.">
   <meta property="og:url" content="https://ownflow.ai/privacy">
-  <meta property="og:image" content="https://ownflow.ai/og.png">
+  <meta property="og:image" content="https://ownflow.ai/og-word.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Ownflow: your voice-first work buddy.">
+  <meta property="og:image:alt" content="Ownflow. Just say the word">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Ownflow privacy notice">
   <meta name="twitter:description" content="What Ownflow stores, what leaves your Mac, who receives it and how long it is kept.">
-  <meta name="twitter:image" content="https://ownflow.ai/og.png">
+  <meta name="twitter:image" content="https://ownflow.ai/og-word.png">
   <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#f7f5f0">
+  <meta name="theme-color" content="#0a0f1f">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="tokens.css">
-  <link rel="stylesheet" href="site.css">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="pages.css">
 </head>
 <body>
   <a class="skip" href="#content" data-cta-id="privacy-skip_link">Skip to content</a>
   <header class="site-header">
-    <div class="nav-pill">
-      <a class="mark" href="./" data-cta-id="privacy-header_logo"><img src="lockup-paper.svg" alt="Ownflow" width="120" height="18"></a>
-      <nav class="nav-bar" aria-label="Pages">
-        <ul>
-          <li><a href="./#dictation" data-cta-id="privacy-header_dictation">Dictation</a></li>
-          <li><a href="meetings" data-cta-id="privacy-header_meetings">Meetings</a></li>
-          <li><a href="pricing" data-cta-id="privacy-header_pricing">Pricing</a></li>
-          <li><a href="privacy" aria-current="page" data-cta-id="privacy-header_privacy">Privacy</a></li>
-        </ul>
-      </nav>
-      <a class="btn" href="download" data-cta-id="privacy-header_download">Download for free</a>
-      <details class="nav-menu">
-        <summary aria-label="Menu" data-cta-id="privacy-menu_toggle">
-          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-            <path d="M2 4.5h14M2 9h14M2 13.5h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-          </svg>
-        </summary>
-        <nav aria-label="Menu">
-          <ul>
-            <li><a href="./#dictation" data-cta-id="privacy-menu_dictation">Dictation</a></li>
-            <li><a href="meetings" data-cta-id="privacy-menu_meetings">Meetings</a></li>
-            <li><a href="pricing" data-cta-id="privacy-menu_pricing">Pricing</a></li>
-            <li><a href="privacy" aria-current="page" data-cta-id="privacy-menu_privacy">Privacy</a></li>
-            <li><a href="connect-ai" data-cta-id="privacy-menu_connect_your_ai">Connect your AI</a></li>
-            <li><a href="support" data-cta-id="privacy-menu_support">Support</a></li>
-          </ul>
-        </nav>
-      </details>
+    <div class="w">
+      <a class="logo" href="./" data-cta-id="privacy-header_logo"><img src="lockup-dark.svg" alt="Ownflow" width="122" height="18"></a>
+      <nav aria-label="Main"><a href="./#jobs" data-cta-id="privacy-header_jobs">What it does</a><a href="pricing" data-cta-id="privacy-header_pricing">Price</a><a href="account" data-cta-id="privacy-header_log_in">Log in</a></nav>
+      <a class="btn mac" href="download" data-cta-id="privacy-header_download">Download</a>
+      <a class="btn phn" href="mailto:?subject=Ownflow%20for%20Mac&body=https%3A%2F%2Fownflow.ai%2Fdownload" data-cta-id="privacy-header_send_link">Get the link</a>
     </div>
   </header>
   <main id="content">
+    <div class="band calm"><div class="w">
     <h1>Privacy</h1>
-    <p>Version 2026-12-23.1. In force from 24 December 2026. This notice covers the Ownflow app for Mac, with or without an account, and this website. The <a href="notice" data-cta-id="privacy-notice_link">full notice</a> says the same in more detail.</p>
-    <p>What changed since version 2026-12-13.2: Counting the steps you use is now your own choice and starts off, and the words in your Mac's dictation history are encrypted. Text that an AI model reads is moving to Amazon, in its EU regions.</p>
+    </div></div>
+    <div class="paper"><div class="w">
+    <div class="intro"><div class="txt">
+    <p>Version 2026-12-23.2. In force from 24 December 2026. This notice covers the Ownflow app for Mac, with or without an account, and this website. The <a href="notice" data-cta-id="privacy-notice_link">full notice</a> says the same in more detail.</p>
+    <p>What changed since version 2026-12-23.1: A call can be written down on the Mac without an account. If you ask for AI notes for such a call, its text goes to Ownflow's server and the AI provider.</p>
 
     <nav class="toc" aria-label="On this page">
       <ol>
@@ -75,43 +56,47 @@
         <li><a href="#rights" data-cta-id="privacy-toc_rights">Your rights</a></li>
       </ol>
     </nav>
+    </div></div>
 
-    <section id="free-app">
+    <section class="row" id="free-app">
       <h2>Without an account, and this website</h2>
-      <p>Dictation is recognised on your Mac or iPhone, and your dictation, history and dictionary stay there. Without an account, the Mac app makes only these requests on its own:</p>
+    <div class="txt">
+      <p>Dictation is recognised on your Mac or iPhone, and your dictation, history and dictionary stay there. A call you record without an account is written down on your Mac and stays there. Without an account, the Mac app makes only these requests on its own:</p>
       <ul>
-        <li>The speech model download, on the first run and when you choose another model, from GitHub or Ownflow's storage at Supabase. They see your IP address and the file.</li>
+        <li>The speech model download, on the first run, when you choose another model and when you press the button for the model that writes down calls, from GitHub or Ownflow's storage at Supabase. They see your IP address and the file.</li>
         <li>The update check, which asks GitHub whether a newer version exists and downloads it from there. GitHub sees your IP address and the request.</li>
       </ul>
       <p>This website is hosted on GitHub Pages, which receives your IP address and the page you ask for. The site sets no cookies. The Account page signs you in with Google through Supabase. It loads the sign-in code from jsDelivr, which sees your IP address, and your browser keeps the sign-in until you sign out.</p>
       <p id="site-analytics">Site analytics, only if you allow it. A banner asks on your first visit. Until you answer, and if you say no, nothing is sent and nothing is stored except your answer. If you say yes, the site loads PostHog and sends its EU cloud the pages you open and leave and how far you scroll, the links and buttons you click, the parts of the home page you reach, when you start or finish a checkout, how fast pages load and respond, and the <code>utm_</code> campaign tags in the link that brought you. It also makes heatmaps of where you click, tap, move the pointer and scroll, and a recording that replays your visit: what the pages showed and what you did on them. Anything you type into a field is hidden in the recording; the text already on the page is not. There are no heatmaps and no recording on the pricing, account and checkout pages. PostHog adds the usual browser details (page address, referrer, browser, system, screen size, language, time zone), with no name or email and no link to an Ownflow account. It keeps in your browser's storage random IDs and details of your visit (the page you arrived on, the site that sent you and campaign tags), and a copy of its settings for this site. The campaign tags and the site that first brought you are also kept in your browser for 90 days and sent with a download or checkout click. PostHog uses your IP address to estimate your country and city, then discards it. Recordings are kept for 30 days. If your browser sends Do Not Track or Global Privacy Control, the banner doesn't appear and nothing is counted. Use Analytics at the foot of any page to change your answer, and saying no deletes what PostHog and this site stored for analytics in your browser. Your answer is kept for 12 months. The lawful basis is your consent. Updated 13 December 2026.</p>
+    </div>
     </section>
 
-    <details class="fold" id="responsible" open>
+    <details class="fold row" id="responsible" open>
       <summary data-cta-id="privacy-fold_responsible">Who is responsible</summary>
-      <div class="fold-body">
+      <div class="fold-body txt">
         <p>The controller is Grisha, a sole trader in Spain; the <a href="legal" data-cta-id="privacy-legal_link">legal page</a> has the details. Contact <a href="mailto:support@ownflow.ai" data-cta-id="privacy-email_link">support@ownflow.ai</a>, or use the <a href="support" data-cta-id="privacy-support_link">support page</a> to ask about your data. Don't put a recording, a transcript, a screenshot or a password in the message.</p>
       </div>
     </details>
 
-    <details class="fold" id="ai-provider" open>
+    <details class="fold row" id="ai-provider" open>
       <summary data-cta-id="privacy-fold_ai_provider">Text that goes to an AI provider</summary>
-      <div class="fold-body">
+      <div class="fold-body txt">
         <p>Some features send text, and for screen questions a picture, to a company that runs AI models. This notice calls it the AI provider.</p>
         <p>The AI provider is moving from Groq and Anthropic, in the United States, to Amazon Web Services, in the EU, one feature at a time. Until a feature has moved, its AI provider is Groq, and for screen questions and help with "Include my screen" it is Anthropic. After a feature has moved, its text does not go to them again. Amazon, as the AI provider, gets your text only after you have accepted a notice that names it.</p>
       </div>
     </details>
 
-    <details class="fold" id="purpose" open>
+    <details class="fold row" id="purpose" open>
       <summary data-cta-id="privacy-fold_purpose">What an account is used for</summary>
-      <div class="fold-body">
+      <div class="fold-body txt">
         <p>With an account, the app does these things, each when you use it, turn it on or, for product events, leave it on. The lawful basis is contract with you, unless a line says otherwise. Cleanup, Rewrite, meetings, help during a call and screen questions stay off until you accept the notice in the app.</p>
         <ul>
           <li>Sign you in with Google, or with your email address and a password, and keep your account.</li>
           <li>If you use email sign-in, send the emails it needs: to confirm your address and to reset your password. Ownflow sends no marketing email.</li>
           <li>Keep the words you add to your dictionary, so that your other devices have them.</li>
           <li>Clean up dictation text and rewrite selected text when you are online. The text goes to Ownflow's server and on to the AI provider for that request, and Ownflow doesn't store it. The words in your dictionary go with cleanup, so that names are spelled right.</li>
-          <li>Record a call you start on the Mac, transcribe it and draft notes. The audio goes to Deepgram for transcription and is not stored as a file. The transcript, notes, title, speaker names and typed notes are stored with your account.</li>
+          <li>Record a call you start on the Mac, have it written down in the cloud and draft notes. The audio goes to Deepgram for transcription and is not stored as a file. The transcript, notes, title, speaker names and typed notes are stored with your account.</li>
+          <li>Write AI notes for a call written down on your Mac, only when you ask for them. The text of the call, with what everyone said, and your typed notes go to Ownflow's server and on to the AI provider. Ownflow doesn't store them. The notes are kept on your Mac.</li>
           <li>Help with a call from the meeting card: it sends the AI provider the last 20 minutes of the transcript at most and, with "Include my screen", a picture of the window the card names when you ask.</li>
           <li>Write next steps after a meeting, if you turn on "Suggest next steps after meetings". The AI provider gets the meeting's notes, your typed notes, your own transcript lines and your rules, and writes up to five steps. Your own lines can include other people's words that your microphone picked up. The notes sum up the whole call, so they can include what others said. Any message it drafts, you send yourself. The steps, what you do with them, your rules and your settings are stored with your account.</li>
           <li>List next steps during a call you record, while the same switch is on. This happens without you asking: at most every 90 seconds, and only after new speech has been saved, Ownflow's server sends the AI provider the last 20 minutes of the transcript at most, from everyone on the call, with the steps already on the list. The list is kept only in the app's memory and is gone when the call ends. Ownflow doesn't store it or the text it sent. Pausing stops it.</li>
@@ -126,16 +111,16 @@
       </div>
     </details>
 
-    <details class="fold" id="where" open>
+    <details class="fold row" id="where" open>
       <summary data-cta-id="privacy-fold_where">What stays on your Mac</summary>
-      <div class="fold-body">
-        <p>Dictation audio is recognised on the Mac and stays there. So do event details from the calendars you turn on, call detection (which app is using the microphone), your sign-in session and your Google Calendar connection. Meeting audio stays on the Mac only until its transcript is saved. What leaves the Mac is listed above and goes to the recipients below.</p>
+      <div class="fold-body txt">
+        <p>Dictation audio is recognised on the Mac and stays there. So do event details from the calendars you turn on, call detection (which app is using the microphone), your sign-in session and your Google Calendar connection. Meeting audio stays on the Mac only until its transcript is saved. A call you choose to have written down on this Mac, with or without an account, stays on the Mac: its audio, text and notes reach no server, and it isn't counted. The one exception is its text and your typed notes, when you ask for AI notes. What leaves the Mac is listed above and goes to the recipients below.</p>
       </div>
     </details>
 
-    <details class="fold" id="processors" open>
+    <details class="fold row" id="processors" open>
       <summary data-cta-id="privacy-fold_processors">Who receives data</summary>
-      <div class="fold-body">
+      <div class="fold-body txt">
         <p>Each provider's privacy policy is linked. Some of them are in the United States, so some data leaves the EU. You can ask <a href="mailto:support@ownflow.ai" data-cta-id="privacy-email_link_2">support@ownflow.ai</a> for a copy of the transfer safeguards.</p>
         <table>
           <thead>
@@ -155,11 +140,11 @@
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://aws.amazon.com/privacy/" data-cta-id="privacy-processor_amazon">Amazon Web Services</a></span></th>
-              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Text for cleanup, rewrite, notes, next steps and help with a call, and screen questions with their picture, once each feature has moved. With cleanup and "Fix names", the words in your dictionary go too. Processed in Amazon's EU regions. Amazon does not store it or train on it, except for material flagged as child sexual abuse. The companies that make the models, Anthropic and OpenAI, do not receive it.</span></td>
+              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Text for cleanup, rewrite, notes (also for a call written down on your Mac, when you ask for them), next steps and help with a call, and screen questions with their picture, once each feature has moved. With cleanup and "Fix names", the words in your dictionary go too. Processed in Amazon's EU regions. Amazon does not store it or train on it, except for material flagged as child sexual abuse. The companies that make the models, Anthropic and OpenAI, do not receive it.</span></td>
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://groq.com/privacy-policy" data-cta-id="privacy-processor_groq">Groq</a></span></th>
-              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Text for cleanup, rewrite, notes, help with a call without "Include my screen", and next steps, for the features that have not moved. With cleanup and "Fix names", the words in your dictionary go too. United States. Groq's data processing addendum includes the EU standard contractual clauses. Zero data retention is on in Ownflow's Groq account.</span></td>
+              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Text for cleanup, rewrite, notes (also for a call written down on your Mac, when you ask for them), help with a call without "Include my screen", and next steps, for the features that have not moved. With cleanup and "Fix names", the words in your dictionary go too. United States. Groq's data processing addendum includes the EU standard contractual clauses. Zero data retention is on in Ownflow's Groq account.</span></td>
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://www.anthropic.com/legal/privacy" data-cta-id="privacy-processor_anthropic">Anthropic</a></span></th>
@@ -194,9 +179,9 @@
       </div>
     </details>
 
-    <details class="fold" id="retention" open>
+    <details class="fold row" id="retention" open>
       <summary data-cta-id="privacy-fold_retention">How long Ownflow keeps it</summary>
-      <div class="fold-body">
+      <div class="fold-body txt">
         <table>
           <thead>
             <tr>
@@ -234,6 +219,10 @@
               <td><span class="cell-label">Kept for</span><span class="cell-value">Until the meeting is deleted.</span></td>
             </tr>
             <tr>
+              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Calls written down on your Mac</span></th>
+              <td><span class="cell-label">Kept for</span><span class="cell-value">Until you delete them. If Ownflow turns off your account, their AI notes and next steps are deleted when you next try to sign in with it on that Mac.</span></td>
+            </tr>
+            <tr>
               <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Dictionary terms</span></th>
               <td><span class="cell-label">Kept for</span><span class="cell-value">Until you delete the term or the account.</span></td>
             </tr>
@@ -267,36 +256,36 @@
       </div>
     </details>
 
-    <details class="fold" id="rights" open>
+    <details class="fold row" id="rights" open>
       <summary data-cta-id="privacy-fold_rights">Your rights</summary>
-      <div class="fold-body">
+      <div class="fold-body txt">
         <p>You can ask for access, correction, deletion, restriction, a copy, and to object. You can also complain to a supervisory authority.</p>
         <ul>
           <li>Delete a meeting in the app. Stop and discard drops that recording.</li>
-          <li>Export or delete your whole account in the Mac app, in Settings. Backup copies made before you delete can still hold your data.</li>
+          <li>Export or delete your whole account in the Mac app, in Settings. Calls written down on your Mac are not in the export. Calls you recorded without an account and never added to it stay when you delete the account. Backup copies made before you delete can still hold your data.</li>
           <li>If you signed in with Apple, also remove Ownflow in your Apple Account settings, under Sign in with Apple.</li>
           <li>For anything else, use the <a href="support" data-cta-id="privacy-support_link_2">support page</a>. Other people on a call ask you, the person who recorded.</li>
         </ul>
       </div>
     </details>
+    </div></div>
   </main>
-  <footer class="site-footer">
-    <div class="foot-brand">
-      <img src="lockup-paper.svg" alt="Ownflow" width="120" height="18">
-      <p>Ownflow for Mac. Apple silicon, macOS 14.4 or later. iPhone is coming soon.</p>
-    </div>
-    <nav aria-label="Footer">
-      <ul>
-        <li><a href="meetings" data-cta-id="privacy-footer_meetings">Meetings</a></li>
-        <li><a href="pricing" data-cta-id="privacy-footer_pricing">Pricing</a></li>
-        <li><a href="connect-ai" data-cta-id="privacy-footer_connect_your_ai">Connect your AI</a></li>
-        <li><a href="download" data-cta-id="privacy-footer_download">Download</a></li>
-        <li><a href="support" data-cta-id="privacy-footer_support">Support</a></li>
-        <li><a href="https://github.com/gowritegrisha/ownflow-releases/releases/latest" data-cta-id="privacy-footer_release_notes">Release notes</a></li>
-        <li><a href="privacy" aria-current="page" data-cta-id="privacy-footer_privacy">Privacy</a></li>
-        <li><a href="terms" data-cta-id="privacy-footer_terms">Terms</a></li>
-        <li><a href="legal" data-cta-id="privacy-footer_legal">Legal</a></li>
-      </ul>
+  <footer class="site-footer on-paper">
+    <nav class="w" aria-label="Footer">
+      <div>
+        <a href="pricing" data-cta-id="privacy-footer_pricing">Pricing</a>
+        <a href="support" data-cta-id="privacy-footer_support">Support</a>
+        <a href="https://github.com/gowritegrisha/ownflow-releases/releases/latest" data-cta-id="privacy-footer_changelog">Changelog</a>
+        <a href="account" data-cta-id="privacy-footer_log_in">Log in</a>
+      </div>
+      <div>
+        <h2>Legal</h2>
+        <ul>
+          <li><a href="privacy" data-cta-id="privacy-footer_privacy" aria-current="page">Privacy</a></li>
+          <li><a href="terms" data-cta-id="privacy-footer_terms">Terms</a></li>
+          <li><a href="legal" data-cta-id="privacy-footer_legal">Legal notice</a></li>
+        </ul>
+      </div>
     </nav>
   </footer>
   <script>
