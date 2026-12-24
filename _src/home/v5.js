@@ -6,9 +6,11 @@ const fit=c=>{const d=Math.min(2,devicePixelRatio||1),w=c.clientWidth,h=c.client
 /*@voice*/
 /* close: the voice in squares */
 function squares(t){const[x,w,h]=fit(bars),p=w<600?7:9;for(let a=0;a<w;a+=p){const u=a/w,e=Math.pow(Math.sin(u*Math.PI*5+.6),2)*.7+.3,v=Math.abs(Math.sin(a*.021+t*.9)*Math.sin(a*.0083-t*.5)),n=Math.round(e*v*h/p*.95);for(let k=0;k<n;k++){x.fillStyle=`rgba(246,207,147,${.8*(1-k/n)+.08})`;x.fillRect(a,h-(k+1)*p,p-2,p-2)}}}
-const draw=()=>{ribbon(clock);squares(turn);$('#clk').textContent=clkText()};document.fonts.ready.then(()=>{tw=null;draw()});addEventListener('resize',()=>{if(paused)draw()});
+/* a still page stands where the first sentence of the chosen language is out */
+const draw=()=>{if(!moving)clock=H.per()+V.D[H.k].w.find(w=>/[.?!]$/.test(w[0]))[2]+.08;ribbon(clock);squares(turn);$('#clk').textContent=clkText()};document.fonts.ready.then(()=>{tw=null;draw()});addEventListener('resize',()=>{if(paused)draw()});
 const io=new IntersectionObserver(l=>l.forEach(e=>e.isIntersecting?seen.add(e.target):seen.delete(e.target)));io.observe(rib);io.observe(bars);
-if(moving)requestAnimationFrame(function f(n){const d=Math.min(.05,(n-last)/1000);last=n;if(!seen.has(rib)&&H.run){V.stop(H);H.lost()}if((!paused||H.run)&&seen.size){if(seen.has(rib)){H.tick(d);ribbon(clock);$('#clk').textContent=clkText()}if(seen.has(bars)&&!paused){turn+=d;squares(turn)}}requestAnimationFrame(f)});
+/* a still page draws nothing here, but its voice still ends, and stops off screen */
+requestAnimationFrame(function f(n){const d=Math.min(.05,(n-last)/1000);last=n;if(!seen.has(rib)&&H.run){V.stop(H);H.lost()}if(!moving){if(H.run)H.tick(d)}else if((!paused||H.run)&&seen.size){if(seen.has(rib)){H.tick(d);ribbon(clock);$('#clk').textContent=clkText()}if(seen.has(bars)&&!paused){turn+=d;squares(turn)}}requestAnimationFrame(f)});
 /* Pause stops every motion. The phone and the scenes add here how each comes to rest on its last frame */
 const rests=[];
 $$('.hold').forEach(b=>b.onclick=()=>{if(H.run){V.stop(H);H.lost()}paused=!paused;R.classList.toggle('hold',paused);$$('button.hold').forEach(e=>{e.setAttribute('aria-label',paused?'Play the animation':'Pause the animation');e.querySelector('path').setAttribute('d',paused?PLAY:PAUSE)});rests.forEach(f=>f(paused))});

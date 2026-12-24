@@ -17,9 +17,16 @@ get isOpen(){return!!this.card}set(s){this.st=s;this.fin=null;this.p.set({rec:'c
 show(c){const key=!!this.p.host.shadowRoot.activeElement;if(this.card)this.card.remove();this.card=c;this.at.append(c);this.p.host.classList.add('in');if(!STILL&&this.L)c.animate([{opacity:0,transform:'scale(.94)'},{opacity:1,transform:'none'}],{duration:260,easing:'cubic-bezier(.3,.8,.3,1)'});if(key)requestAnimationFrame(()=>c.querySelector('button')?.focus({preventScroll:true}))}
 hide(){const key=!!this.at.getRootNode().activeElement;this.card?.remove();this.card=null;this.p.host.classList.remove('in');this.p.paint();if(key)this.p.host.shadowRoot.querySelector('button,[tabindex]')?.focus({preventScroll:true})}
 ask(t,f){const was=this.st;this.fin=f;this.p.set('confirm');this.L.after(3000,()=>{if(this.fin===f)this.set(was)})}}
-/* a scene with a card and a pill. make(st, L) draws one of the cards */
-const stage=(host,P,first)=>{const r=root(host),st=r.querySelector('.st');st.pill=P;let L=null;for(const x of[r,P.host.shadowRoot]){x.addEventListener('pointerdown',first,true);x.addEventListener('click',e=>e.isTrusted&&first(),true);x.addEventListener('keydown',e=>e.key!=='Tab'&&first(),true)}
-const S={st,r,clear(){L&&L.end();L=null;st.innerHTML='';P.host.classList.remove('in')},draw(make){S.clear();L=S.L=new Life();return S.api=make(st,L)},ring(q){st.dataset.ring=q||''},tap(q,f){const b=r.querySelector(q);if(!b)return;b.classList.add('tapme');L.after(260,()=>f?f():r.querySelector(q)?.click())}};return S};
+/* a scene with a card and a pill. make(st, L) draws one of the cards. S.key says the last press came from the keyboard */
+const stage=(host,P,first)=>{const r=root(host),st=r.querySelector('.st');st.pill=P;let L=null;for(const x of[r,P.host.shadowRoot]){x.addEventListener('pointerdown',first,true);x.addEventListener('click',e=>{S.key=e.isTrusted&&!e.detail;e.isTrusted&&first()},true);x.addEventListener('keydown',e=>e.key!=='Tab'&&first(),true)}
+st.insertAdjacentHTML('beforebegin','<style>.st{border-radius:20px}.st:empty{outline:0}</style>');
+/* A key press that takes its button away would drop the focus, and WebKit then tabs from the top of the page. S.focus
+   gives it to the card's place, which stays while cards are drawn in it, so Tab goes on into the card. It can't be the
+   host outside the shadow root: WebKit skips the shadow tree of a host with tabindex="-1". A scene that is still
+   scrolling into view can't take it yet, so it asks again for up to three seconds. S.keep holds it there while the
+   finished notes replace the card, or mac-lib would send it to the pill */
+const S={st,r,key:false,focus(label,end=performance.now()+3000){st.tabIndex=-1;st.setAttribute('role','group');st.setAttribute('aria-label',label);st.focus({preventScroll:true});if(r.activeElement!==st&&performance.now()<end)requestAnimationFrame(()=>S.focus(label,end))},keep(){if(r.activeElement===st){st.blur();queueMicrotask(()=>st.focus({preventScroll:true}))}},
+clear(){L&&L.end();L=null;st.innerHTML='';P.host.classList.remove('in')},draw(make){S.clear();L=S.L=new Life();return S.api=make(st,L)},ring(q){st.dataset.ring=q||''},tap(q,f){const b=r.querySelector(q);if(!b)return;b.classList.add('tapme');L.after(260,()=>f?f():r.querySelector(q)?.click())}};return S};
 /* Rewrite over the page's mail */
 const fix=(host,o)=>{ROOT=root(host);const st=ROOT.querySelector('.st');let L=null,taken=false;
 const clear=()=>{L&&L.end();L=null;st.innerHTML='';st.classList.remove('ring')};

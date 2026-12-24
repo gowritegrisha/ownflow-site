@@ -24,6 +24,6 @@ function ribbon(t){const[x,w,h]=fit(rib),pill=$('.hero .pill').getBoundingClient
  x.shadowBlur=0;const step=small?8:11,dt=step/vb,X1=cx+half-4;for(let n=Math.floor(t/dt);;n++){const X=X1+(n*dt-t)*vb;if(X>w+step)break;if(X<X1-step)continue;const u=(n*dt)%L.P,v=Math.max(V.lvl(H.k,u),V.lvl(H.k,u+.05))/9,B=(small?6:7)+Math.pow(v,1.25)*(small?70:h*.135),f=(X-cx)/(w-cx);x.globalAlpha=Math.min(1,(w-X)/160+.15)*Math.min(1,Math.max(0,(X-X1+step)/step));x.fillStyle=f<.45?'#fff':'#ffe2b8';x.beginPath();x.roundRect?x.roundRect(X,Y(X)-B/2,small?4:5,B,3):x.rect(X,Y(X)-B/2,small?4:5,B);x.fill()}x.globalAlpha=1;
  if(!paused||H.run)$$('.hero .mt i').forEach((e,n,a)=>{e.style.height=4+V.lvl(H.k,(t%L.P)-(a.length-1-n)*.05)*2.5+'px'});return L.P}
 const clkText=()=>'0:'+String(Math.floor(Math.min(clock%H.per(),V.D[H.k].len))).padStart(2,'0');
-V.on((l,from)=>{if(H.run){V.stop(H);H.run=null}H.k=l+'_hero';clock=0;tw=null;if(from==='hero')H.play();H.show();if(paused&&!H.run)draw()});
+V.on((l,from)=>{if(H.run){V.stop(H);H.run=null}H.k=l+'_hero';clock=0;tw=null;if(from==='hero')H.play();H.show();if(paused)draw()});
 $$('#hl button').forEach(b=>b.onclick=()=>{if(H.run&&b.dataset.l===V.lang){V.stop(H);H.run=null;H.show();return}V.set(b.dataset.l,'hero')});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&H.run){V.stop(H);H.lost()}});
