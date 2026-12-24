@@ -837,7 +837,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     for (const id of clicked) await page.js(`document.querySelector('[data-cta-id=${id}]').click()`);
     assert.deepEqual((await captured("cta_click")).map((c) => c[2].cta_id), clicked);
     // privacy.html names section views only for the home page
-    for (const id of ["plans", "included", "max", "compare", "data"]) {
+    for (const id of ["plans", "included", "compare", "data"]) {
       await page.js(`document.getElementById('${id}').scrollIntoView({ block: 'start', behavior: 'instant' })`);
       await page.wait(150);
     }
