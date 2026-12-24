@@ -1,10 +1,10 @@
 // Checks the built pricing page in a headless browser through Playwright, over http: the design's own checks at its six
-// sizes and two short windows (header, targets, ids, clipped text, the currency switch, the two paid buttons, the styles,
+// sizes and two short windows (header, targets, ids, clipped text, the two paid buttons, the styles,
 // the privacy switch, the table), then the site's rules: payments off, nothing stored or sent before an answer, reduced
 // motion, no JavaScript, no request off the site's own origin, no response of 400 or more and no error in the console.
 //   node _src/home/tools/serve-home.mjs 8090 &
 //   node _src/home/tools/check-pricing.mjs http://127.0.0.1:8090/ <screenshot dir> [chrome|webkit]
-// The screenshot folder has to be outside the repo. PLAYWRIGHT_MODULE and the engines work as in check-home-v4.mjs.
+// The screenshot folder has to be outside the repo. PLAYWRIGHT_MODULE and the engines work as in check-home-v5.mjs.
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -81,10 +81,7 @@ for (const [w, h] of SIZES) {
   ok(`${size} five sections with ids, none counted`, r.sec);
   ok(`${size} pictures loaded`, r.pictures);
 
-  await p.click('[data-currency=usd]');
-  ok(`${size} dollars`, await p.locator('.pro .pr small').textContent() === '$' && /sales tax/.test(await p.locator('.pro .fine').textContent()));
-  await p.click('[data-currency=eur]');
-  ok(`${size} euros`, /VAT/.test(await p.locator('.max .fine').textContent()));
+  ok(`${size} euros`, await p.locator('.pro .pr small').textContent() === '€' && /Tax included/.test(await p.locator('.max .fine').textContent()));
   for (const plan of ['pro', 'max']) {
     await p.focus(`[data-buy=${plan}]`);
     await p.keyboard.press('Enter');
@@ -138,11 +135,19 @@ for (const [w, h] of [[1440, 900], [768, 1024], [390, 844]]) {
   await p.context().close();
 }
 
+// Euros for everyone, a US time zone included, with no switch to dollars
+{
+  const p = await page(1280, 800, { timezoneId: 'America/New_York' });
+  const signs = (await p.locator('[data-u]').allTextContents()).join('');
+  ok('New York sees euros and no switch', signs === '€€€' && await p.locator('[data-currency]').count() === 0, signs);
+  await p.context().close();
+}
+
 // Without JavaScript the paid buttons download, and every line about the cloud is shown
 for (const [w, h] of [[1440, 900], [390, 844]]) {
   const p = await page(w, h, { javaScriptEnabled: false });
   ok(`${w} without JavaScript the paid buttons download`, /^download$/.test(await p.locator('[data-buy=max]').getAttribute('href')) && await p.locator('.max .pr').isVisible());
-  ok(`${w} without JavaScript the cloud column stands, with no switch`, await p.locator('.up li').first().isVisible() && !(await p.locator('.sw').isVisible()) && !(await p.locator('.cur').isVisible()));
+  ok(`${w} without JavaScript the cloud column stands, with no switch`, await p.locator('.up li').first().isVisible() && !(await p.locator('.sw').isVisible()));
   await shot(p, `nojs-${w}`, true);
   await p.context().close();
 }

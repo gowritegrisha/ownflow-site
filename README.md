@@ -19,23 +19,23 @@ Links, canonical tags and the text copies give each page without ".html" (`/pric
 
 ## The pricing page (`pricing.html`)
 
-`pricing.html`, `pricing-v2.css` and `pricing-v2.js` are built from `_src/pricing/` by the same build as the home page. It shows Free, Pro at 18 and Max at 69 a month, in euros or dollars.
+`pricing.html`, `pricing-v2.css` and `pricing-v2.js` are built from `_src/pricing/` by the same build as the home page. It shows Free, Pro at 18 and Max at 69 a month, in euros.
 
-- Payments are off. "Get Pro" and "Get Max" only answer under the button and start no sign-in; without JavaScript they open `/download`. Nothing is stored but the currency the visitor picks (`ownflow_currency`, the name `billing.js` used).
-- Euros or dollars: `?currency=eur|usd`, else the stored choice, else the browser's time zone (a US zone means dollars).
+- Payments are off. "Get Pro" and "Get Max" only answer under the button and start no sign-in; without JavaScript they open `/download`. Nothing is stored.
+- Prices are in euros only. `?currency=` and a currency chosen before change nothing.
 - The Mac app's Upgrade link, `pricing?plan=pro`, brings the Pro card into view; an older app's `?plan=business` does the same, and `?plan=max` shows Max.
 
-CTA ids that the previous pricing page had and this one does not: every `pricing-menu_*` and `pricing-faq_*`, `pricing-pro_download`, `pricing-header_dictation`, `pricing-header_meetings`, `pricing-header_privacy`, `pricing-footer_meetings`, `pricing-footer_connect_your_ai`, `pricing-footer_download`, `pricing-footer_release_notes`, `pricing-privacy_link_2`, and the ones `billing.js` made (`pricing-continue_checkout`, `pricing-sign_out`, `pricing-your_account`, `pricing-go_to_account`, `pricing-sign_in_again`). Events with these ids stop arriving when the page ships. New ids: `pricing-compare`, `pricing-data_cloud`, `pricing-data_local`, `pricing-footer_changelog`, `pricing-footer_log_in`, `pricing-free_send_link`, `pricing-header_jobs`, `pricing-header_log_in`, `pricing-header_send_link`, `pricing-max_checkout`, `pricing-max_note_download`, `pricing-max_note_write`, `pricing-pro_note_download`, `pricing-replay`, `pricing-write_bullet_points`, `pricing-write_fix`, `pricing-write_formal`, `pricing-write_friendly`, `pricing-write_shorter`, `pricing-write_warmer`. `pricing-pro_checkout` now counts a press of "Get Pro" while payments are off.
+CTA ids that the previous pricing page had and this one does not: every `pricing-menu_*` and `pricing-faq_*`, `pricing-pro_download`, `pricing-header_dictation`, `pricing-header_meetings`, `pricing-header_privacy`, `pricing-footer_meetings`, `pricing-footer_connect_your_ai`, `pricing-footer_download`, `pricing-footer_release_notes`, `pricing-privacy_link_2`, and the ones `billing.js` made (`pricing-continue_checkout`, `pricing-sign_out`, `pricing-your_account`, `pricing-go_to_account`, `pricing-sign_in_again`). `pricing-currency_eur` and `pricing-currency_usd` went with the switch between euros and dollars. Events with these ids stop arriving when the page ships. New ids: `pricing-compare`, `pricing-data_cloud`, `pricing-data_local`, `pricing-footer_changelog`, `pricing-footer_log_in`, `pricing-free_send_link`, `pricing-header_jobs`, `pricing-header_log_in`, `pricing-header_send_link`, `pricing-max_checkout`, `pricing-max_note_download`, `pricing-max_note_write`, `pricing-pro_note_download`, `pricing-replay`, `pricing-write_bullet_points`, `pricing-write_fix`, `pricing-write_formal`, `pricing-write_friendly`, `pricing-write_shorter`, `pricing-write_warmer`. `pricing-pro_checkout` now counts a press of "Get Pro" while payments are off.
 
 ## The home page (`index.html`)
 
-`index.html`, `home-v4.css` and `home-v4.js` are built from `_src/home/`; its README has the build, the checks and the rules the page keeps. The page is "Just say the word": one dictation pill, five jobs, and the apps where the agents act. `home.css` and `home.js` from the previous page stay in place for cached visitors.
+`index.html`, `home-v5.css` and `home-v5.js` are built from `_src/home/`; its README has the build, the checks and the rules the page keeps. The page is "Just say the word": one dictation pill, five jobs that can be tried with a recorded voice, and the apps where the agents act. `home.css`, `home.js`, `home-v4.css` and `home-v4.js` from earlier pages stay in place for cached visitors.
 
 To roll back the home and pricing pages: `git revert` the commit that published them (add `-m 1` if it was a merge commit), then restore the files that a browser still asks for while it holds the new `index.html` or `pricing.html`, which is up to ten minutes, and push both together:
 
 ```sh
 git revert <commit>
-git checkout <commit> -- home-v4.css home-v4.js pricing-v2.css pricing-v2.js 'assets/home/keyboard-*.webp' assets/pricing
+git checkout <commit> -- home-v5.css home-v5.js pricing-v2.css pricing-v2.js assets/home/voice assets/pricing
 git commit -m "Keep the new pages' files for cached visitors"
 ```
 

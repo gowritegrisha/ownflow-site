@@ -25,7 +25,7 @@ const SECTIONS = ["plans", "included", "max", "compare", "data"];
 // every link, button and summary of the page, in the order it has in the markup; the last three are in the notes
 const CTA_IDS = [
   "skip_link", "header_logo", "header_jobs", "header_pricing", "header_log_in", "header_download", "header_send_link",
-  "currency_eur", "currency_usd", "replay", "free_download", "free_send_link", "pro_checkout", "max_checkout",
+  "replay", "free_download", "free_send_link", "pro_checkout", "max_checkout",
   "write_fix", "write_shorter", "write_formal", "write_friendly", "write_warmer", "write_bullet_points",
   "compare", "terms_link", "privacy_link", "data_local", "data_cloud",
   "footer_pricing", "footer_support", "footer_changelog", "footer_log_in", "footer_privacy", "footer_terms", "footer_legal",
@@ -128,7 +128,7 @@ describe("the pricing page's files", () => {
   test("what a buyer has to know is on the page", () => {
     const text = visible(markup);
     for (const line of [
-      "Euro prices include VAT. Dollar prices are plus US sales tax where it applies.",
+      "Prices include VAT or US sales tax.",
       "Any time. You keep the plan to the end of the paid month.",
       "Ask within 14 days and the first payment comes back in full.",
       "A call never stops part-way. New hours come with the next month.",
@@ -175,7 +175,8 @@ describe("the pricing page's files", () => {
 
   test("llms.txt and llms-full.txt name the three plans, in lines of the page", () => {
     const bullet = read("llms.txt").match(/^- \[Pricing\]\(https:\/\/ownflow\.ai\/pricing\): (.*)$/m)[1];
-    assert.match(bullet, /Free.*Pro at €18 or \$18 a month.*Max at €69 or \$69 a month/);
+    assert.match(bullet, /Free.*Pro at €18 a month, tax included, and Max at €69 a month\./);
+    for (const name of ["llms.txt", "llms-full.txt", "pricing.html", "pricing-v2.js"]) assert.doesNotMatch(read(name), /\$\s?\d|\bUSD\b|dollar/i, `${name}: no dollar price`);
     assert.match(bullet, /nothing is charged/);
 
     const full = read("llms-full.txt");
@@ -349,24 +350,20 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
     await page.js("localStorage.clear(); sessionStorage.clear()");
   });
 
-  test("euros in Madrid, dollars in New York, the switch, and the choice kept", async () => {
+  test("euros for everyone: no switch, and a choice of dollars made before changes nothing", async () => {
     const shown = () =>
       page.js(`({ signs: [...document.querySelectorAll('[data-u]')].map((e) => e.textContent).join(''),
         tax: [...document.querySelectorAll('[data-tax-line]')].map((e) => e.textContent),
-        pressed: document.querySelector('[data-currency][aria-pressed=true]').dataset.currency })`);
-    const euro = { signs: "€€€", tax: ["VAT included", "VAT included"], pressed: "eur" };
-    const dollar = { signs: "$$$", tax: ["Plus sales tax where due", "Plus sales tax where due"], pressed: "usd" };
+        switches: document.querySelectorAll('[data-currency], .cur').length,
+        dollars: /\\$|dollar/i.test(document.body.innerText) })`);
+    const euro = { signs: "€€€", tax: ["Tax included", "Tax included"], switches: 0, dollars: false };
     await answered("/pricing", { timezone: "Europe/Madrid" });
     assert.deepEqual(await shown(), euro);
     await answered("/pricing", { timezone: "America/New_York" });
-    assert.deepEqual(await shown(), dollar);
-    await answered("/pricing?currency=eur", { timezone: "America/New_York" });
-    assert.deepEqual(await shown(), euro, "?currency=");
-    await press("[data-currency=usd]");
-    assert.deepEqual(await shown(), dollar);
-    assert.equal(await page.js("localStorage.getItem('ownflow_currency')"), "usd", "under the name billing.js used");
-    await page.open(`${base}/pricing`);
-    assert.deepEqual(await shown(), dollar, "choice kept");
+    assert.deepEqual(await shown(), euro, "a US time zone");
+    await page.js("localStorage.setItem('ownflow_currency', 'usd')");
+    await answered("/pricing?currency=usd", { timezone: "America/New_York" });
+    assert.deepEqual(await shown(), euro, "?currency=usd and a stored choice");
   });
 
   test("the Mac app's ?plan= brings that plan's card into view", async () => {
@@ -418,8 +415,6 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
       page.js(`(() => { const r = document.createRange(); r.selectNodeContents(document.querySelector('.stop.${plan} .pr'));
         getSelection().removeAllRanges(); getSelection().addRange(r); return getSelection().toString() })()`);
     assert.deepEqual([await copied("pro"), await copied("max")], ["€18 a month", "€69 a month"]);
-    await press("[data-currency=usd]");
-    assert.equal(await copied("max"), "$69 a month");
   });
 
   // "The sound of your dictation" is large white text over the light part of the picture, so it needs 3:1 (WCAG 1.4.3).

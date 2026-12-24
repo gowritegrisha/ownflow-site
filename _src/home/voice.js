@@ -1,0 +1,29 @@
+/* one voice for the whole page: a new one stops the last, and one switch mutes them all. A recording is fetched
+   only when somebody presses for it; a page nobody presses asks for no sound */
+const V=(()=>{const D={{voices}},N=['en','es','fr','de','ru'];let au=null,own=null,muted=false,lang='en';const subs=[];
+const lvl=(k,t)=>{const a=D[k].lv,n=Math.floor(t/.05);return t<0?0:a[n]||0};
+return{D,N,lvl,get lang(){return lang},get muted(){return muted},el:()=>au,
+ play(k,o){if(own&&own!==o)own.lost();own=o;au=au||new Audio();au.pause();if(au.dataset.k!==k||au.error){au.src='assets/home/voice/'+k+'.m4a';au.dataset.k=k}try{au.currentTime=0}catch{}au.muted=muted;return au.play()||Promise.resolve()},
+ stop(o){if(au&&own===o){au.pause();own=null}},
+ mute(b){muted=b;if(au)au.muted=b;$$('.snd').forEach(e=>{e.setAttribute('aria-checked',!b);e.querySelector('path').setAttribute('d',b?'[[d soundoff]]':'[[d sound]]');const w=e.querySelector('em');if(w)w.textContent=b?'off':'on'})},
+ on:f=>subs.push(f),set(l,from){lang=l;$$('.lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===l));subs.forEach(f=>f(l,from))}}})();
+$$('.snd').forEach(b=>b.onclick=()=>V.mute(!V.muted));
+/* hero. The wave is the recording itself: a bar reaches the pill at the moment it is heard, and a word leaves the pill while it is spoken */
+const H={k:'en_hero',run:null,VB:105,GAP:1.5,
+ per(){return V.D[this.k].len+this.GAP},
+ lost(){H.run=null;H.show()},
+ show(){$$('#hl button').forEach(b=>b.classList.toggle('playing',!!H.run&&b.dataset.l===V.lang))},
+ play(){const me=H.run={t:0,ok:false};clock=0;V.play(H.k,H).then(()=>{if(H.run===me){if(me.silent)V.el().currentTime=me.t;me.ok=true;me.silent=false}}).catch(()=>{if(H.run===me)H.lost()});setTimeout(()=>{if(H.run===me&&!me.ok)me.silent=me.ok=true},1500);H.show()},
+ tick(d){const me=H.run;if(!me){clock+=d;return}if(!me.ok)return;const a=V.el();me.t=me.silent||a.ended?me.t+d:Math.max(me.t,a.currentTime);clock=me.t;if(me.t>=V.D[H.k].len+.3){V.stop(H);H.run=null;H.show()}}};
+let tw=null;
+function layout(x,sz){const key=H.k+sz;if(tw&&tw.key===key)return tw;const w=V.D[H.k].w,g=[],pt=[[0,0]];let s='';w.forEach(([t,a,b])=>{const p=x.measureText(s).width;for(let c=0;c<t.length;c++)g.push([t[c],x.measureText(s+t.slice(0,c)).width]);s+=t;pt.push([a,p],[Math.max(b,a+.08),x.measureText(s).width]);s+=' '});const W=x.measureText(s).width+sz*2.4,P=H.per();pt.push([V.D[H.k].len+.15,pt[pt.length-1][1]],[P,W]);return tw={key,g,W,P,pt,s}}
+const emerged=(L,t)=>{const c=Math.floor(t/L.P),u=t-c*L.P;let i=1;while(i<L.pt.length-1&&L.pt[i][0]<u)i++;const a=L.pt[i-1],b=L.pt[i],k=b[0]>a[0]?Math.max(0,Math.min(1,(u-a[0])/(b[0]-a[0]))):1;return c*L.W+a[1]+(b[1]-a[1])*k};
+function ribbon(t){const[x,w,h]=fit(rib),pill=$('.hero .pill').getBoundingClientRect(),box=rib.getBoundingClientRect(),cx=pill.left-box.left+pill.width/2,cy=pill.top-box.top+pill.height/2,half=pill.width/2,small=w<600,sz=small?22:Math.min(38,w/38),A=small?18:h*.055,Y=q=>cy+Math.sin((q-cx)/w*5.2)*A*Math.min(1,Math.abs(q-cx)/(w*.3)),vb=small?80:H.VB;
+ x.font=`600 ${sz}px Onest`;x.textBaseline='middle';const L=layout(x,sz);let o=0;for(let k=-4;k<=4;k++)o+=emerged(L,Math.max(0,t+k*.028));o/=9;
+ x.fillStyle='#fff';x.shadowColor='#1c1436b3';x.shadowBlur=16;const X0=cx-half+16;for(let c=Math.floor(o/L.W);c>=0&&X0-(o-(c+1)*L.W)>-60;c--)for(const[ch,p]of L.g){const d=o-(p+c*L.W),X=X0-d;if(d<0||X<-40||ch===' ')continue;const m=(Y(X+3)-Y(X-3))/6;x.save();x.globalAlpha=Math.min(1,(X+30)/110)*Math.min(1,d/22);x.translate(X,Y(X));x.rotate(Math.atan(m));x.fillText(ch,0,0);x.restore()}
+ x.shadowBlur=0;const step=small?8:11,dt=step/vb,X1=cx+half-4;for(let n=Math.floor(t/dt);;n++){const X=X1+(n*dt-t)*vb;if(X>w+step)break;if(X<X1-step)continue;const u=(n*dt)%L.P,v=Math.max(V.lvl(H.k,u),V.lvl(H.k,u+.05))/9,B=(small?6:7)+Math.pow(v,1.25)*(small?70:h*.135),f=(X-cx)/(w-cx);x.globalAlpha=Math.min(1,(w-X)/160+.15)*Math.min(1,Math.max(0,(X-X1+step)/step));x.fillStyle=f<.45?'#fff':'#ffe2b8';x.beginPath();x.roundRect?x.roundRect(X,Y(X)-B/2,small?4:5,B,3):x.rect(X,Y(X)-B/2,small?4:5,B);x.fill()}x.globalAlpha=1;
+ if(!paused||H.run)$$('.hero .mt i').forEach((e,n,a)=>{e.style.height=4+V.lvl(H.k,(t%L.P)-(a.length-1-n)*.05)*2.5+'px'});return L.P}
+const clkText=()=>'0:'+String(Math.floor(Math.min(clock%H.per(),V.D[H.k].len))).padStart(2,'0');
+V.on((l,from)=>{if(H.run){V.stop(H);H.run=null}H.k=l+'_hero';clock=0;tw=null;if(from==='hero')H.play();H.show();if(paused)draw()});
+$$('#hl button').forEach(b=>b.onclick=()=>{if(H.run&&b.dataset.l===V.lang){V.stop(H);H.run=null;H.show();return}V.set(b.dataset.l,'hero')});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&H.run){V.stop(H);H.lost()}});

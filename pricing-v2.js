@@ -2,7 +2,7 @@
  * The pricing page. _src/home/build.py writes it to pricing-v2.js.
  *
  * Payments are off, so "Get Pro" and "Get Max" only answer in place. Nothing here signs anyone in, loads anything from
- * another host, or stores more than the currency the visitor picks. billing.js does not run on this page: it still
+ * another host, or stores anything. billing.js does not run on this page: it still
  * sells Pro at the old price, and could offer a checkout that someone began before.
  */
 (function () {
@@ -12,55 +12,6 @@
   const one = (selector) => document.querySelector(selector);
   const query = new URLSearchParams(window.location.search);
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches || query.get("still") === "1";
-
-  // ---- currency ------------------------------------------------------------
-
-  // The same rule and the same stored name as billing.js, so a choice made before still holds.
-  const CURRENCY_KEY = "ownflow_currency";
-  const CURRENCIES = ["eur", "usd"];
-
-  function firstCurrency() {
-    const asked = (query.get("currency") || "").toLowerCase();
-    if (CURRENCIES.indexOf(asked) >= 0) return asked;
-    let saved = null;
-    try {
-      saved = window.localStorage.getItem(CURRENCY_KEY);
-    } catch (e) {
-      saved = null;
-    }
-    if (CURRENCIES.indexOf(saved) >= 0) return saved;
-    // No location lookup: the browser's time zone says US or not.
-    let zone = "";
-    try {
-      zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
-    } catch (e) {
-      zone = "";
-    }
-    const us =
-      /^America\/(New_York|Detroit|Chicago|Denver|Phoenix|Boise|Los_Angeles|Anchorage|Juneau|Sitka|Metlakatla|Yakutat|Nome|Adak|Menominee|Indiana\/.+|Kentucky\/.+|North_Dakota\/.+)$/.test(
-        zone
-      ) || zone === "Pacific/Honolulu";
-    return us ? "usd" : "eur";
-  }
-
-  function showCurrency(currency) {
-    const euro = currency === "eur";
-    all("[data-currency]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.currency === currency)));
-    all("[data-u]").forEach((node) => (node.textContent = euro ? "€" : "$"));
-    all("[data-tax-line]").forEach((node) => (node.textContent = euro ? "VAT included" : "Plus sales tax where due"));
-  }
-
-  all("[data-currency]").forEach((button) =>
-    button.addEventListener("click", () => {
-      try {
-        window.localStorage.setItem(CURRENCY_KEY, button.dataset.currency);
-      } catch (e) {
-        // Storage blocked: the choice holds for this page only.
-      }
-      showCurrency(button.dataset.currency);
-    })
-  );
-  showCurrency(firstCurrency());
 
   // ---- the two paid buttons, while payments are off ------------------------
 
