@@ -350,9 +350,7 @@ describe("the home page's files", () => {
     assert.equal(app.image, `${SITE}og-word.png`, "the structured data names the same share picture as the page's tags");
     assert.match(app.downloadUrl, /\/releases\/latest\/download\/Ownflow-arm64\.dmg$/);
     assert.doesNotMatch(JSON.stringify(blocks), /Business"|trial|coming soon|\b30\b|iOS|iPhone/);
-    // Max's two accepted texts differ in their first words: the structured data says "All of Pro", the price list
-    // "Everything in Pro", and both say the same about the hours.
-    const page = visible(html) + " all of pro";
+    const page = visible(html);
     for (const text of [app.description, ...app.offers.map((o) => o.description)])
       for (const clause of clauses(text)) assert.ok(page.includes(clause), `structured data says "${clause}", the page does not`);
   });

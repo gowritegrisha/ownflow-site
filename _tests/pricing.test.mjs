@@ -21,7 +21,7 @@ const css = read("pricing-v2.css");
 const js = read("pricing-v2.js");
 const SITE = "https://ownflow.ai/";
 const RELEASES = "https://github.com/gowritegrisha/ownflow-releases/releases/latest";
-const SECTIONS = ["plans", "included", "compare", "data"];
+const SECTIONS = ["plans", "included", "max", "compare", "data"];
 // every link, button and summary of the page, in the order it has in the markup; the last three are in the notes
 const CTA_IDS = [
   "skip_link", "header_logo", "header_jobs", "header_pricing", "header_log_in", "header_download", "header_send_link",
@@ -32,8 +32,6 @@ const CTA_IDS = [
 ].map((slot) => `pricing-${slot}`);
 const NOTE_IDS = ["pricing-pro_note_download", "pricing-max_note_download", "pricing-max_note_write"];
 const NOTHING_CHARGED = "Payments aren’t open yet, so nothing is charged.";
-// The accepted sentence of the text files about Max, which the page says in two places.
-const MAX_IN_TEXT = "Max at €69 a month, tax included, with 20 hours of cloud calls a month.";
 
 const markup = html.replace(/<script\b[\s\S]*?<\/script>/g, "");
 const tags = [...markup.matchAll(/<(a|button|summary|section|link|img)\b([^>]*)>/g)].map((m) => ({
@@ -116,7 +114,7 @@ describe("the pricing page's files", () => {
   });
 
   // privacy.html names section views only for the home page, so this page reports none
-  test("four sections, none counted", () => {
+  test("five sections, none counted", () => {
     const sections = tags.filter((t) => t.name === "section");
     assert.deepEqual(sections.map((t) => t.attrs.id), SECTIONS);
     assert.doesNotMatch(html, /data-section-view/);
@@ -145,8 +143,8 @@ describe("the pricing page's files", () => {
   test("calls: written down on the Mac without an account, in the cloud with one", () => {
     const text = visible(markup);
     for (const line of [
-      "Dictation and calls on your Mac No limit, no account No limit, no account No limit, no account",
-      "Cloud calls with live words No 6 hours a month 20 hours a month",
+      "Calls written down on your Mac, no account No limit No limit No limit",
+      "Calls written down in the cloud, with an account",
       "Calls you keep on your Mac",
       "Sound of calls in the cloud",
       "Calls in the cloud and AI need an account.",
@@ -179,7 +177,7 @@ describe("the pricing page's files", () => {
 
   test("llms.txt and llms-full.txt name the three plans, in lines of the page", () => {
     const bullet = read("llms.txt").match(/^- \[Pricing\]\(https:\/\/ownflow\.ai\/pricing\): (.*)$/m)[1];
-    assert.match(bullet, /Free.*Pro at €18 a month, tax included, and Max at €69 a month, tax included, with 20 hours of cloud calls a month\./);
+    assert.match(bullet, /Free.*Pro at €18 a month, tax included, and Max at €69 a month\./);
     for (const name of ["llms.txt", "llms-full.txt", "pricing.html", "pricing-v2.js"]) assert.doesNotMatch(read(name), /\$\s?\d|\bUSD\b|dollar/i, `${name}: no dollar price`);
     assert.match(bullet, /nothing is charged/);
 
@@ -189,7 +187,7 @@ describe("the pricing page's files", () => {
     const section = full.slice(start, full.indexOf("\n---\n", start));
     assert.deepEqual([...section.matchAll(/^## (.+)$/gm)].map((m) => m[1]), ["Free", "Pro", "Max", "Before you pay"]);
     // each line is on the page, its picture or one of the two notes
-    const page = visible(markup.replace(/<small data-u>€<\/small>/g, "€").replace(/<em>a month<\/em>/g, " a month")) + " " + NOTHING_CHARGED + " " + MAX_IN_TEXT;
+    const page = visible(markup.replace(/<small data-u>€<\/small>/g, "€").replace(/<em>a month<\/em>/g, " a month")) + " " + NOTHING_CHARGED;
     const extra = section
       .split("\n")
       .slice(1)
@@ -360,7 +358,7 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
         tax: [...document.querySelectorAll('[data-tax-line]')].map((e) => e.textContent),
         switches: document.querySelectorAll('[data-currency], .cur').length,
         dollars: /\\$|dollar/i.test(document.body.innerText) })`);
-    const euro = { signs: "€€€", tax: ["Tax included"], switches: 0, dollars: false };
+    const euro = { signs: "€€€", tax: ["Tax included", "Tax included"], switches: 0, dollars: false };
     await answered("/pricing", { timezone: "Europe/Madrid" });
     assert.deepEqual(await shown(), euro);
     await answered("/pricing", { timezone: "America/New_York" });
