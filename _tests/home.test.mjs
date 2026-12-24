@@ -738,7 +738,7 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
   });
 
   test("from each of the other pages, the logo and What it does come back to this one", async () => {
-    const pages = ["bot", "connect-ai", "download", "dpa", "legal", "meetings", "pricing", "privacy", "support", "terms"];
+    const pages = ["account", "billing/done", "bot", "connect-ai", "download", "dpa", "legal", "meetings", "pricing", "privacy", "support", "terms"];
     await offline(async () => {
       await answered("/");
       for (const name of pages) {
