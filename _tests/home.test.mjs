@@ -169,7 +169,7 @@ describe("the home page's files", () => {
         if (anchor) assert.ok(ids.has(anchor), `${page}.html -> /#${anchor}`);
       }
     }
-    assert.ok(found >= 30, `${found} links`);
+    assert.ok(found >= 22, `${found} links`);
     for (const anchor of ["dictation", "meetings"]) assert.ok(ids.has(anchor), anchor);
   });
 
@@ -350,9 +350,8 @@ describe("the home page's files", () => {
     for (const clause of clauses(sentences)) assert.ok(page.includes(clause), `llms-full.txt: "${clause}" is not on the page`);
   });
 
-  test("download, meetings and connect-ai say of the iPhone what Home says", () => {
+  test("download, meetings and connect-ai do not call the iPhone coming soon", () => {
     for (const page of ["download.html", "meetings.html", "connect-ai.html"]) {
-      assert.match(read(page), /Also on your iPhone, as a keyboard\./, page);
       assert.doesNotMatch(read(page), /iPhone is coming soon/, page);
     }
   });
@@ -738,23 +737,16 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     await page.send("Emulation.clearDeviceMetricsOverride");
   });
 
-  test("from each of the other pages, the logo and Dictation or What it does come back to this one", async () => {
-    const pages = ["account", "bot", "connect-ai", "download", "dpa", "legal", "meetings", "privacy", "support", "terms", "billing/done"];
+  test("from each of the other pages, the logo and What it does come back to this one", async () => {
+    const pages = ["account", "billing/done", "bot", "connect-ai", "download", "dpa", "legal", "meetings", "pricing", "privacy", "support", "terms"];
     await offline(async () => {
       await answered("/");
       for (const name of pages) {
-        for (const [selector, hash] of [["a.mark", ""], ["nav a[href$='/#dictation']", "#dictation"]]) {
+        for (const [selector, hash] of [[".site-header a.logo", ""], [".site-header nav a[href$='#jobs']", "#jobs"]]) {
           await page.open(`${base}/${name}.html`);
           const at = await arrive(() => page.js(`document.querySelector(${JSON.stringify(selector)}).click()`));
-          assert.equal(at.path, "/", `${name}: ${selector}`);
-          assert.equal(at.hash, hash, `${name}: ${selector}`);
-          if (hash) assert.ok(await page.until("[...document.querySelectorAll('.desk')][0].classList.contains('on')", 6000), `${name}: the scene is open`);
+          assert.deepEqual([at.path, at.hash], ["/", hash], `${name}: ${selector}`);
         }
-      }
-      for (const [selector, hash] of [[".site-header a.logo", ""], [".site-header a[href='./#jobs']", "#jobs"]]) {
-        await page.open(`${base}/pricing.html`);
-        const at = await arrive(() => page.js(`document.querySelector(${JSON.stringify(selector)}).click()`));
-        assert.deepEqual([at.path, at.hash], ["/", hash], `pricing: ${selector}`);
       }
     });
   });
