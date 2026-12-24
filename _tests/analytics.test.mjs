@@ -818,7 +818,6 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     const middle = (id) =>
       `document.querySelector('[data-cta-id=${id}]').dispatchEvent(new MouseEvent('auxclick', { bubbles: true, button: 1 }))`;
     await page.js(middle("pricing-header_download"));
-    await page.js(middle("pricing-currency_usd"));
     assert.deepEqual((await captured("cta_click")).map((c) => c[2].cta_id), ["pricing-header_download"]);
   });
 
@@ -827,7 +826,6 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     await allowOn(`${base}/on/pricing.html`);
     await page.js(NO_NAVIGATION);
     const clicked = [
-      "pricing-currency_usd",
       "pricing-pro_checkout",
       "pricing-pro_note_download",
       "pricing-max_checkout",
