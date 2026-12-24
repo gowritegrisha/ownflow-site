@@ -25,6 +25,7 @@ h2{font-weight:600;letter-spacing:-.035em;line-height:1.12;text-wrap:balance}
 /* sky: one night turning into one morning, as on pricing */
 .sky{position:relative;color:#fff;background:radial-gradient(76% 130% at 104% 104%,#f6f0e8 0,#efd9d6 20%,#dba9b4 35%,#a9708f 47%,#6f528b 57%,#46438bcc 75%,#2a357200 100%),linear-gradient(#0a0f1f,#111b42 55%,#1d2a63);padding:clamp(112px,9vw,150px) 0 clamp(56px,6vw,90px);overflow:hidden}
 .sky.full{min-height:calc(100vh - 92px);min-height:calc(100svh - 92px)}
+.sky.full:has(>.lost){display:grid}
 .sky .lead{font-size:clamp(19px,1.75vw,24px);line-height:1.4;max-width:27em;margin-top:22px;text-wrap:pretty}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(32px,5vw,80px);align-items:center}
 .act{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin-top:30px}.act .text-link{color:#fff}
