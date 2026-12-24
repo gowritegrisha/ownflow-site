@@ -1185,4 +1185,69 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     await page.send("Emulation.clearDeviceMetricsOverride");
     assert.deepEqual(page.problems, []);
   });
+
+  // the bar's run is sought, not waited for, so a busy machine can't change the answer
+  test("the bar under Showing you how starts empty and runs, in all five scenes", async () => {
+    await answered("/");
+    // whether it is running, and the share of its track it fills at the start and half way
+    const bar = (n) => page.js(`(() => { const u = document.querySelectorAll('.cue')[${n}].querySelector('u'), a = u.getAnimations()[0], state = a.playState;
+      const at = (part) => { a.currentTime = a.effect.getTiming().duration * part; return Math.round(u.getBoundingClientRect().width / u.parentNode.getBoundingClientRect().width * 100) / 100 };
+      return [state, at(0), at(0.5)] })()`);
+    for (let n = 0; n < JOBS.length; n++) {
+      await scene(n);
+      assert.ok(await page.until(`document.querySelectorAll('.cue')[${n}].dataset.k === 'demo'`, 8000), `${JOBS[n]}: Showing you how`);
+      assert.deepEqual(await bar(n), ["running", 0, 0.5], JOBS[n]);
+    }
+    await page.send("Emulation.clearDeviceMetricsOverride");
+    assert.deepEqual(page.problems, []);
+  });
+
+  // A finger that lands on a card may only be starting a scroll. The show then goes on to its own "Your turn", and only
+  // a tap hands the card over. Each scene's card, and what the show itself leaves on it
+  test("on a touch screen a swipe that starts on a card leaves the show running, and a tap takes over", async () => {
+    await page.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+    await answered("/", { width: 390, height: 844 });
+    await page.js(`window.pointers = []; document.addEventListener('pointerdown', (e) => pointers.push(e.pointerType), true)`);
+    const finger = (type, ...touchPoints) => page.send("Input.dispatchTouchEvent", { type, touchPoints });
+    const shadow = (id) => `document.querySelector('#${id}').shadowRoot`;
+    // the middle of the part of the card that is on the screen
+    const middle = (id) => page.js(`(() => { const r = ${shadow(id)}.querySelector('.z-card').getBoundingClientRect(), x = r.left + r.width / 2, y = (Math.max(r.top, 0) + Math.min(r.bottom, innerHeight)) / 2;
+      return { x, y, on: document.elementFromPoint(x, y)?.id } })()`);
+    const taken = (job) => page.js(`document.querySelector('[data-job=${job}]').classList.contains('mine')`);
+    const SHOWS = [
+      [1, "fix", `${shadow("fix")}.querySelector('[aria-pressed=true]')?.dataset.k === 'Shorter'`],
+      [2, "callcard", `/Writing notes|Notes ready/.test(${shadow("callcard")}.querySelector('.z-card')?.textContent)`],
+      [3, "askcard", `/Five teams go first/.test(${shadow("askcard")}.querySelector('.z-card')?.textContent)`],
+      [4, "donecard", `/Created in your calendar/.test(${shadow("donecard")}.querySelector('.z-card')?.textContent)`],
+    ];
+    for (const [n, id, shown] of SHOWS) {
+      const job = JOBS[n];
+      await page.js(`(() => { const J = document.querySelector('.jobs'); window.scrollTo({ top: J.offsetTop + (J.offsetHeight - innerHeight) * (${n} + 0.4) / 5, behavior: 'instant' }) })()`);
+      assert.ok(await page.until(`document.querySelectorAll('.cue')[${n}].dataset.k === 'demo' && ${shadow(id)}.querySelector('.z-card')`, 8000), `${job}: the show has its card`);
+      const { x, y, on } = await middle(id);
+      assert.equal(on, id, `${job}: the finger lands on the card`);
+      const before = await page.js("pointers.length = 0, scrollY");
+      // drag the page up and rest before lifting, so that it does not fly on into the next scene
+      await finger("touchStart", { x, y });
+      for (let up = 10; up <= 120; up += 10) {
+        await finger("touchMove", { x, y: y - up });
+        await page.wait(16);
+      }
+      await page.wait(150);
+      await finger("touchEnd");
+      assert.deepEqual(await page.js("pointers"), ["touch"], `${job}: the card saw a finger land`);
+      assert.ok(await page.until(`scrollY > ${before} + 50`, 3000), `${job}: and the page scrolled`);
+      assert.equal(await taken(job), false, `${job}: a swipe is not a press`);
+      assert.ok(await page.until(`document.querySelectorAll('.cue')[${n}].dataset.k === 'turn' && ${shown}`, 30000), `${job}: the show goes on to Your turn`);
+      assert.match(await page.js(`document.querySelectorAll('.cue')[${n}].querySelector('p').textContent`), /^Your turn\./, job);
+
+      const tapped = await middle(id);
+      await finger("touchStart", { x: tapped.x, y: tapped.y });
+      await finger("touchEnd");
+      assert.ok(await page.until(`document.querySelector('[data-job=${job}]').classList.contains('mine')`, 3000), `${job}: a tap takes over`);
+    }
+    await page.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await page.send("Emulation.clearDeviceMetricsOverride");
+    assert.deepEqual(page.problems, []);
+  });
 });
