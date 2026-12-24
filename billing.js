@@ -1266,8 +1266,9 @@
       const status = state.status || {};
       const sub = status.subscription;
       const until = sub ? longDate(status.refund_until) : "";
-      // Only a price with the tax in it is what was paid.
-      const amount = sub && status.price && status.price.currency === "eur" ? formatPrice(status.price) : "";
+      // Only a price with the tax in it is what was paid, and it comes back only
+      // while the server still names the last day (refund_until).
+      const amount = until && status.price && status.price.currency === "eur" ? formatPrice(status.price) : "";
       const periodEnd = sub ? longDate(sub.current_period_end) : "";
       box.replaceChildren(
         paragraph([until ? add("withdraw_step1_until", { date: until }) : add("withdraw_step1_lead")]),

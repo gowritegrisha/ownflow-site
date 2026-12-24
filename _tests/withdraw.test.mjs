@@ -85,6 +85,18 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
     assert.equal(await t.page.js("document.querySelector('[data-cta-id=withdraw-cancel]').getAttribute('href')"), "account.html");
   });
 
+  test("signed in, step 1: a price with no refund date names no amount", async () => {
+    await t.fresh({ session: SESSION });
+    t.srv.state.sub = PRO;
+    t.srv.state.extra = { price: { amount: 1800, currency: "eur" } };
+    await t.open("withdraw");
+    // The period end shows that the status has been read.
+    await t.sees(word("withdraw_step1_cancel_until", { date: "14 January 2027" }));
+    await t.sees(word("withdraw_step1_money"));
+    const text = await t.page.js("document.querySelector('[data-withdraw-first]').textContent");
+    assert.doesNotMatch(text, /€|withdraw_step1_money_amount/);
+  });
+
   test("signed in, step 1: without them, or when the status can't be read, the button still works", async () => {
     await t.fresh({ session: SESSION });
     t.srv.state.fail["GET /billing/status"] = "down";
