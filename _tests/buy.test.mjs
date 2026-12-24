@@ -474,3 +474,69 @@ describe("buy, sales open", { skip }, () => {
     });
   }
 });
+
+// /pricing's "Get Pro" follows the same switch: sales_open in billing.js.
+const GET_PRO = "[data-cta-id=pricing-pro_checkout]";
+const MAC_ADDRESS = "pricing?plan=pro&src=cleanup_try";
+const VISITORS = [["signed out", null, "pricing"], ["signed in", SESSION, "pricing"], ["from the Mac app", SESSION, MAC_ADDRESS]];
+
+async function pricing(t, session, address) {
+  await t.fresh({ session });
+  await t.page.open(`${t.base}/${address}`);
+  assert.ok(await t.page.until(`document.querySelector(${JSON.stringify(GET_PRO)})`), "the pricing page");
+  if (address !== MAC_ADDRESS) return;
+  assert.ok(await t.page.until("document.querySelector('.stop.pro').getBoundingClientRect().top < innerHeight"), "the Pro card is in view");
+}
+
+describe("the pricing page, sales closed (the site as it is)", { skip }, () => {
+  let t;
+  before(async () => (t = await setup({ salesOpen: false })));
+  after(async () => t?.close());
+
+  for (const [who, session, address] of VISITORS) {
+    test(`${who}: Get Pro answers in place, as before, and nothing of the sale loads`, async () => {
+      await pricing(t, session, address);
+      const button = `document.querySelector(${JSON.stringify(GET_PRO)})`;
+      assert.deepEqual(await t.page.js(`[${button}.getAttribute("href"), ${button}.getAttribute("data-buy")]`), ["download", "pro"]);
+      const before = await t.page.js("location.href");
+      await t.click(GET_PRO);
+      assert.ok(await t.page.until("/nothing is charged/.test(document.querySelector('[data-buy-note=pro]').textContent)"), "the note");
+      assert.equal(await t.page.js("location.href"), before);
+      assert.deepEqual(t.calls(), []);
+      assert.ok(!t.srv.log.some((r) => r.path === "/sb/supabase.js"), "no sign-in library");
+      assert.deepEqual(t.page.problems, []);
+    });
+  }
+});
+
+describe("the pricing page, sales open", { skip }, () => {
+  let t;
+  before(async () => (t = await setup()));
+  after(async () => t?.close());
+
+  for (const [who, session, address] of VISITORS) {
+    test(`${who}: Get Pro leads to /buy`, async () => {
+      await pricing(t, session, address);
+      // The pricing page itself signs nobody in and asks the server nothing.
+      assert.deepEqual(t.calls(), []);
+      assert.ok(!t.srv.log.some((r) => r.path === "/sb/supabase.js"), "no sign-in library on /pricing");
+      const loaded = t.page.next("Page.loadEventFired").then(() => true);
+      await t.click(GET_PRO);
+      // A button that only answers in place loads no page: say so instead of waiting for one.
+      assert.ok(await Promise.race([loaded, t.page.wait(5000)]), "a page was opened");
+      assert.ok(await t.page.until("document.body.hasAttribute('data-billing-ready')"), "/buy started");
+      assert.equal(await t.page.js("location.pathname + location.search"), "/buy");
+      const shown = session ? GO : "[data-signin] button";
+      assert.ok(await t.page.until(`document.querySelector(${JSON.stringify(shown)})?.checkVisibility()`), shown);
+      assert.deepEqual(t.page.problems, []);
+    });
+  }
+
+  // Max is not on sale.
+  test("Get Max still only answers in place", async () => {
+    await pricing(t, SESSION, "pricing");
+    await t.click("[data-cta-id=pricing-max_checkout]");
+    assert.ok(await t.page.until("/nothing is charged/.test(document.querySelector('[data-buy-note=max]').textContent)"), "the note");
+    assert.equal(await t.page.js("location.pathname"), "/pricing");
+  });
+});

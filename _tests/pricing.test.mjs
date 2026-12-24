@@ -88,9 +88,11 @@ describe("the pricing page's files", () => {
     }
   });
 
-  test("payments are off: no checkout hook and no billing script, and the paid buttons lead to the download", () => {
+  test("payments are off: no checkout hook, the one switch read before the page's script, and the paid buttons lead to the download", () => {
     assert.doesNotMatch(html, /data-checkout|data-price-of/);
-    assert.doesNotMatch(html, /<script[^>]+billing\.js/);
+    // billing.js is here for sales_open alone; buy.test.mjs tries the buttons with it off and on.
+    const at = (name) => html.indexOf(`<script src="${name}"`);
+    assert.ok(at("billing.js") > 0 && at("billing.js") < at("pricing-v2.js"), "billing.js, then pricing-v2.js");
     for (const plan of ["pro", "max"]) {
       const button = tags.find((t) => t.attrs["data-buy"] === plan);
       assert.deepEqual([button.name, button.attrs.href, button.attrs["data-cta-id"]], ["a", "download", `pricing-${plan}_checkout`]);
@@ -330,7 +332,7 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
     assert.deepEqual(await page.js("[...document.querySelectorAll('.fine a')].map((a) => a.dataset.ctaId)"), NOTE_IDS);
     assert.deepEqual(await stored(), [[], []]);
     assert.deepEqual(foreign(), []);
-    assert.ok(!requests.some((url) => /billing\.js|supabase/.test(url)), "no billing script and no sign-in library");
+    assert.ok(!requests.some((url) => /supabase/.test(url)), "no sign-in library");
     assert.equal(await page.js("typeof window.supabase"), "undefined");
     assert.deepEqual(page.problems, []);
   });

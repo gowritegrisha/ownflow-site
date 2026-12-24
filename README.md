@@ -28,7 +28,7 @@ Links, canonical tags and the text copies give each page without ".html" (`/pric
 
 `pricing.html`, `pricing-v2.css` and `pricing-v2.js` are built from `_src/pricing/` by the same build as the home page. It shows Free, Pro at 18 and Max at 69 a month, in euros.
 
-- Payments are off. "Get Pro" and "Get Max" only answer under the button and start no sign-in; without JavaScript they open `/download`. Nothing is stored.
+- While sales are closed, "Get Pro" and "Get Max" only answer under the button and start no sign-in; without JavaScript they open `/download`. Nothing is stored. The page loads `billing.js` for `sales_open` alone: with it on, "Get Pro" is a link to `/buy`, signed in or not, also from the Mac app's `pricing?plan=pro&src=…`.
 - Prices are in euros only. `?currency=` and a currency chosen before change nothing.
 - The Mac app's Upgrade link, `pricing?plan=pro`, brings the Pro card into view; an older app's `?plan=business` does the same, and `?plan=max` shows Max.
 

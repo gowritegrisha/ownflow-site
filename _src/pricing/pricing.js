@@ -1,9 +1,9 @@
 /*
  * The pricing page. _src/home/build.py writes it to pricing-v2.js.
  *
- * Payments are off, so "Get Pro" and "Get Max" only answer in place. Nothing here signs anyone in, loads anything from
- * another host, or stores anything. billing.js does not run on this page: it still
- * sells Pro at the old price, and could offer a checkout that someone began before.
+ * While sales are closed, "Get Pro" and "Get Max" only answer in place. Nothing here signs anyone in, loads anything
+ * from another host, or stores anything. billing.js runs before this script for its switch alone: with sales_open on, it
+ * makes "Get Pro" a link to /buy.
  */
 (function () {
   "use strict";
@@ -13,10 +13,9 @@
   const query = new URLSearchParams(window.location.search);
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches || query.get("still") === "1";
 
-  // ---- the two paid buttons, while payments are off ------------------------
+  // ---- the paid buttons that are not on sale --------------------------------
 
-  // Without JavaScript both open the download page. With payments on, this part goes and "Get Pro" becomes
-  // data-checkout="pro" for billing.js.
+  // Without JavaScript both open the download page. A button billing.js has turned into a link no longer has data-buy.
   const download = (plan) => '<a href="download" data-cta-id="pricing-' + plan + '_note_download">Download for Mac</a>';
   const write = '<a href="mailto:support@ownflow.ai?subject=Ownflow%20Max" data-cta-id="pricing-max_note_write">write to us about Max</a>';
   const NOTE = {

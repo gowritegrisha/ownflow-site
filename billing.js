@@ -20,6 +20,8 @@
  *   price comes from the server.
  * - sales_open is the site's switch. While it is false no page starts a
  *   payment. The server has its own switch and refuses a checkout without it.
+ *   /pricing loads this script for the switch alone: with it on, "Get Pro"
+ *   there leads to /buy.
  * - Nothing here grants a plan. The webhook does, when Stripe confirms.
  *
  * Events, only after the visitor allowed analytics (analytics.js):
@@ -41,6 +43,17 @@
 
   const config = BILLING_CONFIG;
   const page = document.body.getAttribute("data-billing-page");
+
+  // On /pricing, "Get Pro" becomes a plain link to /buy, which sorts out who is signed in; pricing-v2.js, which runs
+  // after this, then leaves the button alone. With sales closed, and for everything else there, nothing happens here.
+  if (page === "pricing") {
+    const pro = config.sales_open && document.querySelector('[data-buy="pro"]');
+    if (pro) {
+      pro.setAttribute("href", "buy");
+      pro.removeAttribute("data-buy");
+    }
+    return;
+  }
   const SESSION_KEY = "sb-" + new URL(config.supabase_url).hostname.split(".")[0] + "-auth-token";
   const CURRENCY_KEY = "ownflow_currency";
   const LANG_KEY = "ownflow_lang";
