@@ -723,7 +723,7 @@ describe("billing.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` },
     assert.deepEqual(await page.js("window.__events"), [], "not sent again on reload");
     // The page's links work from the billing/ folder.
     assert.equal(await page.js("document.querySelector('[data-cta-id=billing_done-download]').href"), `${base}/download`);
-    assert.equal(await page.js("document.querySelector('link[rel=stylesheet][href$=\"site.css\"]').sheet !== null"), true);
+    assert.equal(await page.js("document.querySelector('link[rel=stylesheet][href$=\"pages.css\"]').sheet !== null"), true);
     assert.deepEqual(page.problems, []);
   });
 

@@ -22,7 +22,7 @@ Ownflow's speech models cover about 100 languages. Add names, products and jargo
 
 ## Meeting notes without a bot
 
-Ownflow records the call from your Mac. Nothing joins that call, so nobody sees a guest, and you tell the people on it that you're recording. Meetings need a Google sign-in.
+Ownflow records the call from your Mac. Nothing joins that call, so nobody sees a guest, and you tell the people on it that you're recording. Calls need no account. For AI notes, sign in with Google.
 
 - With Calendar on, a card offers to record a minute before a call starts. Nothing starts until you click, and Ownflow never changes your calendar.
 - During the call, a small card shows the last lines and who said them. Ask it what to say next, for a recap or for follow-up questions. The answer stays on the card and is never pasted or sent.
@@ -123,7 +123,7 @@ Try questions like these:
 - Which calls mentioned the lease?
 - Turn yesterday's call into tickets.
 
-Meetings and cloud features need a Google sign-in.
+Agents read the meetings in your Ownflow account, so this needs a Google sign-in. They can't read calls you keep on your Mac.
 
 ## What agents can do
 
@@ -202,7 +202,7 @@ Open `~/.cursor/mcp.json` and add the same entry as for Claude Desktop. Save the
 - "This connection was removed." Add the client again in Settings → Agents and paste the new snippet.
 - "Sign in to Ownflow to share meetings." Sign in with Google in Ownflow.
 
-Ownflow for Mac. Apple silicon, macOS 14.4+. Dictation is free.
+Ownflow for Mac. Apple silicon, macOS 14.4+. Dictation and calls on your Mac are free.
 
 [Download](https://ownflow.ai/download)
 
@@ -212,7 +212,7 @@ Source: https://ownflow.ai/download
 
 # Download Ownflow
 
-Dictation on your Mac is free. It needs no account and no sign-in.
+Dictation and calls on your Mac are free. They need no account.
 
 [Download for Mac, Ownflow 0.6.0 · Apple silicon, macOS 14.4+](https://github.com/gowritegrisha/ownflow-releases/releases/latest/download/Ownflow-arm64.dmg)
 
@@ -222,11 +222,11 @@ The first run walks you through the microphone, Accessibility and the speech mod
 
 Ownflow checks for new versions in Settings › About. and installs signed updates. What changed in each version is in the [release notes](https://github.com/gowritegrisha/ownflow-releases/releases/latest).
 
-Still on the 0.2.0 test build? It can't update itself, so download this one and drag it over the old copy in Applications.
+If your copy can't update itself, download this one and drag it over the old copy in Applications.
 
-## Meetings and the cloud
+## Calls
 
-Sign in with Google in Ownflow to turn on meeting notes, cleanup and rewrite. No invitation is needed while the test is open, and the test has room for 100 people.
+Without an account, your Mac writes your calls down itself. The cloud is more accurate. Sign in with Google in Ownflow to use it, and to turn on meeting notes, cleanup and rewrite. No invitation is needed.
 
 You tell the other people. The app doesn't.
 
