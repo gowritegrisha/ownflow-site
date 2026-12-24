@@ -102,7 +102,7 @@ window.ownflowAnalytics = {
 };
 `;
 
-function copySite(dest, port, salesOpen, words, banner, captcha) {
+function copySite(dest, port, salesOpen, words, banner, captcha, maxOpen) {
   fs.cpSync(SITE, dest, {
     recursive: true,
     filter: (src) => {
@@ -123,6 +123,7 @@ function copySite(dest, port, salesOpen, words, banner, captcha) {
     [/supabase_js_src: "[^"]*",/g, `supabase_js_src: "http://127.0.0.1:${port}/sb/supabase.js",`],
     [/supabase_js_integrity: "[^"]*",/g, `supabase_js_integrity: "${integrity}",`],
     [/sales_open: false,/g, `sales_open: ${salesOpen},`],
+    [/max_open: false,/g, `max_open: ${maxOpen},`],
     // Stripe's pages are pretend ones too, answered inside Chrome.
     [/stripe_domain: "stripe\.com",/g, `stripe_domain: "stripe.test",`],
     [/turnstile_site_key: "",/g, `turnstile_site_key: "${captcha ? "test-site-key" : ""}",`],
@@ -216,7 +217,7 @@ function answer(state, method, route, auth, body) {
  * `banner` leaves the analytics question on, under a key of no project: nothing
  * loads unless a test presses "Allow", and what it then sends stays here.
  */
-export async function setup({ salesOpen = true, words = null, banner = false, captcha = false } = {}) {
+export async function setup({ salesOpen = true, words = null, banner = false, captcha = false, maxOpen = false } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ownflow-pay-site-"));
   const srv = { log: [], state: freshState() };
   const server = http.createServer((req, res) => {
@@ -266,7 +267,7 @@ export async function setup({ salesOpen = true, words = null, banner = false, ca
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = server.address().port;
-  copySite(root, port, salesOpen, words, banner, captcha);
+  copySite(root, port, salesOpen, words, banner, captcha, maxOpen);
   const base = `http://127.0.0.1:${port}`;
   const chrome = await launchChrome("ownflow-pay-chrome-");
   const page = chrome.page;

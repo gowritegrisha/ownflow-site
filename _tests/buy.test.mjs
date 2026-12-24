@@ -552,7 +552,7 @@ describe("the pricing page, sales open", { skip }, () => {
   test("Get Max still only answers in place", async () => {
     await pricing(t, SESSION, "pricing");
     await t.click("[data-cta-id=pricing-max_checkout]");
-    assert.ok(await t.page.until("/nothing is charged/.test(document.querySelector('[data-buy-note=max]').textContent)"), "the note");
+    assert.ok(await t.page.until("document.querySelector('[data-buy-note=max]').textContent === 'Payments for Max aren’t open yet. Nothing is charged.'"), "the note");
     assert.equal(await t.page.js("location.pathname"), "/pricing");
   });
 });

@@ -60,7 +60,7 @@ describe("one paid plan, in the files", () => {
     assert.deepEqual(publishedLinesMatching(/^(?!.*name="business-profile-verification").*(\bbusiness\b|€30|\$30)/i), []);
   });
 
-  test("billing.js sells Pro only and never calls change_plan", () => {
+  test("billing.js never calls change_plan and names no other plan", () => {
     const code = fs
       .readFileSync(path.join(SITE, "billing.js"), "utf8")
       .replace(/\/\*[\s\S]*?\*\//g, "")

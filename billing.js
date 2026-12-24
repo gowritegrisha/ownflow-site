@@ -22,6 +22,11 @@
  *   payment. The server has its own switch and refuses a checkout without it.
  *   /pricing loads this script for the switch alone: with it on, "Get Pro"
  *   there leads to /buy.
+ * - Max has a switch of its own, max_open, on top of sales_open. While it is
+ *   false no page offers or sells Max, and the Pro pages are as they are
+ *   without it. /buy?plan=max sells Max or nothing, never Pro. Every
+ *   /billing/status says "x-ownflow-plans: max", or the server calls a Max
+ *   plan "pro".
  * - Nothing here grants a plan. The webhook does, when Stripe confirms.
  *
  * Events, only after the visitor allowed analytics (analytics.js):
@@ -34,6 +39,8 @@
 
   const BILLING_CONFIG = {
     sales_open: false,
+    // Max, on top of sales_open. The server has its own switch for it too.
+    max_open: false,
     supabase_url: "https://vppwhrhiegiqijxupxvn.supabase.co",
     supabase_publishable_key: "sb_publishable_vfFjoG0zXtejDeXUX7goxg_Z6NoHKa2",
     api_base: "https://vppwhrhiegiqijxupxvn.supabase.co/functions/v1/api/v1",
@@ -50,13 +57,24 @@
   const config = BILLING_CONFIG;
   const page = document.body.getAttribute("data-billing-page");
 
-  // On /pricing, "Get Pro" becomes a plain link to /buy, which sorts out who is signed in; pricing-v2.js, which runs
-  // after this, then leaves the button alone. With sales closed, and for everything else there, nothing happens here.
+  const maxOpen = () => config.sales_open && config.max_open;
+
+  // On /pricing, "Get Pro" and "Get Max" become plain links to /buy, which sorts out who is signed in; pricing-v2.js,
+  // which runs after this, then leaves them alone. With sales open and Max closed, "Get Max" is marked, and
+  // pricing-v2.js says so when it is pressed. With sales closed, and for everything else there, nothing happens here.
   if (page === "pricing") {
-    const pro = config.sales_open && document.querySelector('[data-buy="pro"]');
-    if (pro) {
-      pro.setAttribute("href", "buy");
-      pro.removeAttribute("data-buy");
+    if (!config.sales_open) return;
+    const link = (plan, href) => {
+      const button = document.querySelector('[data-buy="' + plan + '"]');
+      if (!button) return;
+      button.setAttribute("href", href);
+      button.removeAttribute("data-buy");
+    };
+    link("pro", "buy");
+    if (maxOpen()) link("max", "buy?plan=max");
+    else {
+      const max = document.querySelector('[data-buy="max"]');
+      if (max) max.setAttribute("data-closed", "");
     }
     return;
   }
@@ -64,6 +82,8 @@
   const CURRENCY_KEY = "ownflow_currency";
   const LANG_KEY = "ownflow_lang";
   const DONE_SENT_KEY = "ownflow_checkout_done";
+  const BUY_PLAN_KEY = "ownflow_buy_plan";
+  const PLANS_HEADERS = { "x-ownflow-plans": "max" };
   const REQUEST_TIMEOUT_MS = 20000;
   const CONFIRM_POLL_MS = 3000;
   const CONFIRM_WAIT_MS = 60000;
@@ -198,6 +218,27 @@
   }
 
   const ctaId = (slot) => page + "-" + slot;
+
+  // ---- the plan /buy was asked for -----------------------------------------
+
+  // A sign-in comes back to /buy without its query (the return address has to stay the one Supabase allows), so a
+  // sign-in started for Max notes it, and the way back puts ?plan=max into the address again.
+  const maxAsked = page === "buy" && (function () {
+    if (landing.plan) return landing.plan.toLowerCase() === "max";
+    if ((!landing.code && !landing.error) || storageGet(window.localStorage, BUY_PLAN_KEY) !== "max") return false;
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("plan", "max");
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    } catch (e) {
+      // Old browsers: the page still sells Max.
+    }
+    return true;
+  })();
+
+  function noteBuyPlan() {
+    if (page === "buy") storageSet(window.localStorage, BUY_PLAN_KEY, maxAsked ? "max" : null);
+  }
 
   // ---- words and language --------------------------------------------------
 
@@ -553,6 +594,7 @@
     async function google(button) {
       if (isBusy(button)) return;
       setBusy(button, true);
+      noteBuyPlan();
       try {
         const client = await loadClient();
         const result = await client.auth.signInWithOAuth({
@@ -583,6 +625,7 @@
       }
       setBusy(button, true);
       button.textContent = t("sign_in_sending");
+      noteBuyPlan();
       try {
         const client = await loadClient();
         const options = { emailRedirectTo: returnUrl(), shouldCreateUser: true };
@@ -843,6 +886,18 @@
       const sub = status.subscription;
       const actions = el("div", { class: "plan-actions" });
 
+      // Max is offered to this account: the switch is on, and the server answered about Max.
+      const maxHere = maxOpen() && Array.isArray(status.max_prices);
+
+      const given = sub ? "" : status.granted_plan_id;
+      // Max given, or Pro given while Max is offered: named as it is, with nothing to buy.
+      if (given === "max" || (given && maxHere)) {
+        planBox.appendChild(el("p", { class: "plan-name", text: planName(given) }));
+        if (planKey(given) === "plan_pro") planBox.appendChild(line(t("account_given_pro")));
+        planBox.appendChild(el("p", {}, [el("a", { href: "pricing", "data-cta-id": ctaId("see_plans"), text: t("see_what_plans_have") })]));
+        return;
+      }
+
       if (!sub) {
         planBox.appendChild(el("p", { class: "plan-name", text: t("plan_free") }));
         planBox.appendChild(line(t("account_free_line")));
@@ -854,6 +909,9 @@
         );
         if (config.sales_open) {
           actions.appendChild(el("a", { class: "btn", href: "buy", "data-cta-id": ctaId("get_pro"), text: t("get_pro") }));
+          if (maxHere && status.max_prices.some((p) => formatPrice(p))) {
+            actions.appendChild(el("a", { class: "btn btn-secondary", href: "buy?plan=max", "data-cta-id": ctaId("get_max"), text: t("get_max") }));
+          }
         } else {
           planBox.appendChild(line(t("payments_closed"), "plan-closed"));
         }
@@ -894,6 +952,15 @@
         planBox.appendChild(line(t("still_checking")));
       } else if (sub.status === "paused") {
         planBox.appendChild(line(t("account_paused")));
+      }
+
+      if (maxHere && planKey(sub.plan_id) === "plan_pro" && (sub.status === "active" || sub.status === "trialing")) {
+        const move = line(t("account_move_to_max"));
+        const [before, after] = move.textContent.split(SUPPORT_EMAIL);
+        if (after !== undefined) {
+          move.replaceChildren(before, el("a", { href: "mailto:" + SUPPORT_EMAIL, "data-cta-id": ctaId("move_to_max"), text: SUPPORT_EMAIL }), after);
+        }
+        planBox.appendChild(move);
       }
 
       // With sales closed, no page leads to a payment, an open invoice included.
@@ -962,7 +1029,7 @@
     async function refresh() {
       state.failed = false;
       try {
-        state.status = await api("GET", "/billing/status");
+        state.status = await api("GET", "/billing/status", null, false, PLANS_HEADERS);
       } catch (e) {
         if (await handleAuthError(e)) {
           signedOut();
@@ -1079,7 +1146,7 @@
       for (;;) {
         let status = null;
         try {
-          status = await api("GET", "/billing/status");
+          status = await api("GET", "/billing/status", null, false, PLANS_HEADERS);
         } catch (e) {
           if (await handleAuthError(e)) {
             session = null;
@@ -1151,7 +1218,9 @@
    * Null when either is missing, and then nothing is sold.
    */
   function offerOf(status, accepted) {
-    const prices = Array.isArray(status.prices) ? status.prices.filter((p) => formatPrice(p)) : [];
+    // Max has a list of its own, in euros only, and none while the server doesn't sell it to this account.
+    const list = maxAsked ? status.max_prices : status.prices;
+    const prices = Array.isArray(list) ? list.filter((p) => formatPrice(p) && (!maxAsked || p.currency === "eur")) : [];
     const currency = guessCurrency();
     const price = prices.find((p) => p.currency === currency) || prices[0] || null;
     const terms = typeof accepted.terms_version === "string" ? accepted.terms_version : "";
@@ -1160,7 +1229,20 @@
 
   function buyPage() {
     // view: loading, closed, signed_out, ready, held, checking, failed
-    const state = { view: "loading", session: null, offer: null };
+    // held: the sentence for an account that has a plan already.
+    const state = { view: "loading", session: null, offer: null, held: "buy_already_pro" };
+    const plan = maxAsked ? "max" : "pro";
+    const boxKey = maxAsked ? "buy_box_max" : "buy_box";
+    if (maxAsked) {
+      // The same page for Max: its title, its mark and its sentences.
+      const relabel = (from, to) => all('[data-word="' + from + '"]').forEach((node) => node.setAttribute("data-word", to));
+      relabel("buy_title", "buy_title_max");
+      relabel("buy_get", "buy_get_max");
+      relabel("buy_signed_out_lead", "buy_signed_out_lead_max");
+      relabel("buy_closed", "buy_max_closed");
+      one(".mark").classList.toggle("full", true);
+      one("h1").textContent = document.title = "Ownflow Max";
+    }
     const box = one("[data-buy-box]");
     const boxError = one("[data-buy-box-error]");
     const go = one("[data-buy-continue]");
@@ -1176,20 +1258,21 @@
     }
 
     // Without the conditions, the box's text and its link's, nothing is sold.
-    const hasConditions = () => ["buy_conditions", "buy_box", "buy_box_terms"].every((key) => typeof words[key] === "string");
+    const hasConditions = () => ["buy_conditions", boxKey, "buy_box_terms"].every((key) => typeof words[key] === "string");
 
     function draw() {
       const shown = hasConditions() ? state.view : "closed";
       ["loading", "closed", "signed_out", "ready", "held", "checking", "failed"].forEach((view) => {
         all('[data-buy-view="' + view + '"]').forEach((node) => show(node, shown === view));
       });
+      if (shown === "held") one('[data-buy-view="held"]').textContent = t(state.held);
       one("[data-buy-account]").textContent = t("buy_for_account", { email: emailOf(state.session) });
       one("[data-buy-price]").textContent = state.offer ? formatPrice(state.offer.price, "narrowSymbol") : "";
       one("[data-buy-tax]").textContent = state.offer ? t(state.offer.price.currency === "usd" ? "tax_usd" : "tax_eur") : "";
       all("[data-buy-conditions]").forEach((node) => {
         sentence(node, "buy_conditions", t("buy_withdraw_link"), "withdraw", { href: "withdraw" });
       });
-      sentence(one("[data-buy-agree]"), "buy_box", t("buy_box_terms"), "terms", { href: termsHref(), target: "_blank", rel: "noopener" });
+      sentence(one("[data-buy-agree]"), boxKey, t("buy_box_terms"), "terms", { href: termsHref(), target: "_blank", rel: "noopener" });
       syncBox();
     }
 
@@ -1220,7 +1303,7 @@
       let status;
       let terms = {};
       try {
-        status = await api("GET", "/billing/status");
+        status = await api("GET", "/billing/status", null, false, PLANS_HEADERS);
         if (!status.subscription && !status.granted_plan_id) terms = await api("GET", "/billing/terms");
       } catch (e) {
         if (await handleAuthError(e)) {
@@ -1235,17 +1318,22 @@
       }
       const sub = status.subscription;
       if (sub) {
+        const onMax = planKey(sub.plan_id) === "plan_max";
+        // A Pro account asking for Max is told how to move, also while its payment has failed.
+        const move = maxAsked && !onMax && sub.status === "past_due";
         // /account explains a failed payment and a pause, and has the way on.
-        if (["past_due", "unpaid", "paused"].indexOf(sub.status) >= 0) {
+        if (!move && ["past_due", "unpaid", "paused"].indexOf(sub.status) >= 0) {
           window.location.replace("account");
           return;
         }
+        state.held = onMax ? "buy_already_max" : maxAsked ? "buy_move_to_max" : "buy_already_pro";
         view(sub.status === "incomplete" ? "checking" : "held");
         return;
       }
       // Pro given rather than bought (the owner's or a beta grant): a purchase would buy nothing, whatever
       // prices came with the answer.
       if (status.granted_plan_id) {
+        state.held = planKey(status.granted_plan_id) === "plan_max" ? "buy_already_max" : maxAsked ? "account_given_pro" : "buy_already_pro";
         view("held");
         return;
       }
@@ -1287,12 +1375,12 @@
       const currency = state.offer.price.currency;
       try {
         const out = await api("POST", "/billing/checkout", {
-          plan_id: "pro",
+          plan_id: plan,
           currency: currency,
           consent: { terms_version: state.offer.terms_version, starts_now: true, language: lang },
         });
         const url = redirectUrl(out);
-        if (track("checkout_started", { plan_id: "pro", currency: currency, trial_days: out.trial_days })) await wait(250);
+        if (track("checkout_started", { plan_id: plan, currency: currency, trial_days: out.trial_days })) await wait(250);
         window.location.assign(url);
       } catch (e) {
         opening = false;
@@ -1301,10 +1389,15 @@
           state.session = null;
           view("signed_out");
           sayKey("err_unauthorized", "error");
+        } else if (e.code === "subscription_exists" && maxAsked) {
+          // Which plan the account has decides the sentence, so it is read again.
+          say(null);
+          await loadOffer();
+          if (state.view === "ready") sayError(e);
         } else if (e.code === "subscription_exists") {
           say(null);
           view("held");
-        } else if (e.code === "billing_not_configured" || e.code === "terms_unavailable") {
+        } else if (e.code === "billing_not_configured" || e.code === "terms_unavailable" || (maxAsked && (e.code === "bad_request" || e.code === "conflict"))) {
           say(null);
           view("closed");
         } else if (e.code === "terms_outdated" || e.code === "consent_required") {
@@ -1339,7 +1432,7 @@
     panel = signInPanel(one("[data-signin]"), signedIn);
 
     return async function boot() {
-      if (!config.sales_open || !hasConditions()) {
+      if (!config.sales_open || (maxAsked && !config.max_open) || !hasConditions()) {
         view("closed");
         return;
       }

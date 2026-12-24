@@ -12,6 +12,7 @@ main { flex: 1; display: grid; grid-template-columns: minmax(0, 420px); place-co
 /* The mark above the title: one replaceable part. Our logo, half filled. */
 .mark { display: block; position: relative; width: 84px; min-height: 0; aspect-ratio: 1; border-radius: 50%; background: #f4f1ea; }
 .mark i { position: absolute; left: 32.4%; top: 17.6%; width: 55.56%; height: 55.56%; border-radius: 50%; background: linear-gradient(#2b2b66 50%, #ef8a78 50.5%, #d9566a); }
+.mark.full i { background: linear-gradient(#ef8a78, #d9566a); }
 
 h1 { margin: 20px 0 28px; font-size: 40px; text-align: center; outline-offset: 8px; }
 .card { width: 100%; margin: 0; padding: 30px 30px 18px; border-radius: 26px; }

@@ -3,7 +3,8 @@
  *
  * While sales are closed, "Get Pro" and "Get Max" only answer in place. Nothing here signs anyone in, loads anything
  * from another host, or stores anything. billing.js runs before this script for its switch alone: with sales_open on, it
- * makes "Get Pro" a link to /buy.
+ * makes "Get Pro" a link to /buy, and "Get Max" one to
+ * /buy?plan=max when Max is open.
  */
 (function () {
   "use strict";
@@ -21,12 +22,14 @@
   const NOTE = {
     pro: "Payments aren’t open yet, so nothing is charged. " + download("pro") + " and start free.",
     max: "Payments aren’t open yet, so nothing is charged. " + download("max") + ", or " + write + ".",
+    maxClosed: "Payments for Max aren’t open yet. Nothing is charged.",
   };
   all("[data-buy]").forEach((button) =>
     button.addEventListener("click", (event) => {
       event.preventDefault();
       const plan = button.dataset.buy;
-      one('[data-buy-note="' + plan + '"]').innerHTML = NOTE[plan];
+      // billing.js marks "Get Max" when payments are open and Max's are not.
+      one('[data-buy-note="' + plan + '"]').innerHTML = button.hasAttribute("data-closed") ? NOTE.maxClosed : NOTE[plan];
     })
   );
 
