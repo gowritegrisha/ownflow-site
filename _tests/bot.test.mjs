@@ -42,8 +42,8 @@ describe("the bot page's file", () => {
   test("bot.html sits at the root, so GitHub Pages serves it at /bot", () => {
     assert.ok(fs.existsSync(path.join(ROOT, "bot.html")));
     assert.ok(!fs.existsSync(path.join(ROOT, "bot")), "a bot/ folder would take /bot");
-    assert.equal(tags.find((t) => t.name === "link" && t.attrs.rel === "canonical").attrs.href, "https://ownflow.ai/bot.html");
-    assert.equal(meta("property", "og:url"), "https://ownflow.ai/bot.html");
+    assert.equal(tags.find((t) => t.name === "link" && t.attrs.rel === "canonical").attrs.href, "https://ownflow.ai/bot");
+    assert.equal(meta("property", "og:url"), "https://ownflow.ai/bot");
   });
 
   test("title and description, the same in the share tags", () => {
@@ -78,7 +78,9 @@ describe("the bot page's file", () => {
     const targets = tags.flatMap((t) => [t.attrs.href, t.attrs.src]).filter((v) => v !== undefined && !/^(https?:|mailto:)/.test(v));
     for (const target of targets) {
       assert.ok(target !== "" && target !== "#" && !target.startsWith("/"), `"${target}": a real, relative target`);
-      const [file, anchor] = target.split("#");
+      const [short, anchor] = target.split("#");
+      // as GitHub Pages answers it: ./ is the home page and dpa is dpa.html
+      const file = short === "" ? "" : short === "./" ? "index.html" : path.extname(short) ? short : `${short}.html`;
       if (!file) assert.ok(ids.has(anchor), `${target}: no such id`);
       else {
         assert.ok(fs.existsSync(path.join(ROOT, file)), `${target}: no such file`);
@@ -96,7 +98,7 @@ describe("what the bot page tells the people in the call", () => {
     assert.doesNotMatch(main, /consent/i, "one person's ok is not presented as consent for everyone");
     assert.match(main, /they, or the organisation they sent the bot for, are the controller of your data/);
     assert.match(main, /Ownflow processes it only for them, under Ownflow's processor terms/);
-    assert.ok(tags.some((t) => t.name === "a" && t.attrs.href === "dpa.html"));
+    assert.ok(tags.some((t) => t.name === "a" && t.attrs.href === "dpa"));
   });
 
   test("the bot's commands, in the forms the bot accepts", () => {
@@ -152,21 +154,12 @@ describe("the processor terms list Recall.ai", () => {
 
   test("a new version that says what changed", () => {
     assert.match(dpa, /<p>Version \d{4}-\d{2}-\d{2}\.\d+\. These terms are part of/);
-    assert.match(dpa, /What changed in this version: [^<]*Recall\.ai joins the sub-processors, for the bot only\./);
+    assert.match(dpa, /<p>What changed in this version:<\/p>\s*<ul>\s*<li>Amazon Web Services joins the sub-processors\./);
   });
 
-  test("Recall.ai's start date is 14 days after the version's date, in both places", () => {
-    // Set the version to the day the page is published; the start date follows it.
-    const [, version] = dpa.match(/<p>Version (\d{4}-\d{2}-\d{2})\.\d+\./);
-    const start = new Date(`${version}T00:00:00Z`);
-    start.setUTCDate(start.getUTCDate() + 14);
-    const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-    const written = `${start.getUTCDate()} ${MONTHS[start.getUTCMonth()]} ${start.getUTCFullYear()}`;
-    assert.match(
-      dpa,
-      new RegExp(`Recall\\.ai receives your call data from ${written} at the earliest, 14 days after this version was published\\. Before that date, the bot goes only to Ownflow's own test calls\\.`)
-    );
-    assert.match(row, new RegExp(`From ${written} at the earliest, runs the meeting bot in a Google Meet call you send it to\\. Before that date, only in Ownflow's own test calls\\.`));
+  test("Recall.ai's start date is in its row", () => {
+    // 14 days after version 2026-12-11.1, which added Recall.ai. The other date on the page is Amazon's.
+    assert.match(row, /From 25 December 2026 at the earliest, runs the meeting bot in a Google Meet call you send it to\. Before that date, only in Ownflow's own test calls\./);
     assert.equal([...dpa.matchAll(/\d{1,2} (January|February|March|April|May|June|July|August|September|October|November|December) \d{4}/g)].length, 2, "no other date to keep in step");
   });
 
@@ -184,15 +177,15 @@ describe("the processor terms list Recall.ai", () => {
   });
 
   test("the terms link the bot page", () => {
-    assert.ok(tagsOf(dpa).some((t) => t.name === "a" && t.attrs.href === "bot.html"));
+    assert.ok(tagsOf(dpa).some((t) => t.name === "a" && t.attrs.href === "bot"));
   });
 });
 
 describe("the bot page is findable", () => {
   test("in sitemap.xml and llms.txt, next to the other legal pages", () => {
-    assert.match(read("sitemap.xml"), /<loc>https:\/\/ownflow\.ai\/bot\.html<\/loc>/);
+    assert.match(read("sitemap.xml"), /<loc>https:\/\/ownflow\.ai\/bot<\/loc>/);
     const llms = read("llms.txt");
-    assert.match(llms, /\(https:\/\/ownflow\.ai\/bot\.html\)/);
+    assert.match(llms, /\(https:\/\/ownflow\.ai\/bot\)/);
     assert.doesNotMatch(llms, /without a bot|No bot joins a call you're in/, "llms.txt doesn't say there is no bot at all");
   });
 });

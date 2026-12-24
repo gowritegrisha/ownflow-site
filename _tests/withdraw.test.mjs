@@ -82,7 +82,7 @@ describe("withdraw", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, (
     await t.sees(word("withdraw_step1_until", { date: "4 January 2099" }));
     await t.sees(word("withdraw_step1_money_amount", { amount: "€18" }));
     await t.sees(word("withdraw_step1_cancel_until", { date: "14 January 2027" }));
-    assert.equal(await t.page.js("document.querySelector('[data-cta-id=withdraw-cancel]').getAttribute('href')"), "account.html");
+    assert.equal(await t.page.js("document.querySelector('[data-cta-id=withdraw-cancel]').getAttribute('href')"), "account");
   });
 
   test("signed in, step 1: a price with no refund date names no amount", async () => {

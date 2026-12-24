@@ -80,7 +80,9 @@ describe("the pricing page's files", () => {
       const address = t.attrs.href ?? t.attrs.src;
       if (!address || /^(https?:|mailto:)/.test(address)) continue;
       const [file, anchor] = address.split("#");
-      const target = file || "pricing.html";
+      // as GitHub Pages answers it: ./ is the home page and /privacy is privacy.html
+      const name = file === "" ? "pricing" : file === "./" ? "index" : file;
+      const target = path.extname(name) ? name : `${name}.html`;
       assert.ok(fs.existsSync(path.join(ROOT, target)), address);
       if (anchor) assert.ok(ids(target).has(anchor), address);
     }
@@ -91,7 +93,7 @@ describe("the pricing page's files", () => {
     assert.doesNotMatch(html, /<script[^>]+billing\.js/);
     for (const plan of ["pro", "max"]) {
       const button = tags.find((t) => t.attrs["data-buy"] === plan);
-      assert.deepEqual([button.name, button.attrs.href, button.attrs["data-cta-id"]], ["a", "download.html", `pricing-${plan}_checkout`]);
+      assert.deepEqual([button.name, button.attrs.href, button.attrs["data-cta-id"]], ["a", "download", `pricing-${plan}_checkout`]);
     }
     const { supportEmail } = JSON.parse(read("support.json"));
     assert.ok(js.includes(`mailto:${supportEmail}?`), "'write to us' goes to the site's support address");
@@ -136,6 +138,19 @@ describe("the pricing page's files", () => {
       assert.ok(text.includes(line), line);
   });
 
+  test("calls: written down on the Mac without an account, in the cloud with one", () => {
+    const text = visible(markup);
+    for (const line of [
+      "Calls written down on your Mac, no account No limit No limit No limit",
+      "Calls written down in the cloud, with an account",
+      "Calls you keep on your Mac",
+      "Sound of calls in the cloud",
+      "Calls in the cloud and AI need an account.",
+    ])
+      assert.ok(text.includes(line), line);
+    assert.doesNotMatch(text, /Calls and AI need an account|Calls written down, with an account/);
+  });
+
   test("structured data offers the three plans, none of the paid ones as in stock, and only lines of the page", () => {
     const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
     assert.deepEqual(blocks.map((b) => b["@type"]), ["SoftwareApplication"]);
@@ -150,21 +165,21 @@ describe("the pricing page's files", () => {
   test("title, description, canonical and the share picture", () => {
     const meta = (name) => new RegExp(`<meta (?:property|name)="${name}" content="([^"]*)"`).exec(html)?.[1];
     assert.match(html, /<title>Ownflow pricing: Free, Pro and Max<\/title>/);
-    assert.match(html, new RegExp(`<link rel="canonical" href="${SITE}pricing.html">`));
-    assert.equal(meta("og:url"), `${SITE}pricing.html`);
+    assert.match(html, new RegExp(`<link rel="canonical" href="${SITE}pricing">`));
+    assert.equal(meta("og:url"), `${SITE}pricing`);
     assert.equal(meta("og:image"), `${SITE}og-word.png`);
     assert.equal(meta("twitter:image"), `${SITE}og-word.png`);
     for (const name of ["og:description", "twitter:description"]) assert.equal(meta(name), meta("description"), name);
-    assert.match(read("sitemap.xml"), /<loc>https:\/\/ownflow\.ai\/pricing\.html<\/loc>\s*<lastmod>2026-12-22<\/lastmod>/);
+    assert.match(read("sitemap.xml"), /<loc>https:\/\/ownflow\.ai\/pricing<\/loc>\s*<lastmod>2026-12-23<\/lastmod>/);
   });
 
   test("llms.txt and llms-full.txt name the three plans, in lines of the page", () => {
-    const bullet = read("llms.txt").match(/^- \[Pricing\]\(https:\/\/ownflow\.ai\/pricing\.html\): (.*)$/m)[1];
+    const bullet = read("llms.txt").match(/^- \[Pricing\]\(https:\/\/ownflow\.ai\/pricing\): (.*)$/m)[1];
     assert.match(bullet, /Free.*Pro at €18 or \$18 a month.*Max at €69 or \$69 a month/);
     assert.match(bullet, /nothing is charged/);
 
     const full = read("llms-full.txt");
-    const start = full.indexOf("Source: https://ownflow.ai/pricing.html");
+    const start = full.indexOf("Source: https://ownflow.ai/pricing\n");
     assert.ok(start > 0, "llms-full.txt has a pricing section");
     const section = full.slice(start, full.indexOf("\n---\n", start));
     assert.deepEqual([...section.matchAll(/^## (.+)$/gm)].map((m) => m[1]), ["Free", "Pro", "Max", "Before you pay"]);
@@ -176,6 +191,60 @@ describe("the pricing page's files", () => {
       .map((line) => line.replace(/^#+ /, "").replace(/^- /, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").trim())
       .filter((line) => line && !page.includes(line));
     assert.deepEqual(extra, [], "every line of llms-full.txt's pricing section is on the page");
+  });
+});
+
+// Hex colours of a rule's background, as hue (degrees), saturation and lightness.
+const hsl = (hex) => {
+  const [r, g, b] = [0, 2, 4].map((n) => parseInt(hex.slice(n, n + 2), 16) / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  const h = d === 0 ? 0 : max === r ? 60 * (((g - b) / d + 6) % 6) : max === g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
+  return { h, s: d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1)), l };
+};
+
+describe("the pricing page's look", () => {
+  // Night turns into rose and paper: no orange or yellow under the blue, in the sky, the picture frames or the
+  // privacy card. Paper is warm too, but too light to read as yellow.
+  test("the sky, the picture frames and the privacy card have no orange or yellow in them", () => {
+    const rules = [...css.matchAll(/([^{}]*\.(?:sky|ds|here)(?![\w-])[^{}]*)\{[^{}]*?background:([^;{}]*)/g)];
+    assert.ok(rules.length >= 5, `${rules.length} rules with a background`);
+    const warm = rules.flatMap(([, selector, background]) =>
+      [...background.matchAll(/#([0-9a-f]{6})(?:[0-9a-f]{2})?\b/gi)]
+        .map((m) => ({ selector: selector.trim(), hex: m[1], ...hsl(m[1]) }))
+        .filter((c) => c.h >= 10 && c.h <= 65 && c.s > 0.5 && c.l < 0.9)
+        .map((c) => `${c.selector}: #${c.hex}`)
+    );
+    assert.deepEqual(warm, []);
+  });
+
+  // _src/pricing/mark.html is the only copy of the mark, so that changing it changes every place the page shows one
+  test("the round mark is one part, the same in all five places, with no glow and no big disc", () => {
+    const mark = read("_src/pricing/mark.html").trim();
+    assert.equal(html.split(mark).length - 1, 5);
+    assert.equal([...html.matchAll(/class="mk"/g)].length, 5);
+    // every rule for a mark the page shows; the call scene's (.tl3) is not in the markup
+    const glows = [...css.matchAll(/([^{}]*\.mk(?![\w-])[^{}]*)\{[^{}]*box-shadow:(?!none)/g)].map((m) => m[1].trim()).filter((selector) => !selector.includes(".tl3"));
+    assert.deepEqual(glows, []);
+    assert.doesNotMatch(css, /\.wk[^{}]*\.mk\s*\{[^}]*width:30cqw/);
+  });
+
+  // name and price come first, then the sentence, the card and the buttons, in the markup as on a phone
+  test("each plan's markup reads in the order a phone shows it", () => {
+    const stops = [...html.matchAll(/<article class="stop (\w+)">([\s\S]*?)<\/article>/g)];
+    assert.deepEqual(stops.map((m) => m[1]), ["free", "pro", "max"]);
+    for (const [, name, body] of stops) {
+      const at = ['<h2 class="nm">', '<p class="pr">', '<p class="wh">', '<div class="sc">', 'class="go', 'class="fine"'].map((s) => body.indexOf(s));
+      assert.ok(at.every((n) => n >= 0), `${name}: ${at}`);
+      assert.deepEqual([...at].sort((a, b) => a - b), at, `${name}: ${at}`);
+    }
+  });
+
+  test("the call's name", () => {
+    assert.ok(visible(markup).includes("Catch-up with Mira and Leo"));
+    assert.doesNotMatch(html, /Shared folders pilot/);
   });
 });
 
@@ -359,7 +428,7 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
     // where the words are, and the viewport with their letters made invisible
     const behind = async () => {
       assert.equal(await page.js(`getComputedStyle(document.querySelector('${LINE}')).color`), "rgb(255, 255, 255)", "white words");
-      const boxes = await page.js(`(() => { const e = document.querySelector('${LINE}'); e.scrollIntoView({ block: 'center', behavior: 'instant' }); e.style.color = 'transparent';
+      const boxes = await page.js(`(() => { const e = document.querySelector('${LINE}'); e.scrollIntoView({ block: 'center', behavior: 'instant' }); document.querySelectorAll('.here *').forEach((c) => (c.style.color = 'transparent'));
         const r = document.createRange(); r.selectNodeContents(e); return [...r.getClientRects()].map((b) => [b.left, b.top, b.width, b.height].map(Math.round)) })()`);
       assert.ok(boxes.length, "the line is shown");
       await page.wait(100);
@@ -399,6 +468,123 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
     }
     await page.open(`${base}/pricing`);
     await measure("without JavaScript", plain);
+    assert.deepEqual(low, []);
+    await page.send("Emulation.clearDeviceMetricsOverride");
+  });
+
+  const PHONES = [320, 393, 430, 600];
+  const at = (width) => ({ width, height: width === 320 ? 568 : 844 });
+
+  test("up to 600 px each plan shows name and price, the mark on the right, the sentence, the card, the button", async () => {
+    for (const width of PHONES) {
+      await answered("/pricing?still=1", at(width));
+      const plans = await page.js(`[...document.querySelectorAll('.stop')].map((stop) => {
+        const one = (s) => [...stop.querySelectorAll(s)].find((e) => e.getClientRects().length);
+        const box = (s) => one(s).getBoundingClientRect(), words = (s) => { const r = document.createRange(); r.selectNodeContents(one(s));
+          return Math.max(...[...r.getClientRects()].map((c) => c.right)) };
+        const s = stop.getBoundingClientRect(), nm = box('h2'), pr = box('.pr'), mk = box('.mk'), wh = box('.wh'), card = box('.pp, .dn'), go = box('.go'), fine = box('.fine');
+        return { plan: stop.classList[1], left: [nm, pr, wh, card, go, fine].every((b) => Math.abs(b.left - s.left) <= 3),
+          mark: [Math.round(mk.width), Math.round(s.right - mk.right), mk.top < pr.bottom && mk.bottom > nm.top],
+          clear: words('.pr') <= mk.left, down: [nm.bottom <= pr.top + 1, pr.bottom <= wh.top, wh.bottom <= card.top, card.bottom <= go.top, go.bottom <= fine.top] };
+      })`);
+      for (const { plan, ...seen } of plans)
+        assert.deepEqual(seen, { left: true, mark: [92, 0, true], clear: true, down: [true, true, true, true, true] }, `${width} ${plan}`);
+    }
+  });
+
+  test("above 600 px the logo and its card stand on top, the logo whole, and the names on one line", async () => {
+    for (const width of [768, 1440]) {
+      await answered("/pricing?still=1", { width, height: 900 });
+      const plans = await page.js(`[...document.querySelectorAll('.stop')].map((stop) => {
+        const box = (s) => stop.querySelector(s).getBoundingClientRect();
+        return { above: box('.sc').bottom <= box('h2').top + 1, name: Math.round(box('h2').top), mark: box('.mk').bottom <= box('.pp, .dn').top };
+      })`);
+      assert.deepEqual(plans.map((p) => [p.above, p.mark]), [[true, true], [true, true], [true, true]], String(width));
+      assert.equal(new Set(plans.map((p) => p.name)).size, 1, `${width}: ${plans.map((p) => p.name)}`);
+    }
+  });
+
+  test("up to 600 px the table shows all three plans, with no sideways scroll and no word spilling over", async () => {
+    for (const width of PHONES) {
+      await answered("/pricing", at(width));
+      await press("summary");
+      const fit = await page.js(`(() => { const box = document.querySelector('.tw'), cells = [...box.querySelectorAll('th, td')];
+        const spill = cells.filter((cell) => { const r = document.createRange(); r.selectNodeContents(cell); const c = cell.getBoundingClientRect();
+          return [...r.getClientRects()].some((w) => w.right > c.right + 0.5 || w.left < c.left - 0.5) }).map((cell) => cell.textContent);
+        return { across: box.scrollWidth - box.clientWidth, outside: [...box.querySelectorAll('thead th')].filter((th) => th.getBoundingClientRect().right > innerWidth + 0.5).length, spill };
+      })()`);
+      assert.deepEqual(fit, { across: 0, outside: 0, spill: [] }, String(width));
+    }
+  });
+
+  test("on phones no word is cut off: each stays inside the screen and every box that clips", async () => {
+    for (const width of [320, 393, 430]) {
+      await answered("/pricing?still=1", at(width));
+      await press("summary");
+      await press("[data-w=cloud]");
+      await page.wait(700);
+      const cut = await page.js(`(() => { const out = [];
+        const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let node; (node = walk.nextNode()); ) {
+          const el = node.parentElement;
+          if (!node.nodeValue.trim() || el.closest('script, style, .skip, [data-analytics-banner]') || !el.getClientRects().length || getComputedStyle(el).visibility === 'hidden') continue;
+          const range = document.createRange(); range.selectNodeContents(node);
+          for (const r of range.getClientRects()) {
+            if (!r.width) continue;
+            let edge = r.right > innerWidth + 1 || r.left < -1;
+            for (let a = el; a && a !== document.documentElement && !edge; a = a.parentElement) {
+              if (getComputedStyle(a).overflowX === 'visible') continue;
+              const c = a.getBoundingClientRect();
+              edge = r.right > c.right + 1 || r.left < c.left - 1;
+            }
+            if (edge) { out.push(node.nodeValue.trim().slice(0, 40)); break; }
+          }
+        }
+        return out; })()`);
+      assert.deepEqual(cut, [], String(width));
+      assert.equal(await page.js("document.documentElement.scrollWidth - innerWidth"), 0, `${width} across`);
+    }
+  });
+
+  // Where the night turns to rose, Pro's last line is still white on the purple and Max already begins in ink on the
+  // rose; the privacy card's big words stand on the same light. All of them have to be checked against the picture.
+  // On a computer the card's words run further across its light, so the card is checked there too, in both its states.
+  test("the words on the rose light keep 4.5:1: the privacy card, and on phones Pro's last line and Max's name and price", async () => {
+    const low = [];
+    const cases = [
+      ...[320, 393, 430, 440].map((width) => ({ ...at(width), selectors: [".pro .fine", ".max h2", ".max .pr", ".here li"] })),
+      ...[601, 900, 1180, 1440, 1920].flatMap((width) => ["local", "cloud"].map((where) => ({ width, height: 900, where, selectors: [".here li"] }))),
+    ];
+    for (const { selectors, where, width, height } of cases) {
+      await answered("/pricing?still=1", { width, height });
+      if (where === "cloud") {
+        await press("[data-w=cloud]");
+        await page.wait(700); // the cloud's column has opened
+      }
+      for (const selector of selectors) {
+        // the words' colour, then the screen with no word anywhere in their section: with such tight lines a price's
+        // box reaches into the name above it
+        const { ink, boxes } = await page.js(`(() => { const all = [...document.querySelectorAll('${selector}')].filter((e) => e.getClientRects().length);
+          all[0].scrollIntoView({ block: 'center', behavior: 'instant' });
+          const ink = getComputedStyle(all[0]).color, boxes = all.flatMap((e) => { const r = document.createRange(); r.selectNodeContents(e);
+            return [...r.getClientRects()].map((b) => [b.left, b.top, b.width, b.height].map(Math.round)).filter((b) => b[2] > 0 && b[3] > 0) });
+          const section = all[0].closest('section'); [section, ...section.querySelectorAll('*')].forEach((c) => (c.style.color = 'transparent')); return { ink, boxes } })()`);
+        await page.wait(100);
+        const { data } = await page.send("Page.captureScreenshot", { format: "png" });
+        const ratio = await page.js(`new Promise((done, fail) => { const img = new Image(); img.onerror = () => fail(new Error('no picture')); img.onload = () => { try {
+          const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+          const linear = (v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+          const light = (r, g, b) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+          const words = light(...${JSON.stringify(ink)}.match(/[\\d.]+/g).map(Number).slice(0, 3));
+          let worst = 99;
+          for (const box of ${JSON.stringify(boxes)}) { const d = x.getImageData(...box).data;
+            for (let i = 0; i < d.length; i += 4) { const behind = light(d[i], d[i + 1], d[i + 2]);
+              worst = Math.min(worst, (Math.max(words, behind) + 0.05) / (Math.min(words, behind) + 0.05)) } }
+          done(worst) } catch (e) { fail(e) } }; img.src = 'data:image/png;base64,${data}' })`);
+        if (!(ratio >= 4.5)) low.push(`${width}${where ? ` ${where}` : ""} ${selector}: ${ratio.toFixed(2)}`);
+        await page.js("document.querySelectorAll('section, section *').forEach((c) => c.style.removeProperty('color'))");
+      }
+    }
     assert.deepEqual(low, []);
     await page.send("Emulation.clearDeviceMetricsOverride");
   });
@@ -453,7 +639,7 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
         buy: [...document.querySelectorAll('[data-buy]')].map((a) => a.getAttribute('href')),
         cloud: shown(document.querySelector('.up li')), local: [...document.querySelectorAll('.here li')].filter(shown).map((li) => li.textContent),
         switches: [...document.querySelectorAll('.cur, .sw')].filter(shown).length } })()`);
-  const plain = { js: false, buy: ["download.html", "download.html"], cloud: true, local: ["The sound of your dictation"], switches: 0 };
+  const plain = { js: false, buy: ["download", "download"], cloud: true, local: ["The sound of your dictation", "Calls you keep on your Mac"], switches: 0 };
 
   test("without JavaScript the paid buttons download, and every line about the cloud is shown", async () => {
     await visit("/pricing");

@@ -207,7 +207,7 @@ describe("account and done", { skip }, () => {
   test("Free: what Pro adds, the way to buy it, and the withdrawal button", async () => {
     await account();
     await t.sees(word("pro_includes"));
-    assert.equal(await t.page.js("document.querySelector('[data-cta-id=account-get_pro]').getAttribute('href')"), "buy.html");
+    assert.equal(await t.page.js("document.querySelector('[data-cta-id=account-get_pro]').getAttribute('href')"), "buy");
     assert.equal(await t.text("[data-cta-id=account-withdraw]"), "Withdraw from contract here");
   });
 

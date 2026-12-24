@@ -18,11 +18,15 @@ Ownflow website (ownflow.ai), served by GitHub Pages.
 - `/billing/done` asks `GET /billing/status` every 3 seconds for up to a minute. The plan itself is granted by the webhook, not by this page. `/account` has no plan change, and the site never calls `POST /billing/change_plan`.
 - Analytics, only after Allow: `checkout_started` (`plan_id`, `currency`, `trial_days`) and `checkout_done` (`plan_id`, `currency`, `status`). No name or address goes into an event, and these pages are never recorded.
 
+## Addresses
+
+Links, canonical tags and the text copies give each page without ".html" (`/pricing`, `/download`, `/privacy`). GitHub Pages answers both spellings without redirecting, so the files keep their names and the old addresses still work. The apps and the release script open some of each. Links between pages are relative (`pricing`, `./#dictation`, `../support`). `/pricing/` with a slash answers 404. A preview server has to resolve `/pricing` to `pricing.html`, as `_src/home/tools/serve-home.mjs` does. `_tests/addresses.test.mjs` checks all of this.
+
 ## The pricing page (`pricing.html`)
 
 `pricing.html`, `pricing-v2.css` and `pricing-v2.js` are built from `_src/pricing/` by the same build as the home page. It shows Free, Pro at 18 and Max at 69 a month, in euros or dollars.
 
-- Payments are off. "Get Pro" and "Get Max" only answer under the button and start no sign-in; without JavaScript they open `download.html`. Nothing is stored but the currency the visitor picks (`ownflow_currency`, the name `billing.js` used).
+- Payments are off. "Get Pro" and "Get Max" only answer under the button and start no sign-in; without JavaScript they open `/download`. Nothing is stored but the currency the visitor picks (`ownflow_currency`, the name `billing.js` used).
 - Euros or dollars: `?currency=eur|usd`, else the stored choice, else the browser's time zone (a US zone means dollars).
 - The Mac app's Upgrade link, `pricing?plan=pro`, brings the Pro card into view; an older app's `?plan=business` does the same, and `?plan=max` shows Max.
 
@@ -40,7 +44,7 @@ git checkout <commit> -- home-v4.css home-v4.js pricing-v2.css pricing-v2.js 'as
 git commit -m "Keep the new pages' files for cached visitors"
 ```
 
-CTA ids that the previous home page had and this one does not: `home-agent_demo_pause`, `home-agent_demo_run_all`, `home-dictation_demo_finish`, `home-dictation_demo_pause`, `home-dictation_demo_send`, `home-dictation_demo_shift_key`, `home-footer_dictation`, `home-footer_iphone`, `home-footer_meetings`, `home-footer_next_steps`, `home-footer_rewrite`, `home-footer_teams`, `home-footer_your_ai`, `home-header_agents`, `home-header_dictation`, `home-header_iphone`, `home-header_logo`, `home-header_meetings`, `home-header_privacy`, `home-hero_demo_bot`, `home-hero_demo_dictation`, `home-hero_demo_notes`, `home-iphone_demo_cancel`, `home-iphone_demo_dictate`, `home-iphone_demo_finish`, `home-iphone_demo_pause`, `home-iphone_demo_send`, `home-join_download`, `home-join_log_in`, `home-join_send_link`, `home-meetings_demo_no_bot`, `home-meetings_demo_pause`, `home-meetings_demo_record`, `home-meetings_demo_stop`, `home-meetings_demo_with_bot`, `home-privacy_link`, `home-rewrite_demo_cancel`, `home-rewrite_demo_fix`, `home-rewrite_demo_fix_mistakes`, `home-rewrite_demo_formal`, `home-rewrite_demo_friendly`, `home-rewrite_demo_pause`, `home-rewrite_demo_replace`, `home-rewrite_demo_rewrite`, `home-rewrite_demo_select`, `home-rewrite_demo_shorter`, `home-rewrite_demo_undo`, `home-team_demo_accept_<n>`, `home-team_demo_dismiss_<n>`, `home-team_demo_pause`. Events with these ids stop arriving when the page ships. New ids: `home-close_pause`, `home-close_send_link`, `home-faq_consent`, `home-faq_languages`, `home-faq_recordings`, `home-faq_sends_alone`, `home-footer_log_in`, `home-header_jobs`, `home-header_price`, `home-header_send_link`, `home-hero_pause`, `home-hero_send_link`, `home-iphone_replay`, `home-jobs_ask`, `home-jobs_dictation`, `home-jobs_done`, `home-jobs_rewrite`, `home-plan_free_download`, `home-plan_free_send_link`, `home-plan_compare`. The six funnel ids keep their names, order and targets, and `home-meetings_link` is now the "Catch it." job.
+CTA ids that the previous home page had and this one does not: `home-agent_demo_pause`, `home-agent_demo_run_all`, `home-dictation_demo_finish`, `home-dictation_demo_pause`, `home-dictation_demo_send`, `home-dictation_demo_shift_key`, `home-footer_dictation`, `home-footer_iphone`, `home-footer_meetings`, `home-footer_next_steps`, `home-footer_rewrite`, `home-footer_teams`, `home-footer_your_ai`, `home-header_agents`, `home-header_dictation`, `home-header_iphone`, `home-header_logo`, `home-header_meetings`, `home-header_privacy`, `home-hero_demo_bot`, `home-hero_demo_dictation`, `home-hero_demo_notes`, `home-iphone_demo_cancel`, `home-iphone_demo_dictate`, `home-iphone_demo_finish`, `home-iphone_demo_pause`, `home-iphone_demo_send`, `home-join_download`, `home-join_log_in`, `home-join_send_link`, `home-meetings_demo_no_bot`, `home-meetings_demo_pause`, `home-meetings_demo_record`, `home-meetings_demo_stop`, `home-meetings_demo_with_bot`, `home-privacy_link`, `home-rewrite_demo_cancel`, `home-rewrite_demo_fix`, `home-rewrite_demo_fix_mistakes`, `home-rewrite_demo_formal`, `home-rewrite_demo_friendly`, `home-rewrite_demo_pause`, `home-rewrite_demo_replace`, `home-rewrite_demo_rewrite`, `home-rewrite_demo_select`, `home-rewrite_demo_shorter`, `home-rewrite_demo_undo`, `home-team_demo_accept_<n>`, `home-team_demo_dismiss_<n>`, `home-team_demo_pause`. Events with these ids stop arriving when the page ships. New ids: `home-close_pause`, `home-close_send_link`, `home-faq_consent`, `home-faq_languages`, `home-faq_recordings`, `home-faq_sends_alone`, `home-footer_log_in`, `home-header_jobs`, `home-header_price`, `home-header_send_link`, `home-hero_pause`, `home-hero_send_link`, `home-jobs_ask`, `home-jobs_dictation`, `home-jobs_done`, `home-jobs_rewrite`, `home-plan_free_download`, `home-plan_free_send_link`, `home-plan_compare`. The six funnel ids keep their names, order and targets, and `home-meetings_link` is now the "Catch it." job.
 
 ## The version on the download page
 
@@ -91,6 +95,7 @@ No page sends the browser on to a URL taken from its query or fragment.
 With Node 22 and Google Chrome, from the repo root:
 
 ```
+node --test _tests/addresses.test.mjs
 node --test _tests/analytics.test.mjs
 node --test _tests/billing.test.mjs
 node --test _tests/buy.test.mjs

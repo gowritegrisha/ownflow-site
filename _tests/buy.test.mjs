@@ -184,7 +184,7 @@ describe("buy, sales open", { skip }, () => {
       assert.equal(flat(await t.text("main")), flat(lines.join(" ")), language);
       assert.equal(flat(await t.text(".seller")), SELLER[language]);
       assert.equal(await t.page.js("document.querySelector('[data-cta-id=buy-withdraw]').pathname"), "/withdraw");
-      assert.equal(await t.page.js("document.querySelector('[data-cta-id=buy-terms]').pathname"), "/terms.html");
+      assert.equal(await t.page.js("document.querySelector('[data-cta-id=buy-terms]').pathname"), "/terms");
       assert.equal(await t.visible(".mark"), true);
     }
   });

@@ -801,7 +801,7 @@
     text.textContent =
       "Can we count this visit? If you allow it, PostHog in the EU gets your pages and clicks, page speed, heatmaps and a recording kept 30 days, with typed text hidden. This browser keeps random IDs and details of your visit (the page you arrived on, the site that sent you and campaign tags), and for 90 days how you first found us. Change it later under Analytics. ";
     const more = document.createElement("a");
-    more.href = SITE_ROOT + "privacy.html#site-analytics";
+    more.href = SITE_ROOT + "privacy#site-analytics";
     more.textContent = "Privacy";
     more.setAttribute("data-cta-id", pageName() + "-banner_privacy");
     text.appendChild(more);

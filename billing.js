@@ -352,12 +352,20 @@
     say(() => {
       const parts = [t(MESSAGE_KEYS[code] || "err_fallback")];
       if (code === "subscription_exists") {
-        parts.push(" ", el("a", { href: siteRoot() + "account.html", "data-cta-id": ctaId("go_to_account"), text: t("go_to_account") }));
+        parts.push(" ", el("a", { href: accountHref(), "data-cta-id": ctaId("go_to_account"), text: t("go_to_account") }));
       } else if (code === "subscription_missing") {
-        parts.push(" ", el("a", { href: siteRoot() + "pricing.html", "data-cta-id": ctaId("error_see_plans"), text: t("see_plans") }));
+        parts.push(" ", el("a", { href: pricingHref(), "data-cta-id": ctaId("error_see_plans"), text: t("see_plans") }));
       }
       return parts;
     }, "error");
+  }
+
+  function accountHref() {
+    return siteRoot() + "account";
+  }
+
+  function pricingHref() {
+    return siteRoot() + "pricing";
   }
 
   // ---- Supabase sign-in ----------------------------------------------------
@@ -644,7 +652,7 @@
     out.addEventListener("click", signOut);
     const parts = [t("signed_in_as") + " ", el("strong", { text: emailOf(session) }), " · "];
     if (page !== "account") {
-      parts.push(el("a", { href: siteRoot() + "account.html", "data-cta-id": ctaId("your_account"), text: t("your_account") }), " · ");
+      parts.push(el("a", { href: accountHref(), "data-cta-id": ctaId("your_account"), text: t("your_account") }), " · ");
     }
     parts.push(out);
     box.appendChild(el("p", {}, parts));
@@ -719,11 +727,11 @@
         planBox.appendChild(
           el("p", {}, [
             t("pro_includes") + " ",
-            el("a", { href: "pricing.html", "data-cta-id": ctaId("see_plans"), text: t("see_plans") }),
+            el("a", { href: "pricing", "data-cta-id": ctaId("see_plans"), text: t("see_plans") }),
           ])
         );
         if (config.sales_open) {
-          actions.appendChild(el("a", { class: "btn", href: "buy.html", "data-cta-id": ctaId("get_pro"), text: t("get_pro") }));
+          actions.appendChild(el("a", { class: "btn", href: "buy", "data-cta-id": ctaId("get_pro"), text: t("get_pro") }));
         } else {
           planBox.appendChild(line(t("payments_closed"), "plan-closed"));
         }
@@ -789,7 +797,7 @@
       const status = state.status || {};
       const withdrawal = status.withdrawal || null;
       const until = status.subscription ? formatDate(openRefundDay(status.refund_until)) : "";
-      const link = el("a", { class: "btn btn-secondary", href: "withdraw.html", "data-cta-id": ctaId("withdraw"), text: t("withdraw_here") });
+      const link = el("a", { class: "btn btn-secondary", href: "withdraw", "data-cta-id": ctaId("withdraw"), text: t("withdraw_here") });
       // Asked for or sent back comes first: the server may still send the date.
       if (withdrawal && withdrawal.state === "requested") {
         withdrawalBox.appendChild(line(t("account_withdrawal_requested", { date: formatDate(withdrawal.received_at) })));
@@ -904,7 +912,7 @@
         heading = t("done_thanks");
         parts = [
           t("done_sign_in") + " ",
-          el("a", { href: "../account.html", "data-cta-id": ctaId("sign_in"), text: t("your_account") }),
+          el("a", { href: "../account", "data-cta-id": ctaId("sign_in"), text: t("your_account") }),
         ];
       } else if (state.view === "stopped") {
         parts = [];
@@ -1050,7 +1058,7 @@
       all("[data-buy-conditions]").forEach((node) => {
         sentence(node, "buy_conditions", t("buy_withdraw_link"), "withdraw", { href: "withdraw" });
       });
-      sentence(one("[data-buy-agree]"), "buy_box", t("buy_box_terms"), "terms", { href: "terms.html", target: "_blank", rel: "noopener" });
+      sentence(one("[data-buy-agree]"), "buy_box", t("buy_box_terms"), "terms", { href: "terms", target: "_blank", rel: "noopener" });
       syncBox();
     }
 
@@ -1098,7 +1106,7 @@
       if (sub) {
         // /account explains a failed payment and a pause, and has the way on.
         if (["past_due", "unpaid", "paused"].indexOf(sub.status) >= 0) {
-          window.location.replace("account.html");
+          window.location.replace("account");
           return;
         }
         view(sub.status === "incomplete" ? "checking" : "held");
@@ -1364,7 +1372,7 @@
     }
 
     function drawKeep() {
-      const link = el("a", { href: "privacy.html", "data-cta-id": ctaId("keep_privacy"), text: t("withdraw_keep_link") });
+      const link = el("a", { href: "privacy", "data-cta-id": ctaId("keep_privacy"), text: t("withdraw_keep_link") });
       one("[data-withdraw-keep]").replaceChildren(add("withdraw_keep"), " ", linked(add("withdraw_keep_more"), "{link}", link));
     }
 

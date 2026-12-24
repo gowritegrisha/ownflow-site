@@ -10,7 +10,7 @@ Source: https://ownflow.ai/
 
 One app that types for you, takes notes on your calls and gets the next steps done. Dictation is free on your Mac. No account. Mac with Apple silicon, macOS 14.4 or later.
 
-[Download for Mac](https://ownflow.ai/download.html)
+[Download for Mac](https://ownflow.ai/download)
 
 ## Dictation
 
@@ -28,7 +28,7 @@ Ownflow records the call from your Mac. Nothing joins that call, so nobody sees 
 - During the call, a small card shows the last lines and who said them. Ask it what to say next, for a recap or for follow-up questions. The answer stays on the card and is never pasted or sent.
 - After the call, your typed notes and the transcript become meeting notes, written in the language of the call.
 
-[How meeting notes work](https://ownflow.ai/meetings.html)
+[How meeting notes work](https://ownflow.ai/meetings)
 
 ## Your notes in your AI
 
@@ -38,7 +38,7 @@ Turn on Ownflow for agents in Settings › Agents, and AI apps you connect on th
 - Read-only. Agents can read your meetings. They can't change anything or hear audio.
 - Every read lands in your access log, and you can remove any app.
 
-[Connect your AI](https://ownflow.ai/connect-ai.html)
+[Connect your AI](https://ownflow.ai/connect-ai)
 
 ## Privacy
 
@@ -46,16 +46,16 @@ Turn on Ownflow for agents in Settings › Agents, and AI apps you connect on th
 - A meeting's audio is sent to be transcribed and isn't stored as a file. The transcript and the notes are stored with your account.
 - Dictation keeps your last five takes on your Mac, and you choose how long.
 
-What's stored, and for how long, is in the [privacy notice](https://ownflow.ai/privacy.html).
+What's stored, and for how long, is in the [privacy notice](https://ownflow.ai/privacy).
 
-[Download for Mac](https://ownflow.ai/download.html)
+[Download for Mac](https://ownflow.ai/download)
 
-[See pricing](https://ownflow.ai/pricing.html)
+[See pricing](https://ownflow.ai/pricing)
 
 
 ---
 
-Source: https://ownflow.ai/pricing.html
+Source: https://ownflow.ai/pricing
 
 # Say it once. Choose how far it goes.
 
@@ -71,7 +71,7 @@ Works without internet
 
 Local, no account, no card
 
-[Download for Mac](https://ownflow.ai/download.html)
+[Download for Mac](https://ownflow.ai/download)
 
 ## Pro
 
@@ -105,13 +105,13 @@ A call never stops part-way. New hours come with the next month.
 
 We sell in the EU and the US.
 
-Calls and AI need an account.
+Calls in the cloud and AI need an account.
 
-Read the [terms](https://ownflow.ai/terms.html) and the [privacy notice](https://ownflow.ai/privacy.html).
+Read the [terms](https://ownflow.ai/terms) and the [privacy notice](https://ownflow.ai/privacy).
 
 ---
 
-Source: https://ownflow.ai/connect-ai.html
+Source: https://ownflow.ai/connect-ai
 
 # Connect your AI to Ownflow
 
@@ -204,17 +204,17 @@ Open `~/.cursor/mcp.json` and add the same entry as for Claude Desktop. Save the
 
 Ownflow for Mac. Apple silicon, macOS 14.4+. Dictation is free.
 
-[Download](https://ownflow.ai/download.html)
+[Download](https://ownflow.ai/download)
 
 ---
 
-Source: https://ownflow.ai/download.html
+Source: https://ownflow.ai/download
 
 # Download Ownflow
 
 Dictation on your Mac is free. It needs no account and no sign-in.
 
-[Download for Mac, Ownflow 0.5.0 · Apple silicon, macOS 14.4+](https://github.com/gowritegrisha/ownflow-releases/releases/latest/download/Ownflow-arm64.dmg)
+[Download for Mac, Ownflow 0.6.0 · Apple silicon, macOS 14.4+](https://github.com/gowritegrisha/ownflow-releases/releases/latest/download/Ownflow-arm64.dmg)
 
 Open the disk image, drag Ownflow to Applications, and open it from there. Ownflow is signed and notarized by Apple, so macOS opens it without extra steps.
 
