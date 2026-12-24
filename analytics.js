@@ -834,7 +834,28 @@
     window.scrollTo({ top: y, behavior: "instant" });
   }
 
+  // A floating question lies over the end of the page. While it is open the footer is that much longer, so its last
+  // links can be scrolled above the question.
+  let footerRoom = null;
+
+  function makeFooterRoom() {
+    const footer = document.querySelector(".site-footer");
+    if (!footer || typeof ResizeObserver !== "function") return;
+    const box = banner;
+    const own = parseFloat(getComputedStyle(footer).paddingBottom) || 0;
+    const watch = new ResizeObserver(() => {
+      footer.style.paddingBottom = own + box.offsetHeight + (parseFloat(getComputedStyle(box).bottom) || 0) + "px";
+    });
+    watch.observe(box);
+    footerRoom = () => {
+      watch.disconnect();
+      footer.style.paddingBottom = "";
+    };
+  }
+
   function closeBanner(focusBack) {
+    if (footerRoom) footerRoom();
+    footerRoom = null;
     stopWatching();
     const inPage = standsInPage();
     if (banner && inPage) takeOutOfPage(banner);
@@ -946,6 +967,7 @@
       const skip = document.querySelector(".skip");
       if (skip && skip.parentNode === document.body) skip.after(banner);
       else document.body.prepend(banner);
+      makeFooterRoom();
     }
     if (focusBack) goToBanner();
   }

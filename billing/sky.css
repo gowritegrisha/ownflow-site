@@ -128,3 +128,7 @@ h1:focus-visible { outline: 3px solid #fff; }
   [data-done-lines] p:first-child { font-size: 18px; }
   .site-footer { padding: 14px 0; }
 }
+
+/* A link in a line of text takes touches 44 px high; padding on an inline box moves nothing. */
+main p a:not([class]), main li a:not([class]), .agree a, .billing-message a { padding-block: 13px; }
+.billing-message a { white-space: nowrap; }
