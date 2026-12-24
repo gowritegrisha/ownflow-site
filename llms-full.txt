@@ -93,7 +93,7 @@ Writes it for you, and remembers your calls.
 
 Payments aren’t open yet, so nothing is charged.
 
-VAT included, cancel any time
+Tax included, cancel any time
 
 Prices include VAT or US sales tax.
 
