@@ -83,7 +83,7 @@ Then open `http://127.0.0.1:8369/`. It serves the files as they are in the worki
 - `<main id="main">` holds only sections, each with an `id` and `data-section-view`: `top`, `jobs`, `agents`, `iphone`, `price`, `close`. `#dictation` and `#meetings` stay, because the other pages link to them.
 - Pause stops every motion on the page, and every scene and the phone come to rest on their last frame.
 - With reduced motion, `?still=1` or no JavaScript, the five scenes stand one below the other in their last frame, and the phone shows its last screen. The script reads only `?still`; `analytics.js` removes other query names.
-- `og-word.png` (1200 × 630) is the share picture of this page only. The other pages keep `og.png`.
+- `og-word.png` (1200 × 630) is the share picture of this page and of the inner pages.
 - A first visit's analytics banner shows only while `#jobs` is above the screen (see `analytics.js`), so it covers neither the hero nor a scene. `_tests/home.test.mjs` and the checker start without a stored choice to see it; the other checks store "denied" first.
 - The footer's only `<ul>` is the Legal list, because `analytics.js` adds its "Analytics" button to the first `ul` inside a footer `nav`.
 - No people in photos or drawings. The call shows Google Meet with cameras off.
