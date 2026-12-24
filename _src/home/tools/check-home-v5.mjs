@@ -69,6 +69,29 @@ const seam = async p => {
     img.src = 'data:image/png;base64,' + data;
   }), [data, edge]);
 };
+// The line under the scenes against the darkest pixel really behind it, which the scene's shadow darkens
+const noteContrast = async p => {
+  const box = await p.evaluate(() => {
+    const note = document.querySelector('.note'), r = document.createRange(); r.selectNodeContents(note);
+    const { x, y, width, height } = r.getBoundingClientRect(); note.style.visibility = 'hidden';
+    return { x, y, width, height };
+  });
+  const data = (await p.screenshot({ clip: box, scale: 'css' })).toString('base64');
+  return p.evaluate(data => new Promise(done => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+      const d = x.getImageData(0, 0, c.width, c.height).data, note = document.querySelector('.note');
+      note.style.visibility = '';
+      const light = rgb => rgb.map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0);
+      let behind = 1;
+      for (let i = 0; i < d.length; i += 4) behind = Math.min(behind, light([d[i], d[i + 1], d[i + 2]]));
+      done((behind + .05) / (light(getComputedStyle(note).color.match(/\d+/g).slice(0, 3).map(Number)) + .05));
+    };
+    img.src = 'data:image/png;base64,' + data;
+  }), data);
+};
 // what is written on a scene's card, inside its shadow root
 const cardText = (p, id) => p.evaluate(id => document.getElementById(id).shadowRoot?.querySelector('.z-card')?.textContent ?? '', id);
 const CARDS = ['fix', 'callcard', 'askcard', 'donecard'];
@@ -141,6 +164,30 @@ await Promise.all(SIZES.map(async ([w, h]) => {
   ok(`${size} #meetings opens its scene`, await p.evaluate(() => document.querySelector('[data-job=meetings]').classList.contains('on')));
   const small = await p.evaluate(() => [...document.querySelectorAll('a:not(.skip),button,summary')].filter(e => e.offsetWidth && e.offsetHeight < 44).map(e => `${e.textContent}|${e.offsetHeight}`));
   ok(`${size} targets`, !small.length, small.join());
+  await p.context().close();
+}));
+
+// On a phone the line under the scenes reads (4.5:1) and each job is 44 px wide to tap; on a computer the Sound switch
+// keeps its width when it says "off"
+await Promise.all([[320, 640], [393, 852], [430, 932]].map(async ([w, h]) => {
+  const p = await page(w, h);
+  await toScene(p, 0);
+  await p.waitForTimeout(700);
+  const ratio = await noteContrast(p);
+  ok(`${w}x${h} the note reads`, ratio >= 4.5, ratio.toFixed(2));
+  const narrow = await p.evaluate(() => [...document.querySelectorAll('.list a')].filter(e => e.offsetWidth < 44).map(e => `${e.textContent}|${e.offsetWidth}`));
+  ok(`${w}x${h} job links are 44 px wide`, !narrow.length, narrow.join());
+  await p.context().close();
+}));
+await Promise.all([[1440, 900], [1280, 700]].map(async ([w, h]) => {
+  const p = await page(w, h);
+  await toScene(p, 0);
+  await p.waitForTimeout(700);
+  const width = () => p.evaluate(() => document.querySelector('.screen .snd').getBoundingClientRect().width);
+  const on = await width();
+  await p.click('.screen .snd');
+  const off = await width();
+  ok(`${w}x${h} the Sound switch keeps its width`, on === off, `${on} ${off}`);
   await p.context().close();
 }));
 

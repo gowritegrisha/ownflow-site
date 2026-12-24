@@ -4,7 +4,7 @@
 // motion, no JavaScript, no request off the site's own origin, no response of 400 or more and no error in the console.
 //   node _src/home/tools/serve-home.mjs 8090 &
 //   node _src/home/tools/check-pricing.mjs http://127.0.0.1:8090/ <screenshot dir> [chrome|webkit]
-// The screenshot folder has to be outside the repo. PLAYWRIGHT_MODULE and the engines work as in check-home-v4.mjs.
+// The screenshot folder has to be outside the repo. PLAYWRIGHT_MODULE and the engines work as in check-home-v5.mjs.
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
