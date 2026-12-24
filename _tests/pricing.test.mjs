@@ -29,7 +29,7 @@ const CTA_IDS = [
   "replay", "free_download", "free_send_link", "pro_checkout", "max_checkout",
   "write_fix", "write_shorter", "write_formal", "write_friendly", "write_warmer", "write_bullet_points",
   "terms_link", "privacy_link", "data_local", "data_cloud",
-  "footer_pricing", "footer_support", "footer_changelog", "footer_log_in", "footer_privacy", "footer_terms", "footer_legal",
+  "footer_pricing", "footer_support", "footer_changelog", "footer_log_in", "footer_privacy", "footer_terms", "footer_legal", "footer_withdraw",
 ].map((slot) => `pricing-${slot}`);
 const NOTE_IDS = ["pricing-pro_note_download", "pricing-max_note_download", "pricing-max_note_write"];
 const NOTHING_CHARGED = "Payments aren’t open yet, so nothing is charged.";
