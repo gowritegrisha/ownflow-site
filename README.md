@@ -112,9 +112,10 @@ node --test _tests/pricing.test.mjs
 node --test _tests/max.test.mjs
 node --test _tests/sale-pages.test.mjs
 node --test _tests/pages.test.mjs
+node --test _tests/phone.test.mjs
 ```
 
-The billing, banner, buy, max, sale-pages and withdraw tests serve a copy of the site with a fake supabase-js and a pretend billing server (`_tests/pay-harness.mjs`). Nothing leaves the machine.
+The billing, banner, buy, max, phone, sale-pages and withdraw tests serve a copy of the site with a fake supabase-js and a pretend billing server (`_tests/pay-harness.mjs`). Nothing leaves the machine.
 
 ## Sign-in hand-off page (`auth/callback`)
 
