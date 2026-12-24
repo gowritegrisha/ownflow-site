@@ -35,7 +35,7 @@ const leave=(how,t)=>{const key=!!ROOT.activeElement;clear();o.off(how,t,key)};
 const show=begin=>{clear();L=new Life();rewrite(L,st,api,begin)};
 const touch=()=>{if(!taken){taken=true;st.classList.remove('ring');o.mine()}};ROOT.addEventListener('pointerdown',touch,true);ROOT.addEventListener('keydown',e=>e.key!=='Tab'&&touch(),true);ROOT.addEventListener('click',e=>e.isTrusted&&touch(),true);
 /* until somebody touches it: the card opens, Shorter is pressed, the result stays, the styles get the ring */
-const demo=()=>{if(taken)return;if(STILL||o.paused()){show('done');st.classList.add('ring');return}clear();L=new Life();const l=L;l.after(800,()=>{rewrite(l,st,api);l.after(1100,()=>{const b=$('[data-k=Shorter]',st);if(taken||!b)return;b.classList.add('tapme');l.after(260,()=>{if(taken)return;$('[data-k=Shorter]',st).click();l.after(1500,()=>taken||st.classList.add('ring'))})})})};
+const demo=()=>{if(taken)return;if(STILL||o.paused()){show('done');st.classList.add('ring');o.turn();return}clear();o.demo(3.7);L=new Life();const l=L;l.after(800,()=>{rewrite(l,st,api);l.after(1100,()=>{const b=$('[data-k=Shorter]',st);if(taken||!b)return;b.classList.add('tapme');l.after(260,()=>{if(taken)return;$('[data-k=Shorter]',st).click();l.after(1500,()=>{if(!taken){st.classList.add('ring');o.turn()}})})})})};
 return{demo,rest(){if(!taken)clear()},again(key){taken=true;show();if(key)$('.z-chip',st).focus({preventScroll:true})}}};
 /* Pause: the pills stop where they are and the rings stop pulsing, except in a scene somebody is using */
 rests.push(p=>{roots.forEach(r=>r.querySelector('.st').classList.toggle('still',STILL||p&&!mine(r.host)));pills.forEach(P=>P.paint())});

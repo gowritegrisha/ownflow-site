@@ -4,6 +4,8 @@ const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelecto
 const rib=$('#rib'),bars=$('#bars'),seen=new Set();let turn=8;
 const fit=c=>{const d=Math.min(2,devicePixelRatio||1),w=c.clientWidth,h=c.clientHeight;if(c.width!==w*d||c.height!==h*d){c.width=w*d;c.height=h*d}const x=c.getContext('2d');x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,w,h);return[x,w,h]};
 /*@voice*/
+/* one line under every scene: Showing you how, with a bar, then Your turn, then what the press did */
+const CUE={};$$('.cue').forEach(c=>{const p=$('p',c),u=$('u',c);CUE[c.dataset.cue]=(k,html,s)=>{c.dataset.k=k;if(k==='demo'){c.style.setProperty('--t',s+'s');u.style.animation='none';void u.offsetWidth;u.style.animation='';html='Showing you how'}if(p.innerHTML!==html)p.innerHTML=html}});const TAP=matchMedia('(hover:none)').matches?'Tap':'Click',YT='<b>Your turn.</b> ';
 /* close: the voice in squares */
 function squares(t){const[x,w,h]=fit(bars),p=w<600?7:9;for(let a=0;a<w;a+=p){const u=a/w,e=Math.pow(Math.sin(u*Math.PI*5+.6),2)*.7+.3,v=Math.abs(Math.sin(a*.021+t*.9)*Math.sin(a*.0083-t*.5)),n=Math.round(e*v*h/p*.95);for(let k=0;k<n;k++){x.fillStyle=`rgba(246,207,147,${.8*(1-k/n)+.08})`;x.fillRect(a,h-(k+1)*p,p-2,p-2)}}}
 /* a still page stands where the first sentence of the chosen language is out */
@@ -32,12 +34,12 @@ rests.push(p=>{api.still(p);p&&api.rest()})}
    Where the scenes stand one below the other (reduced motion, ?still=1, a short window), each job's anchor moves into
    its scene, so the browser's own jump lands there, from a click and with the address alike. A script that scrolled on
    load lost that race: the browser's smooth jump to the old anchor came after it */
-const short=matchMedia('(max-height:519.98px),(min-width:601px) and (max-height:574.98px),(min-width:601px) and (max-width:1000.98px) and (max-height:699.98px)'),AT=$$('.jobs .at'),D=$$('.desk'),place=()=>{const stacked=!moving||short.matches;AT.forEach((a,n)=>{const d=D[n];if(stacked!==(a.parentNode===d))stacked?d.prepend(a):$('.jobs').insertBefore(a,$('.stick'))})};
+const short=matchMedia('(max-height:519.98px),(min-width:601px) and (max-height:574.98px),(min-width:601px) and (max-width:1000.98px) and (max-height:699.98px)'),AT=$$('.jobs .at'),D=$$('.desk'),place=()=>{const stacked=!moving||short.matches;AT.forEach((a,n)=>{const d=D[n];if(stacked!==(a.parentNode===d))stacked?d.prepend(a):$('.jobs').insertBefore(a,$('.stick'))});$$('.cue').forEach((c,n)=>{const d=$('[data-job='+c.dataset.cue+']');stacked?d.after(c):$('#live').before(c)})};
 /* what the pill in a scene opens: the same place the job's link goes, without counting as a click on that link */
 const toScene=n=>AT[n].scrollIntoView();
 place();
 if(moving){const J=$('.jobs'),L=$$('.list li');let now=-1;
- const go=()=>{const r=J.getBoundingClientRect(),n=Math.max(0,Math.min(D.length-1,Math.floor(-r.top/(r.height-innerHeight)*D.length)));if(n!==now){now=n;L.forEach((e,k)=>{e.classList.toggle('on',k===n);k===n?e.firstChild.setAttribute('aria-current','true'):e.firstChild.removeAttribute('aria-current')})}if(!short.matches)D.forEach((e,k)=>e.classList.toggle('on',k===n))};
+ const go=()=>{const r=J.getBoundingClientRect(),n=Math.max(0,Math.min(D.length-1,Math.floor(-r.top/(r.height-innerHeight)*D.length)));if(n!==now){now=n;L.forEach((e,k)=>{e.classList.toggle('on',k===n);k===n?e.firstChild.setAttribute('aria-current','true'):e.firstChild.removeAttribute('aria-current')})}if(!short.matches)D.forEach((e,k)=>e.classList.toggle('on',k===n));$$('.cue').forEach((e,k)=>e.classList.toggle('on',k===n))};
  // one below the other, a scene is on while it is in view, so none of them is left empty
  const view=new IntersectionObserver(l=>{if(short.matches)l.forEach(e=>e.target.classList.toggle('on',e.intersectionRatio>=.35))},{threshold:[0,.35]});
  const lay=()=>{place();D.forEach(d=>{view.unobserve(d);view.observe(d)});now=-1;go()};
