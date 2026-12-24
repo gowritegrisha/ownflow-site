@@ -38,7 +38,7 @@
   "use strict";
 
   const BILLING_CONFIG = {
-    sales_open: false,
+    sales_open: true,
     // Max, on top of sales_open. The server has its own switch for it too.
     max_open: false,
     supabase_url: "https://vppwhrhiegiqijxupxvn.supabase.co",

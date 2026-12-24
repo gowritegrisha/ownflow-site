@@ -56,7 +56,7 @@ describe("the files", () => {
     assert.equal(site, read("captcha.js").match(/var SITE_KEY = "([^"]*)"/)[1]);
     assert.equal(site, "");
     assert.match(read("billing.js"), /stripe_domain: "stripe\.com",/);
-    assert.match(read("billing.js"), /sales_open: false,/);
+    assert.match(read("billing.js"), /sales_open: true,/);
   });
 });
 

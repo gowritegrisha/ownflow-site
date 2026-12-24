@@ -124,9 +124,9 @@ describe("words and publishing", () => {
     for (const part of ["buy.html", "terms.html", "[[seller: name]]"]) assert.ok(run.stderr.includes(part), part);
   });
 
-  test("the sales switch is off in the repository", () => {
-    assert.match(code, /sales_open: false,/);
-    assert.doesNotMatch(code, /sales_open: true/);
+  test("the sales switch is on in the repository", () => {
+    assert.match(code, /sales_open: true,/);
+    assert.doesNotMatch(code, /sales_open: false/);
   });
 
   test("the tests' copy of the site takes the two switches either way", () => {
