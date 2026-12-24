@@ -1,30 +1,31 @@
 # The home and pricing pages' sources
 
-`index.html`, `home-v5.css` and `home-v5.js` at the repo root are built from this folder, and `pricing.html`, `pricing-v2.css` and `pricing-v2.js` from `_src/pricing/`, by the one build here. Edit the sources, build, and commit both. Don't edit the outputs by hand.
+`index.html`, `home-v6.css` and `home-v6.js` at the repo root are built from this folder, and `pricing.html`, `pricing-v3.css` and `pricing-v2.js` from `_src/pricing/`, by the one build here. Edit the sources, build, and commit both. Don't edit the outputs by hand.
 
 Jekyll doesn't publish folders that start with `_`, so nothing here is served.
 
-The page is "Just say the word": a hero where one of five languages can be heard, five jobs (say it, fix it, catch it, ask it, done) where the scroll position picks the scene and each scene can be tried, the apps the agents act in, the iPhone keyboard, the plans and four questions, and a closing line.
+The page is "Just say the word": a hero where one of five languages can be heard, five jobs (say it, fix it, catch it, ask it, done) where the scroll position picks the scene, each with one line under it that says what to press, the apps the agents act in, the iPhone keyboard, the plans and four questions, and a closing line.
 
 ## Files
 
 | File | What it holds |
 | --- | --- |
-| `landing-v5.src.html` | The page. `<!--@name-->` takes `name.html`. `[[i name]]` is a line icon and `[[s name colour]]` a brand mark, both from `icons.json`. `[[w a sentence]]` wraps each word, `[[say take]]` writes the words of a recording with their times, and `[[card name]]` puts a card as plain HTML in a shadow root, for a page without JavaScript. |
+| `landing-v6.src.html` | The page. `<!--@name-->` takes `name.html`. `[[i name]]` is a line icon and `[[s name colour]]` a brand mark, both from `icons.json`. `[[w a sentence]]` wraps each word, `[[say take]]` writes the words of a recording with their times, and `[[card name]]` puts a card as plain HTML in a shadow root, for a page without JavaScript. |
 | `mail-head.html`, `meet.html`, `keyboard.html` | The two windows that appear twice (the mail and the call) and the slice of a Mac keyboard. |
 | `orbit.html` | The eight marks around the Ownflow mark, with where each one ends up. |
 | `json-ld.html`, `symbols-v4.html` | The structured data, and the SVG symbols (Gmail, the Ownflow eclipse). |
 | `icons.json` | Line icons (`ui`) and Simple Icons paths (`brand`). |
-| `v5.css` | Becomes `home-v5.css`. |
-| `v5.js` | The script's frame: the hero's canvas, Pause, the phone's line and the jobs. The build puts the five files below where its marks are, and the result is `home-v5.js`. `[[d name]]` is an icon's path. |
-| `voice.js` | The one sound object, the language choice, the sound switch and the hero's wave. |
+| `v6.css` | Becomes `home-v6.css`. |
+| `v6.js` | The script's frame: the hero's canvas, Pause, the line under each scene, the phone's line and the jobs. The build puts the five files below where its marks are, and the result is `home-v6.js`. `[[d name]]` is an icon's path. |
+| `voice.js` | The one sound object, the language lists (written once, in the hero; the script copies it under Say it), the sound switch and the hero's wave. |
 | `phone.js`, `mac.js` | The hosts of the iPhone keyboard and of the Mac's cards and pill, each in its own shadow root. |
 | `scene1.js`, `scenes.js` | What the five scenes do and how they are tried. |
 | `phone-lib.js`, `phone.css`, `mac-lib.js`, `mac.css` | The keyboard and the cards as drawn for the apps. They go into the script as they are, so change them only to follow the design. |
 | `card-fix.html`, `card-call.html`, `card-ask.html`, `card-done.html` | The four cards as they end up. |
 | `voice.json`, `call.json` | Each recording's length, its loudness every 0.05 s, and when every word starts and ends. A word with a fourth value is one that cleanup takes out. |
-| `tools/check-home-v5.mjs` | Checks the built home page in headless Chrome or WebKit through Playwright. |
-| `tools/try-home.mjs`, `tools/steady-home.mjs`, `tools/touch-home.mjs` | Try the scenes and the phone; see that no button moves while a scene changes; touch the two keys. `tools/browser.mjs` is what they share. |
+| `tools/check-home-v6.mjs` | Checks the built home page in headless Chrome or WebKit through Playwright. |
+| `tools/apart-home.mjs` | Sees that nothing lies on a control or on text, in the hero and all five scenes, at seven sizes. |
+| `tools/try-home.mjs`, `tools/steady-home.mjs`, `tools/touch-home.mjs` | Try the hero, the scenes and the phone, by mouse, finger and keyboard; see that no button moves while a scene changes; touch the two keys. `tools/browser.mjs` is what they share. |
 | `tools/check-pricing.mjs` | The same as the home check, for the pricing page. |
 | `tools/serve-home.mjs` | Serves the repo, for the checks and for a preview. |
 | `landing-v3.src.html`, `v3.css`, `core.js`, `v3.js`, `symbols.html`, `gly.html`, `phone.html`, `tools/check-home.mjs` | An earlier page. Nothing builds them any more. They stay so that `home.css` and `home.js` can be rebuilt from history. |
@@ -41,12 +42,12 @@ The pricing page's files, in `_src/pricing/`:
 | `write.html` | Write, with the text of each Rewrite style on its button (`data-out`). |
 | `know.html` | Know: connected apps and a question. |
 | `json-ld.html` | The structured data. |
-| `pricing.css` | Becomes `pricing-v2.css`. |
+| `pricing.css` | Becomes `pricing-v3.css`. |
 | `pricing.js` | Becomes `pricing-v2.js`: the two paid buttons while payments are off, and the pictures. |
 
 The pricing page keeps the home page's rules below, except that its sections carry no `data-section-view`, so it reports none. Its keyboard picture is `assets/pricing/keyboard.webp`. It loads no billing script and starts no sign-in (see "The pricing page" in the root README).
 
-The older `home.css`, `home.js`, `home-v4.css` and `home-v4.js` stay in the repo root too: a visitor's cached `index.html` may still ask for them, and they make a quick rollback.
+The older `home.css`, `home.js`, `home-v4.*`, `home-v5.*` and `pricing-v2.css` stay in the repo root too: a visitor's cached page may still ask for them, and they make a quick rollback. When the markup changes in a way the old script or style can't serve, give the output a new number.
 
 The font is `fonts/onest.woff2`, the phone's picture without JavaScript is `assets/home/keyboard-done.webp`, the icon among the agents is `assets/home/app-icon.svg`, the header logo is `lockup-dark.svg` and the share picture is `og-word.png`. No `data:` URLs.
 
@@ -65,16 +66,16 @@ From the repo root, with Node 22 and Google Chrome (`CHROME_PATH` picks another 
 ```sh
 node --test --test-force-exit --test-concurrency=1 _tests/*.test.mjs
 node _src/home/tools/serve-home.mjs 8090 &
-PLAYWRIGHT_MODULE=<path to playwright> node _src/home/tools/check-home-v5.mjs http://127.0.0.1:8090/ "$(mktemp -d)" chrome
-PLAYWRIGHT_MODULE=<path to playwright-core> node _src/home/tools/check-home-v5.mjs http://127.0.0.1:8090/ "$(mktemp -d)" webkit
-for check in try steady touch; do
+PLAYWRIGHT_MODULE=<path to playwright> node _src/home/tools/check-home-v6.mjs http://127.0.0.1:8090/ "$(mktemp -d)" chrome
+PLAYWRIGHT_MODULE=<path to playwright-core> node _src/home/tools/check-home-v6.mjs http://127.0.0.1:8090/ "$(mktemp -d)" webkit
+for check in try steady touch apart; do
   PLAYWRIGHT_MODULE=<path to playwright> node _src/home/tools/$check-home.mjs http://127.0.0.1:8090/ chrome
   PLAYWRIGHT_MODULE=<path to playwright-core> node _src/home/tools/$check-home.mjs http://127.0.0.1:8090/ webkit
 done
 PLAYWRIGHT_MODULE=<path to playwright> node _src/home/tools/check-pricing.mjs http://127.0.0.1:8090/ "$(mktemp -d)" chrome
 PLAYWRIGHT_MODULE=<path to playwright-core> node _src/home/tools/check-pricing.mjs http://127.0.0.1:8090/ "$(mktemp -d)" webkit
 kill %1
-gzip -9c index.html home-v5.css home-v5.js | wc -c    # 70000 or less
+gzip -9c index.html home-v6.css home-v6.js | wc -c    # a rough figure; home.test.mjs holds the limit of 70000, with Node's gzip
 ```
 
 Name the test files: `node --test _tests/` runs no test on Node 22. Run one browser at a time: sound starts late on a loaded machine. The browsers are headless and play the recordings at volume 0. `touch-home` holds and drags a finger in Chrome only; WebKit runs its two taps. The page checker takes a few minutes per engine and writes screenshots to the folder you give it, which has to be outside the repo.
@@ -90,6 +91,10 @@ Then open `http://127.0.0.1:8369/`. It serves the files as they are in the worki
 ## Rules the page keeps
 
 - Nothing loads from another host. No microphone, storage or network calls in the script. No sound is asked for or played without a press.
+- One line stands under every scene: "Showing you how" with a bar, then "Your turn." and what to press, then what the press did. It follows what the card really did, not the first touch. During "Your turn" one thing is gold, or one group of choices.
+- A scene shows itself once and then waits. There is no button to show it again.
+- The voice note and the sound switch are only where a voice can speak: Say it and Catch it.
+- The voice starts in the browser's first language if it is English, Spanish, French, German or Russian, otherwise English. The choice is not stored, and the page's text stays English.
 - A button that only tries the page has `data-try` and no `data-cta-id`, so analytics sends nothing for it. Every other link, button and summary has an id.
 - The six funnel ids and their targets are pinned by `_tests/analytics.test.mjs` and `_tests/home.test.mjs`. On this page they come in this order: `home-header_download`, `home-hero_download`, `home-meetings_link` (the "Catch it." job), `home-connect_ai_link`, `home-close_download`, `home-pricing_link` (footer).
 - Change a button's icon by changing the path's `d`, not by replacing its content: `analytics.js` finds the button from the node that was clicked, and a replaced node is off the page by then.
