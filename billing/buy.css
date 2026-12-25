@@ -25,7 +25,10 @@ h1 { margin: 20px 0 28px; font-size: 40px; text-align: center; outline-offset: 8
 [data-buy-view="signed_out"] .get { margin-top: 0; }
 .renew { margin-top: 10px; color: var(--soft); font-size: 15px; text-wrap: pretty; }
 
-.agree { display: grid; grid-template-columns: 26px 1fr; align-items: center; gap: 12px; min-height: 48px; margin-top: 16px; cursor: pointer; }
+.agree { display: grid; grid-template-columns: 26px 1fr; align-items: center; gap: 12px; min-height: 48px; margin-top: 16px; padding-bottom: 2px; cursor: pointer; }
+/* A line of its own, without a line break in the text: it is too wide to share one. */
+.agree-end { display: inline-block; width: 100%; margin-top: 12px; vertical-align: top; }
+.agree-end a { padding-block: 12px; }
 .agree input { appearance: none; display: grid; place-items: center; width: 26px; height: 26px; margin: 0; border: 2px solid var(--edge); border-radius: 7px; background: transparent; cursor: pointer; }
 .agree input:checked { border-color: var(--button); background: var(--button); }
 .agree input:checked::after { content: ""; width: 12px; height: 7px; border: solid var(--on-button); border-width: 0 0 2.5px 2.5px; transform: translateY(-2px) rotate(-45deg); }
