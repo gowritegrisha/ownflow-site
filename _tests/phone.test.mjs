@@ -152,6 +152,76 @@ describe("on a phone", { skip }, () => {
     assert.ok(await t.page.js(tall("[data-cta-id=account-see_plans]")), "See what each plan has");
   });
 
+  test("/buy: a tap on the first words ticks the box, a tap on the terms link opens it, at every width", async () => {
+    for (const [language, words, link] of [["en-GB", "Start Pro", "terms"], ["es-ES", "Quiero Pro", "condiciones"]]) {
+      for (const width of [320, 390, 1280]) {
+        const at = `${language} ${width}`;
+        await phone(t, { session: SESSION, language, width });
+        await t.open("buy");
+        await t.sees(word("continue_to_payment", {}, language.slice(0, 2)));
+        const [first, terms, buttonOwnsItsTop] = await t.page.js(`(() => {
+          const label = document.querySelector("[data-buy-agree]"), a = label.querySelector("a");
+          label.scrollIntoView({ block: "center", behavior: "instant" });
+          a.addEventListener("click", (e) => { e.preventDefault(); window.__opened = true; });
+          const range = document.createRange(), text = label.firstChild, start = text.data.indexOf("${words}");
+          range.setStart(text, start);
+          range.setEnd(text, start + ${words.length});
+          const middle = (r) => [r.left + r.width / 2, r.top + r.height / 2];
+          const button = document.querySelector("[data-buy-continue]"), b = button.getBoundingClientRect();
+          return [middle(range.getClientRects()[0]), middle(a.getClientRects()[0]), button.contains(document.elementFromPoint(a.getBoundingClientRect().left + 5, b.top + 0.5))];
+        })()`);
+        const tap = async ([x, y]) => {
+          for (const type of ["mousePressed", "mouseReleased"]) await t.page.send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+        };
+        const state = () => t.page.js(`[document.querySelector("[data-buy-box]").checked, window.__opened === true]`);
+        await tap(first);
+        assert.deepEqual(await state(), [true, false], `${at}: "${words}"`);
+        await tap(first);
+        await tap(terms);
+        assert.deepEqual(await state(), [false, true], `${at}: "${link}"`);
+        assert.ok(buttonOwnsItsTop, `${at}: the button's top`);
+        assert.ok(await t.page.js(tall("[data-buy-agree] a")), `${at}: 44 px`);
+      }
+    }
+  });
+
+  test("/privacy: the rows of the contents list keep their height", async () => {
+    await phone(t);
+    await t.page.open(`${t.base}/privacy`);
+    const rows = await t.page.js(`[...document.querySelectorAll(".toc a")].map((a) => [getComputedStyle(a).paddingTop, a.getBoundingClientRect().height])`);
+    assert.ok(rows.length > 5);
+    // A row whose words take two lines is taller than 48 px; its padding stays 8 px.
+    for (const [padding, height] of rows) assert.equal(padding, "8px", `${height} px`);
+    assert.ok(rows.some(([, height]) => height === 48), "a one-line row is 48 px");
+  });
+
+  test("/legal and /privacy: no link takes a touch on another link's words", async () => {
+    for (const name of ["legal", "privacy"]) {
+      for (const width of [320, 390, 1280]) {
+        await phone(t, { width });
+        await t.page.open(`${t.base}/${name}`);
+        const taken = await t.page.js(`(() => {
+          const out = [];
+          for (const a of document.querySelectorAll("main a, article a")) {
+            if (!a.checkVisibility()) continue;
+            a.scrollIntoView({ block: "center", behavior: "instant" });
+            const style = getComputedStyle(a);
+            for (const r of a.getClientRects()) {
+              for (const fx of [0.1, 0.5, 0.9]) {
+                for (const y of [r.top + parseFloat(style.paddingTop) + 2, r.bottom - parseFloat(style.paddingBottom) - 2]) {
+                  const hit = document.elementFromPoint(r.left + r.width * fx, y)?.closest("a");
+                  if (hit && hit !== a) out.push(a.textContent + " <- " + hit.textContent);
+                }
+              }
+            }
+          }
+          return [...new Set(out)];
+        })()`);
+        assert.deepEqual(taken, [], `${name} at ${width}`);
+      }
+    }
+  });
+
   test("/terms: a switch to the Spanish half on the first screen", async () => {
     await phone(t);
     await t.page.open(`${t.base}/terms`);

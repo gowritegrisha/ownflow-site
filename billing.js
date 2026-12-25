@@ -1281,6 +1281,16 @@
       node.replaceChildren(parts[0], el("a", Object.assign({ "data-cta-id": ctaId(slot), text: linkText }, attrs)), parts.slice(1).join(""));
     }
 
+    // The sentence with the link starts its own line: the link's taller touch area then covers no words that tick the box.
+    function ownLine(node) {
+      const before = node.firstChild;
+      const at = before.data.lastIndexOf(". ");
+      if (at < 0) return;
+      const end = el("span", { class: "agree-end" });
+      end.append(before.splitText(at + 2), ...[...node.childNodes].slice(2));
+      node.append(end);
+    }
+
     // Without the conditions, the box's text and its link's, nothing is sold.
     const hasConditions = () => ["buy_conditions", boxKey, "buy_box_terms"].every((key) => typeof words[key] === "string");
 
@@ -1297,6 +1307,7 @@
         sentence(node, "buy_conditions", t("buy_withdraw_link"), "withdraw", { href: "withdraw" });
       });
       sentence(one("[data-buy-agree]"), boxKey, t("buy_box_terms"), "terms", { href: termsHref(), target: "_blank", rel: "noopener" });
+      ownLine(one("[data-buy-agree]"));
       syncBox();
     }
 
