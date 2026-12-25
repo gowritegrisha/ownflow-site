@@ -205,6 +205,39 @@ describe("the home page's files", () => {
     assert.equal(js.match(/new Audio\(/g).length, 1, "one sound object for the whole page, made on the first press");
   });
 
+  // The script carries each take packed: the loudness as one digit per 0.05 s and the words as a string with the gaps.
+  // Unpacked with the script's own code, they are what voice.json and call.json hold
+  test("the packed words, times and loudness are the ones in voice.json and call.json", () => {
+    const packed = js.match(/const V=\(\(\)=>\{const D=(\{[\s\S]*?\}),N=\[[^\]]*\];(for\(const k in D\)\{[\s\S]*?\})let au=null/);
+    assert.ok(packed, "the script unpacks its takes");
+    const unpacked = new Function(`const D=${packed[1]};${packed[2]};return D`)();
+    const hundredths = (x) => Math.round(x * 100);
+    for (const [name, take] of Object.entries(JSON.parse(read("_src/home/voice.json")))) {
+      const got = unpacked[name];
+      assert.equal(got.len, take.len, name);
+      assert.ok(take.lv.every((n) => Number.isInteger(n) && n >= 0 && n <= 9), `${name}: one digit for each loudness`);
+      assert.equal(got.lv, take.lv.join(""), name);
+      assert.deepEqual(
+        got.w.map(([word, a, b, um]) => [word, hundredths(a), hundredths(b), Boolean(um)]),
+        take.w.map(([word, a, b, um]) => [word, hundredths(a), hundredths(b), Boolean(um)]),
+        name
+      );
+    }
+    const call = JSON.parse(read("_src/home/call.json"));
+    assert.ok(call.lv.every((n) => Number.isInteger(n) && n >= 0 && n <= 9), "call: one digit for each loudness");
+    assert.ok(js.includes(`"lv":"${call.lv.join("")}"`), "the call's loudness");
+  });
+
+  // On a phone the first screen rests on the words that start before 2 s (voice.js, H.lim). In every take that has to be
+  // the first sentence, whole: a new recording that breaks this leaves half a sentence on the first screen
+  test("in every hero take the words that start before 2 s are the first sentence", () => {
+    for (const [name, take] of Object.entries(JSON.parse(read("_src/home/voice.json")))) {
+      if (!name.endsWith("_hero")) continue;
+      const sentence = take.w.findIndex(([word]) => /[.?!]$/.test(word)) + 1;
+      assert.equal(take.w.filter(([, start]) => start < 2).length, sentence, name);
+    }
+  });
+
   test("the six funnel ids keep the order and the targets of the earlier pages", () => {
     const funnel = [
       ["home-header_download", "download"],
@@ -466,8 +499,12 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
   const reducedMotion = (on) =>
     page.send("Emulation.setEmulatedMedia", { features: on ? [{ name: "prefers-reduced-motion", value: "reduce" }] : [] });
   // Two frames after the jump: Chrome drops a smooth scroll (a job link clicked next) that starts before the jump is drawn.
+  // On a phone every scene has its own window in the job's block, and that window is scrolled to; otherwise the scroll
+  // position in the section picks the scene
   const scene = async (n) => {
-    await page.js(`(() => { const J = document.querySelector('.jobs'); window.scrollTo({ top: J.offsetTop + (J.offsetHeight - innerHeight) * (${n} + 0.5) / 5, behavior: 'instant' }) })()`);
+    await page.js(`(() => { const d = document.querySelectorAll('.desk')[${n}];
+      if (d.closest('li')) return d.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const J = document.querySelector('.jobs'); window.scrollTo({ top: J.offsetTop + (J.offsetHeight - innerHeight) * (${n} + 0.5) / 5, behavior: 'instant' }) })()`);
     await page.js("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))");
   };
   const opened = () => page.js(`[...document.querySelectorAll('.desk')].findIndex((d) => d.classList.contains('on'))`);
@@ -580,11 +617,13 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
         await top();
         await page.wait(100);
         assert.equal((await state()).opacity, "0", `${size}: and for the hero`);
-        for (const hash of ["#agents", "#iphone", "#price", "#close"]) {
+        // on a phone the iPhone stands above the jobs, so a visit there waits; on a computer it is below them
+        const phoneWindow = width <= 600;
+        for (const hash of ["#agents", "#price", "#close", ...(phoneWindow ? [] : ["#iphone"])]) {
           await openFresh(hash);
           assert.ok(await shows(), `${size}: asked at once at ${hash}`);
         }
-        for (const hash of ["#jobs", ...JOBS.map((job) => `#${job}`)]) {
+        for (const hash of ["#jobs", ...JOBS.map((job) => `#${job}`), ...(phoneWindow ? ["#iphone"] : [])]) {
           await openFresh(hash);
           await page.wait(500);
           assert.equal((await state()).opacity, "0", `${size}: waits at ${hash}`);
@@ -886,12 +925,12 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
       const { whole, clear } = await pill();
       assert.deepEqual({ whole, clear }, { whole: true, clear: true }, `${width}x${height}`);
     }
+    // on a phone it stands in the column under the small print, over the words the voice says
     for (const [width, height] of [[320, 640], [390, 844], [600, 900]]) {
       await answered("/", { width, height });
-      const { whole, clear, middle, hero } = await pill();
+      const { whole, clear } = await pill();
       assert.deepEqual({ whole, clear }, { whole: true, clear: true }, `${width}x${height}`);
-      const place = hero - Math.min(150, Math.max(116, height * 0.165));
-      assert.ok(Math.abs(middle - place) <= 1, `${width}x${height}: ${middle}, not ${place}`);
+      assert.ok(await page.js("document.querySelector('.cap').getBoundingClientRect().top > document.querySelector('.hero .pill').getBoundingClientRect().bottom"), `${width}x${height}: the words stand under the pill`);
     }
     await page.send("Emulation.clearDeviceMetricsOverride");
   });
@@ -899,12 +938,14 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
   // White words over the night-to-rose sky and the pill's light: the headline, the line under it and the small print.
   test("the first screen's words keep 4.5:1 on phones and in short and tall windows", async () => {
     const low = [];
-    for (const [width, height] of [[320, 568], [393, 852], [430, 932], [1280, 720], [1536, 730], [1920, 861], [1440, 900]]) {
+    for (const [width, height] of [[320, 568], [375, 667], [390, 844], [393, 852], [430, 932], [440, 956], [1280, 720], [1536, 730], [1920, 861], [1440, 900]]) {
       await answered("/", { width, height });
+      // on a phone the first sentence has fallen out of the wave by itself
+      if (width <= 600) assert.ok(await page.until("document.querySelectorAll('.cap .in').length === 6", 10000), `${width}: the first sentence`);
       await page.wait(200);
-      const boxes = await page.js(`[...document.querySelectorAll('.hero h1, .hero .sub, .hero .fine')].map((e) => { const r = document.createRange(); r.selectNodeContents(e);
+      const boxes = await page.js(`[...document.querySelectorAll('.hero h1, .hero .sub, .hero .fine, .cap .in')].map((e) => { const r = document.createRange(); r.selectNodeContents(e);
         return [e.className || e.tagName, [...r.getClientRects()].map((b) => [b.left, b.top, b.width, b.height].map(Math.round)).filter((b) => b[2] > 1 && b[3] > 1)] })`);
-      await page.js("document.querySelectorAll('.hero h1, .hero h1 *, .hero .sub, .hero .fine').forEach((e) => { e.style.color = 'transparent'; e.style.textShadow = 'none' })");
+      await page.js("document.querySelectorAll('.hero h1, .hero h1 *, .hero .sub, .hero .fine, .cap, .cap i').forEach((e) => { e.style.color = 'transparent'; e.style.textShadow = 'none' })");
       await page.wait(100);
       const { data } = await page.send("Page.captureScreenshot", { format: "png" });
       // white against the lightest pixel behind each
@@ -914,19 +955,21 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
         done(${JSON.stringify(boxes)}.map(([name, rects]) => { let lightest = 0;
           for (const r of rects) { const d = x.getImageData(...r).data; for (let i = 0; i < d.length; i += 4) lightest = Math.max(lightest, 0.2126 * linear(d[i]) + 0.7152 * linear(d[i + 1]) + 0.0722 * linear(d[i + 2])) }
           return [name, 1.05 / (lightest + 0.05)] })) } catch (e) { fail(e) } }; img.src = 'data:image/png;base64,${data}' })`);
-      for (const [name, ratio] of ratios) if (!(ratio >= 4.5)) low.push(`${width}x${height} ${name}: ${ratio.toFixed(2)}`);
+      for (const [name, ratio] of ratios) if (!(ratio >= (width <= 600 ? 4.9 : 4.5))) low.push(`${width}x${height} ${name}: ${ratio.toFixed(2)}`);
     }
     await page.send("Emulation.clearDeviceMetricsOverride");
     assert.deepEqual(low, []);
   });
 
-  // Below 600 px and below 350 px the jobs' columns are closer; the space between the rows stays.
-  test("in a narrow short window the five jobs keep 24 px between them", async () => {
+  // A narrow short window is a phone: each job is a block with its title, sentence, window and line, one under the other
+  test("in a narrow short window the five jobs' blocks stay apart", async () => {
     for (const [width, height] of [[568, 320], [320, 480]]) {
       await answered("/", { width, height });
-      const gaps = await page.js(`(() => { const li = [...document.querySelectorAll('.list li')].map((e) => e.getBoundingClientRect());
-        return li.slice(1).map((r, k) => Math.round(r.top - li[k].bottom)) })()`);
-      assert.deepEqual(gaps, [24, 24, 24, 24], `${width}x${height}`);
+      const blocks = await page.js(`(() => [...document.querySelectorAll('.list>li')].map((li) => {
+        const box = (s) => li.querySelector(s).getBoundingClientRect(), title = box('a'), line = box('.cue'), window_ = box('.desk');
+        return { title: title.top, order: title.bottom <= box('p').top && box('p').bottom <= window_.top && window_.bottom <= line.top + 1, line: line.bottom } }))()`);
+      assert.deepEqual(blocks.map((b) => b.order), [true, true, true, true, true], `${width}x${height}`);
+      for (let n = 1; n < blocks.length; n++) assert.ok(blocks[n].title - blocks[n - 1].line >= 40, `${width}x${height}: ${blocks[n].title - blocks[n - 1].line} px before block ${n}`);
     }
     await page.send("Emulation.clearDeviceMetricsOverride");
   });
@@ -1222,7 +1265,7 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     ];
     for (const [n, id, shown] of SHOWS) {
       const job = JOBS[n];
-      await page.js(`(() => { const J = document.querySelector('.jobs'); window.scrollTo({ top: J.offsetTop + (J.offsetHeight - innerHeight) * (${n} + 0.4) / 5, behavior: 'instant' }) })()`);
+      await scene(n);
       assert.ok(await page.until(`document.querySelectorAll('.cue')[${n}].dataset.k === 'demo' && ${shadow(id)}.querySelector('.z-card')`, 8000), `${job}: the show has its card`);
       const { x, y, on } = await middle(id);
       assert.equal(on, id, `${job}: the finger lands on the card`);
@@ -1248,6 +1291,197 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     }
     await page.send("Emulation.setTouchEmulationEnabled", { enabled: false });
     await page.send("Emulation.clearDeviceMetricsOverride");
+    assert.deepEqual(page.problems, []);
+  });
+
+  // A finger or a mouse that presses a card or the iPhone beside its buttons stops the show where it is. Safari sends a
+  // click for a finger's tap only when the element under it listens itself, so those boxes carry an empty handler
+  const lineOf = (n) => page.js(`document.querySelectorAll('.cue')[${n}].querySelector('p').textContent`);
+  const spotOf = (expression) => page.js(`(() => { const e = ${expression}, r = e.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, button: !!e.closest('button') } })()`);
+  const shadowOf = (id) => `document.querySelector('#${id}').shadowRoot`;
+  // [scene, the card's id, what tells that the show has put its card up and may be stopped]
+  const TAPPED = [
+    [1, "fix", `${shadowOf("fix")}.querySelector('.z-card')`],
+    [2, "callcard", `${shadowOf("callcard")}.querySelector('.z-card .z-say, .z-card .z-m')`],
+    // here the show has asked its question by itself, and the answer is still to come
+    [3, "askcard", `/Finding the answer/.test(${shadowOf("askcard")}.querySelector('.z-card')?.textContent)`],
+    [4, "donecard", `${shadowOf("donecard")}.querySelector('.z-card')`],
+  ];
+
+  for (const [name, size, finger] of [["a finger on a phone", { width: 390, height: 844 }, true], ["a mouse on a computer", { width: 1440, height: 900 }, false]]) {
+    test(`${name} pressing a card beside its buttons stops the show with Your turn`, async () => {
+      if (finger) await page.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+      try {
+        for (const [n, id, ready] of TAPPED) {
+          await answered("/", size);
+          await scene(n);
+          assert.ok(await page.until(`document.querySelectorAll('.cue')[${n}].dataset.k === 'demo' && ${ready}`, 15000), `${id}: showing`);
+          const header = `(${shadowOf(id)}.querySelector('.z-card .z-h b') || ${shadowOf(id)}.querySelector('.z-card .z-h time'))`;
+          // a card opens over a few hundred milliseconds, and until it has, its own header is not under the finger
+          assert.ok(await page.until(`(() => { const r = ${header}.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.id === '${id}' })()`, 5000), `${id}: the card is open`);
+          await page.wait(300); // it is still growing into its place for 260 ms
+          const at = await spotOf(header);
+          assert.equal(at.button, false, `${id}: the spot is beside the buttons`);
+          if (finger) {
+            await page.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: at.x, y: at.y }] });
+            await page.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+          } else {
+            for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, x: at.x, y: at.y, button: "left", clickCount: 1 });
+          }
+          assert.ok(await page.until(`document.querySelectorAll('.cue')[${n}].dataset.k === 'turn'`, 3000), `${id}: the line turns`);
+          const line = await lineOf(n);
+          assert.match(line, /^Your turn\./, id);
+          await page.wait(3000);
+          assert.equal(await lineOf(n), line, `${id}: and it stays`);
+        }
+      } finally {
+        await page.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+        await page.send("Emulation.clearDeviceMetricsOverride");
+      }
+      assert.deepEqual(page.problems, []);
+    });
+  }
+
+  const PHONE_SIZE = { width: 390, height: 844 };
+  const sectionIds = () => page.js("[...document.querySelectorAll('main section')].map((s) => s.id)");
+  const wordsOut = () => page.js("document.querySelectorAll('.cap .in').length");
+  const pillTop = () => page.js("Math.round((document.querySelector('.hero .pill').getBoundingClientRect().top + scrollY) * 10) / 10");
+
+  test("on a phone the iPhone comes first and each job has a block of its own, and a turned phone gets the wide order back", async () => {
+    await answered("/", PHONE_SIZE);
+    assert.deepEqual(await sectionIds(), ["top", "iphone", "jobs", "agents", "price", "close"]);
+    assert.equal(await page.js("document.querySelector('.more').getAttribute('href')"), "#iphone");
+    assert.ok(await page.js("[...document.querySelectorAll('.list>li')].every((li, n) => ['A', 'P', 'DIV', 'DIV'].join() === [...li.children].filter((e) => e.tagName !== 'I').map((e) => e.tagName).join() && li.querySelector('.desk').dataset.job === li.querySelector('.cue').dataset.cue)"), "title, sentence, window, line");
+    // the button that starts a voice also stops it: no Pause and no Sound switch stands on a phone
+    assert.equal(await page.js("[...document.querySelectorAll('.stop, .snd')].filter((e) => e.offsetWidth).length"), 0);
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 844, height: 390, deviceScaleFactor: 1, mobile: true });
+    assert.ok(await page.until("document.querySelector('#jobs').previousElementSibling.id === 'top'", 4000), "turned");
+    assert.deepEqual(await sectionIds(), ["top", "jobs", "agents", "iphone", "price", "close"]);
+    assert.equal(await page.js("document.querySelector('.more').getAttribute('href')"), "#jobs");
+    await page.send("Emulation.setDeviceMetricsOverride", { ...PHONE_SIZE, deviceScaleFactor: 1, mobile: true });
+    assert.ok(await page.until("document.querySelector('#iphone').previousElementSibling.id === 'top'", 4000), "turned back");
+    await page.send("Emulation.clearDeviceMetricsOverride");
+    assert.deepEqual(page.problems, []);
+  });
+
+  test("at 390 x 699 and larger the first screen fills the window, and See what it does is in view", async () => {
+    for (const [width, height] of [[390, 699], [390, 844], [430, 932], [440, 956]]) {
+      await answered("/", { width, height });
+      const at = await page.js("(() => ({ hero: document.querySelector('.hero').offsetHeight, more: document.querySelector('.more').getBoundingClientRect().bottom, over: document.documentElement.scrollWidth - innerWidth }))()");
+      assert.ok(Math.abs(at.hero - height) <= 1 && at.more <= height && at.over <= 0, `${width}x${height}: ${JSON.stringify(at)}`);
+    }
+    await page.send("Emulation.clearDeviceMetricsOverride");
+  });
+
+  test("on a phone the wave falls into the first sentence by itself, and one button starts and stops the voice", async () => {
+    await answered("/", PHONE_SIZE);
+    requests.length = 0;
+    assert.equal(await wordsOut(), 0, "it starts as a wave");
+    const top = await pillTop();
+    assert.ok(await page.until("document.querySelectorAll('.cap .in').length === 6", 10000), "the first sentence has fallen");
+    await page.wait(600);
+    assert.equal(await wordsOut(), 6, "and the rest stays a wave");
+    assert.deepEqual(sounds().filter((url) => /_hero/.test(url)), [], "without sound");
+    await press("#hb");
+    assert.ok(await page.until("document.querySelectorAll('.cap .in').length < 6", 2000), "the words gather back");
+    assert.ok(await page.until("document.querySelectorAll('.cap .in').length > 8", 10000), "and come again as they are heard");
+    await press("#hb");
+    await page.wait(1500);
+    const said = await wordsOut();
+    await page.wait(800);
+    assert.equal(await wordsOut(), said, "after Stop the rest stays a wave");
+    assert.ok(said < await page.js("document.querySelectorAll('.cap i').length"), "not all of it");
+    assert.equal(await page.js("document.querySelector('#hb').textContent.trim()"), "Hear it");
+    assert.equal(await pillTop(), top, "the pill has not moved");
+    await page.send("Emulation.clearDeviceMetricsOverride");
+    assert.deepEqual(page.problems, []);
+  });
+
+  test("with reduced motion on a phone the words come one by one while the voice plays", async () => {
+    try {
+      await reducedMotion(true);
+      await answered("/", PHONE_SIZE);
+      assert.equal(await wordsOut(), 6, "at rest, the first sentence");
+      await press("#hb");
+      await page.wait(900);
+      const early = await wordsOut();
+      await page.wait(2200);
+      const later = await wordsOut();
+      const all = await page.js("document.querySelectorAll('.cap i').length");
+      assert.ok(early < later && later < all, `${early}, then ${later}, of ${all}`);
+    } finally {
+      await reducedMotion(false);
+    }
+    await page.send("Emulation.clearDeviceMetricsOverride");
+    assert.deepEqual(page.problems, []);
+  });
+
+  test("a language chosen under Say it leaves the first screen resting on its first sentence", async () => {
+    await answered("/", PHONE_SIZE);
+    await scene(0);
+    await press(".cue[data-cue=dictation] .lb");
+    await tap(".cue[data-cue=dictation] [data-l=de]");
+    await page.js("window.scrollTo({ top: 0, behavior: 'instant' })");
+    assert.ok(await page.until("document.querySelectorAll('.cap .in').length === 6", 10000), "six words of German");
+    assert.match(await page.js("document.querySelector('.cap').textContent"), /^Hallo Mira, der Plan ist fertig\./);
+    await page.send("Emulation.clearDeviceMetricsOverride");
+    assert.deepEqual(page.problems, []);
+  });
+
+  // SPEC: a scene starts when 60% of its window is in view and stops only when it has left the screen
+  test("on a phone Say it keeps showing itself while part of its window is still on the screen", async () => {
+    await answered("/", { width: 390, height: 699 });
+    await scene(0);
+    const line = () => page.js("document.querySelector('.cue[data-cue=dictation]').dataset.k");
+    assert.ok(await page.until("document.querySelector('.cue[data-cue=dictation]').dataset.k === 'demo'", 6000), "showing");
+    // the lower two fifths of the window stay at the top of the screen
+    await page.js("(() => { const r = document.querySelector('[data-job=dictation]').getBoundingClientRect(); window.scrollTo({ top: scrollY + r.top + r.height * 0.6, behavior: 'instant' }) })()");
+    await page.wait(500);
+    assert.equal(await line(), "demo", "still showing");
+    assert.ok(await page.until("document.querySelector('.cue[data-cue=dictation]').dataset.k === 'turn'", 12000), "and it reaches its end");
+    await page.send("Emulation.clearDeviceMetricsOverride");
+    assert.deepEqual(page.problems, []);
+  });
+
+  test("on the iPhone a tap beside the buttons throws the dictation away, and a swipe leaves the show to send it", async () => {
+    const PHONE = "document.querySelector('#phone > div').shadowRoot";
+    const shows = async () => {
+      await answered("/", { width: 390, height: 844 });
+      await page.js("document.querySelector('#phone').scrollIntoView({ block: 'center', behavior: 'instant' })");
+      // the dictation is on once the keyboard offers the check mark
+      assert.ok(await page.until(`${PHONE}.querySelector('.ck')`, 8000), "dictating");
+      await page.wait(200);
+    };
+    const line = () => page.js("document.querySelector('#pnow p').textContent");
+    await page.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+    try {
+      await shows();
+      const at = await spotOf(`${PHONE}.querySelector('.bubs .bub:nth-child(2)')`);
+      await page.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: at.x, y: at.y }] });
+      await page.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      assert.ok(await page.until("/^Your turn\\./.test(document.querySelector('#pnow p').textContent)", 3000), `tapped: ${await line()}`);
+      await page.wait(5000);
+      assert.equal((await phone()).sent, 0, "nothing was sent");
+      assert.match(await line(), /^Your turn\./, "and the line stays");
+
+      await shows();
+      const from = await spotOf(`${PHONE}.querySelector('.bubs .bub:nth-child(2)')`);
+      const before = await page.js("scrollY");
+      await page.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: from.x, y: from.y }] });
+      for (let up = 10; up <= 80; up += 10) {
+        await page.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x, y: from.y - up }] });
+        await page.wait(16);
+      }
+      await page.wait(150);
+      await page.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      assert.ok(await page.until(`scrollY > ${before} + 30`, 3000), "the page scrolled");
+      assert.ok(await page.until("document.querySelector('#pnow').dataset.k === 'turn'", 8000), "the show ran to its end");
+      assert.equal((await phone()).sent, 1, "and sent its message");
+    } finally {
+      await page.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+      await page.send("Emulation.clearDeviceMetricsOverride");
+    }
     assert.deepEqual(page.problems, []);
   });
 });

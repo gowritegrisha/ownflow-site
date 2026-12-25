@@ -3,7 +3,7 @@
 {const T=$('[data-job=dictation]'),hk=$('#hk'),say=$('#say'),pl=$('.pl',T),live=$('#live'),still=!moving;
 let W=$$('#say [data-t]'),LV=V.D.en_say.lv,LEN=V.D.en_say.len;const SUB={en:'Shared folders',es:'Plan de carpetas compartidas',fr:'Plan des dossiers partagés',de:'Plan für geteilte Ordner',ru:'План по общим папкам'},own={lost(){au=null;if(run&&run.kind!=='demo')idle()}},C=matchMedia('(hover:none)').matches,tap=C?'Tap':'Click';
 const KEYS=C?'the gold keys':'<kbd>⌥ option</kbd> and <kbd>⌘ command</kbd>',TIP={rest:YT+(C?'Tap ':'Hold ')+KEYS+'.',hold:'<b>Keep holding.</b> Let go when you’re done.',end:'<b>Now let go.</b> The ums come out.',latch:'<b>Held down for you.</b> '+tap+' again to let go.',wait:'<b>Let go to hear it.</b>',done:'<b>The ums are gone.</b> '+(C?'Tap':'Hold')+' the keys to hear it again.'};
-let shown1=false,run=null,touched=false,au=null,after=0,rest=1.2;
+const HASTE=PH.matches?1.7:1;let shown1=false,run=null,touched=false,au=null,after=0,rest=PH.matches?.4:1.2;
 const setTip=k=>CUE.dictation(k==='rest'?'turn':k,TIP[k]);
 /* the pill: at rest a menu, then bars, writing, and Inserted with Fix */
 const P=MAC.pill($('#saypill'),a=>a==='dict'?start('latch'):toScene(a==='rec'?2:1)),pill=s=>{if(pl.dataset.st!==s){pl.dataset.st=s;P.set({idle:'rest',hold:'hold',work:'write',done:'done'}[s])}};let lt=-1;P.feed=()=>{const at=n=>still?[3,5,8,6,9,5,7,4,3][n]:lt<0?0:LV[Math.floor(lt/.05)-(8-n)]||0;return{lv:at(8)/9,sec:lt,bars:n=>at(n)/9}};
@@ -12,15 +12,15 @@ const level=t=>{lt=t};
 const press=d=>{T.classList.toggle('down',d);T.classList.toggle('rest',!d)};
 const quiet=()=>{if(au){V.stop(own);au=null}};
 const text=raw=>{say.className=raw};
-function start(kind){clearTimeout(after);quiet();const me=run={kind,t:0,ok:kind==='demo'};if(kind!=='demo')touched=true;text('raw');words(-1);press(true);pill('hold');level(-1);kind==='demo'?CUE.dictation('demo','',LEN+1.7):setTip(kind);if(kind!=='demo')sound(me)}
+function start(kind){clearTimeout(after);quiet();const me=run={kind,t:0,ok:kind==='demo'};if(kind!=='demo')touched=true;text('raw');words(-1);press(true);pill('hold');level(-1);kind==='demo'?CUE.dictation('demo','',LEN/HASTE+1.7):setTip(kind);if(kind!=='demo')sound(me)}
 function sound(me){const p=V.play(V.lang+'_say',own);au=V.el();setTimeout(()=>{if(run===me&&!me.ok&&!me.wait){me.ok=true;me.silent=true}},1500);
  /* the words go on, and a late sound joins them where they are */
  p&&p.then(()=>{if(!run)return quiet();if(run===me){if(me.silent){au.currentTime=me.t;me.silent=false}me.ok=true;if(me.wait){me.wait=false;setTip(me.kind)}}}).catch(e=>{if(run!==me)return;if(e.name==='NotAllowedError'&&me.kind==='hold'){me.wait=true;setTip('wait')}else if(e.name!=='AbortError'){me.ok=true;me.silent=true;me.refused=e.name==='NotAllowedError'}})}
 function letGo(){const me=run;if(!me)return;const t=me.t;run=null;quiet();press(false);if(t<+W[0].dataset.t)return idle();pill('work');me.kind==='demo'||setTip('done');after=setTimeout(()=>{text('raw cut');after=setTimeout(()=>{text('');pill('done');if(me.kind==='demo'){shown1=true;setTip('rest')}if(me.kind!=='demo')live.textContent='Inserted: '+W.filter(e=>!e.classList.contains('off')&&!e.classList.contains('um')).map(e=>e.textContent).join('').trim();after=setTimeout(()=>{pill('idle')},2400)},still?0:820)},still?0:380)}
 function idle(){clearTimeout(after);run=null;quiet();press(false);pill('idle');text('');if(!still||touched)words(-1);setTip('rest');rest=1.2}
-const here=()=>still?(r=>r.top<innerHeight*.6&&r.bottom>innerHeight*.4)(T.getBoundingClientRect()):T.classList.contains('on')&&(r=>r.top<innerHeight*.7&&r.bottom>innerHeight*.3)(T.getBoundingClientRect());
+const here=()=>still?(r=>r.top<innerHeight*.6&&r.bottom>innerHeight*.4)(T.getBoundingClientRect()):T.classList.contains('on')&&(PH.matches||(r=>r.top<innerHeight*.7&&r.bottom>innerHeight*.3)(T.getBoundingClientRect()));
 let was=0;requestAnimationFrame(function f(n){const d=Math.min(.1,(n-was)/1000);was=n;const me=run;
- if(me){if(me.kind==='demo'){if(touched||!here())idle();else if(!paused)me.t+=d}else if(!here())idle();else if(me.ok&&!me.wait)me.t=me.silent||!au||au.ended?me.t+d:Math.max(me.t,au.currentTime);
+ if(me){if(me.kind==='demo'){if(touched||!here())idle();else if(!paused)me.t+=d*HASTE}else if(!here())idle();else if(me.ok&&!me.wait)me.t=me.silent||!au||au.ended?me.t+d:Math.max(me.t,au.currentTime);
   if(run===me&&!me.wait){words(me.t);level(me.t);if(me.t>=LEN){if(me.kind==='hold'){if(!me.end){me.end=true;setTip('end')}}else if(me.t>=LEN+.45||paused)letGo()}}}
  else if(!still&&!touched&&!shown1&&!paused&&pl.dataset.st==='idle'&&P.w.ph==='rest'&&here()){rest-=d;if(rest<=0)start('demo')}
  requestAnimationFrame(f)});
