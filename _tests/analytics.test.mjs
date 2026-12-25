@@ -1856,11 +1856,13 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
         await page.js(NO_NAVIGATION);
         const ids = await page.js(`[...document.querySelectorAll('header a, main a, main button:not([data-try]), main summary, footer a')]
           .filter((e) => e.offsetWidth).map((e) => e.dataset.ctaId)`);
-        assert.equal(ids.length, size.mobile ? 25 : 28, `${size.width}: ${ids.length} controls`); // on a phone the header has one button
+        // on a phone the header has one button, and no Pause stands under the first screen or the close
+        assert.equal(ids.length, size.mobile ? 23 : 28, `${size.width}: ${ids.length} controls`);
         const sent = () => page.js(`window.__ph.calls.filter((c) => c[0] === "capture" && /_click$/.test(c[1])).map((c) => c[2].cta_id)`);
         for (const id of ids) {
           const at = `document.querySelector('[data-cta-id=${id}]')`;
-          await page.js(`(() => { const jobs = ${at}.closest('.jobs'); if (jobs) window.scrollTo({ top: jobs.offsetTop, behavior: "instant" });
+          // on a computer the job links stand in the pinned list; on a phone each stands over its own scene
+          await page.js(`(() => { const jobs = ${size.mobile} ? null : ${at}.closest('.jobs'); if (jobs) window.scrollTo({ top: jobs.offsetTop, behavior: "instant" });
             else ${at}.scrollIntoView({ block: "center", behavior: "instant" }) })()`);
           await page.wait(80);
           const spot = await page.js(`(() => { const e = ${at}, r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;

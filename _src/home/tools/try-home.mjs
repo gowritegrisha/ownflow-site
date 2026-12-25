@@ -3,16 +3,16 @@
 //   node _src/home/tools/serve-home.mjs 8090 &
 //   PLAYWRIGHT_MODULE=<path> node _src/home/tools/try-home.mjs http://127.0.0.1:8090/ [chrome|webkit] [name,name]
 // One test at a time, each stops after 60 s. Sound starts late on a loaded machine: run one engine at a time.
-import { url, args, engine as n, launch, newPage, close } from './browser.mjs';
+import { url, args, engine as n, launch, newPage, close, toScene } from './browser.mjs';
 
 const FULL='Hey Mira, so the plan for shared folders is ready. Could you take a look before Friday?';
 const b=await launch(['--autoplay-policy=user-gesture-required']),bad=[];let k=0;const ok=(t,v)=>{k++;if(!v)bad.push(t)};
 const opened=[];const open=async(o={})=>{const{page:p,context}=await newPage(b,{viewport:{width:1440,height:900},...o});opened.push(context);p.on('pageerror',e=>bad.push(e.message));
  await p.addInitScript(()=>{window.A=[];const P=HTMLMediaElement.prototype,o=P.play;P.play=function(){const r=o.call(this);A.push(this);r.then(()=>{window.played=(window.played||0)+1},e=>{window.refused=e.name});return r}});
- await p.goto(url);if(o.reducedMotion)await p.evaluate(()=>document.querySelector('[data-job=dictation]').scrollIntoView({block:'center',behavior:'instant'}));else await p.evaluate(()=>{const J=document.querySelector('.jobs');scrollTo({top:J.offsetTop+(J.offsetHeight-innerHeight)*.1,behavior:'instant'})});await p.waitForTimeout(400);
+ await p.goto(url);if(o.reducedMotion)await p.evaluate(()=>document.querySelector('[data-job=dictation]').scrollIntoView({block:'center',behavior:'instant'}));else await toScene(p,0);await p.waitForTimeout(400);
  const g=()=>p.evaluate(()=>({st:document.querySelector('.pl').dataset.st,tip:(document.querySelector('#tip b')||document.querySelector('#tip')).textContent,down:document.querySelector('[data-job=dictation]').classList.contains('down'),txt:[...document.querySelectorAll('#say [data-t]')].filter(e=>e.offsetWidth).map(e=>e.textContent).join('').trim(),live:document.querySelector('#live').textContent,made:A.length,on:A.some(a=>!a.paused),muted:A.some(a=>a.muted),played:window.played||0,refused:window.refused,t:A[0]?A[0].currentTime:0}));
  const r=await p.locator('#hk').boundingBox();return{p,g,x:r.x+r.width/2,y:r.y+r.height/2,w:t=>p.waitForTimeout(t)}};
-const J=(s,n)=>s.p.evaluate(n=>{const J=document.querySelector('.jobs');scrollTo({top:J.offsetTop+(J.offsetHeight-innerHeight)*(n+.5)/5,behavior:'instant'})},n);
+const J=(s,n)=>toScene(s.p,n);
 const at=(s,x)=>s.p.waitForFunction(x=>V.el()&&V.el().currentTime>=x,x,{timeout:15000});
 const synced=s=>s.p.evaluate(()=>{const a=V.el().currentTime,w=[...document.querySelectorAll('#say [data-t]')],n=w.filter(e=>!e.classList.contains('off')).length,want=x=>w.filter(e=>+e.dataset.t<=x).length;return[n>=want(a-.25)&&n<=want(a+.25),n,+a.toFixed(2)]});
 // which element inside a scene's card has the focus: matching q, or any at all
@@ -27,7 +27,7 @@ const hbStop=()=>document.querySelector('#hb').textContent.trim()==='Stop';
 const T={
 async every(){const s=await open(),asked=[];s.p.on('request',r=>r.url().endsWith('.m4a')&&asked.push(r.url().split('/').pop()));ok('nothing is asked for before a press',!asked.length);
  for(const l of['en','es','fr','de','ru']){await pick(s,l);await at(s,3);const y=await synced(s);ok(l+': the words follow the sound '+y,y[0]);await s.p.waitForFunction(()=>document.querySelector('.pl').dataset.st==='done',null,{timeout:14000});
-  const want=await s.p.evaluate(l=>V.D[l+'_say'].w.filter(w=>w.length<4).map(w=>w[0]).join(' '),l);ok(l+': what stays is what was said, less the fillers',(await s.g()).txt===want)}
+  const want=await s.p.evaluate(l=>V.D[l+'_say'].w.filter(w=>!w[3]).map(w=>w[0]).join(' '),l);ok(l+': what stays is what was said, less the fillers',(await s.g()).txt===want)}
  ok('one file for each press '+asked,['en','es','fr','de','ru'].every(l=>asked.includes(l+'_say.m4a'))&&asked.every(f=>/_say\.m4a$/.test(f)))},
 async demo(){const s=await open();await s.w(6500);const a=await s.g();ok('demo talks by itself '+JSON.stringify(a),a.down&&a.txt.length>20&&a.tip==='Showing you how');ok('demo makes no sound object',a.made===0);await s.p.waitForFunction(()=>document.querySelector('.pl').dataset.st==='done',null,{timeout:12000});const z=await s.g();ok('demo cleans '+JSON.stringify(z),z.txt===FULL&&!z.live)},
 async hold(){const s=await open();await s.p.mouse.move(s.x,s.y);await s.p.mouse.down();await at(s,3.3);const a=await s.g(),y=await synced(s);ok('hold plays '+JSON.stringify(a),a.on&&a.down&&/um, so the plan/.test(a.txt)&&a.tip==='Keep holding.');ok('words follow the sound '+y,y[0]);await s.p.waitForFunction(()=>document.querySelector('#tip b')?.textContent==='Now let go.',null,{timeout:12000}).catch(()=>{});const e=await s.g();ok('end asks to let go '+e.tip,e.tip==='Now let go.'&&e.down);await s.p.mouse.up();await s.p.waitForFunction(()=>document.querySelector('.pl').dataset.st==='done',null,{timeout:9000});const z=await s.g();ok('hold is clean '+JSON.stringify(z),z.txt===FULL&&!z.down&&!z.on);await s.w(4500);const q=await s.g();ok('waits after a touch '+JSON.stringify(q),q.st==='idle'&&!q.down&&q.txt===FULL)},
