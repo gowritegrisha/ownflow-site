@@ -18,8 +18,8 @@ const MAX_PRICES = [{ amount: 6900, currency: "eur" }];
 const MAX = { ...PRO, plan_id: "max" };
 const CLOSED = "Payments for Max aren’t open yet. Nothing is charged.";
 
-test("the Max switch is off in the repository", () => {
-  assert.match(fs.readFileSync(path.join(SITE, "billing.js"), "utf8"), /\bmax_open: false,/);
+test("the Max switch is on in the repository", () => {
+  assert.match(fs.readFileSync(path.join(SITE, "billing.js"), "utf8"), /\bmax_open: true,/);
 });
 
 describe("Max closed by the site's switch, Pro on sale", { skip }, () => {

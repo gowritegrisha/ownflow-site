@@ -40,7 +40,7 @@
   const BILLING_CONFIG = {
     sales_open: true,
     // Max, on top of sales_open. The server has its own switch for it too.
-    max_open: false,
+    max_open: true,
     supabase_url: "https://vppwhrhiegiqijxupxvn.supabase.co",
     supabase_publishable_key: "sb_publishable_vfFjoG0zXtejDeXUX7goxg_Z6NoHKa2",
     api_base: "https://vppwhrhiegiqijxupxvn.supabase.co/functions/v1/api/v1",
