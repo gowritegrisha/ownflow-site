@@ -370,7 +370,10 @@ async function launchChrome() {
       "--mute-audio",
       "--no-default-browser-check",
       "--remote-debugging-port=0",
-      "--host-resolver-rules=MAP ownflow.test 127.0.0.1",
+      // A press in visit() lands on "Sign in with Google" on /account, which
+      // leaves for the live Supabase project and Google. No case may reach them.
+      "--host-resolver-rules=MAP ownflow.test 127.0.0.1, " +
+        ["supabase.co", "google.com", "googleapis.com", "gstatic.com"].map((host) => `MAP *.${host} ~NOTFOUND`).join(", "),
       `--user-data-dir=${profile}`,
       "about:blank",
     ],
