@@ -56,9 +56,11 @@ describe("on a phone", { skip }, () => {
       const say = (slot) => t.text(`[data-cta-id=${id}-${slot}]`);
       assert.equal(await say("header_send_link"), "Enviarme el enlace para Mac");
       for (const [slot, expected] of [["footer_pricing", "Precios"], ["footer_support", "Soporte"], ["footer_log_in", "Iniciar sesión"],
-        ["footer_privacy", "Privacidad"], ["footer_terms", "Condiciones"], ["footer_legal", "Aviso legal"], ["footer_changelog", "Changelog"]]) {
+        ["footer_privacy", "Privacidad"], ["footer_terms", "Condiciones"], ["footer_legal", "Aviso legal"], ["footer_changelog", "Novedades"]]) {
         assert.equal(await say(slot), expected, slot);
       }
+      // The header's links are not shown at this width, so their text is read from the page.
+      assert.equal(await t.page.js(`document.querySelector("[data-cta-id=${id}-header_jobs]").textContent`), "Qué hace");
       const terms = await t.page.js(`(() => { const a = document.querySelector("[data-cta-id=${id}-footer_terms]"); return [new URL(a.href).pathname, new URL(a.href).hash]; })()`);
       assert.deepEqual(terms, ["/terms", "#es"]);
       await fit(t, name);
@@ -130,6 +132,9 @@ describe("on a phone", { skip }, () => {
         const link = `.billing-message a[href="${SUPPORT}"]`;
         await t.page.until(`document.querySelector('${link}')`);
         assert.equal(await t.text(link), words, name);
+        if (name === "billing/done") {
+          assert.equal(await t.text("[data-done-title]"), language === "es-ES" ? "Esta cuenta está desactivada" : "This account is turned off");
+        }
         assert.ok(await t.page.js(tall(link)), `${name}: 44 px`);
       }
     }
