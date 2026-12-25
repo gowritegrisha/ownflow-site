@@ -77,6 +77,14 @@ describe("on a phone", { skip }, () => {
     });
   }
 
+  test("/account: the plan heading stands 20 px under the signed-in line", async () => {
+    await phone(t, { session: SESSION });
+    await t.open("account");
+    await t.sees(word("account_plan_heading"));
+    await t.page.until(`document.querySelector("[data-billing-who] .who-links")`);
+    assert.equal(await t.page.js(`getComputedStyle(document.querySelector("[data-billing-who] + h2")).marginTop`), "20px");
+  });
+
   test("/account: the Manage billing sentence comes and goes with the button", async () => {
     const sentence = "[data-portal-line]";
     await phone(t, { session: SESSION });
