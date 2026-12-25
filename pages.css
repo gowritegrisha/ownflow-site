@@ -63,7 +63,7 @@ summary{list-style:none;cursor:pointer}summary::-webkit-details-marker{display:n
 .card h2{font-size:15px;letter-spacing:0;color:var(--soft)}.plan-name{font-size:44px;font-weight:600;letter-spacing:-.05em;line-height:1.05}.plan-actions{display:grid;gap:10px;padding-top:10px}.plan-alert{color:var(--bad);font-weight:600}
 .billing-who{font-size:16px;overflow-wrap:anywhere;padding-bottom:14px;border-bottom:1px solid var(--line)}.who-links{display:flex;flex-wrap:wrap;align-items:center;gap:0 22px}.who-links>*{display:inline-flex;align-items:center;min-height:44px;white-space:nowrap}
 /* a link in a line of text takes touches 44 px high; padding on an inline box moves nothing */
-main p a:not([class]),main li:not(.toc li) a:not([class]),.billing-message a{padding-block:13px}
+main p a:not([class]),main li:not(.toc li) a:not([class]),.billing-message a{padding-block:13px}.card .billing-who+h2{margin-top:20px}
 /* a later link lies over the one before it, so it takes its extra room below, not above, where that link may stand */
 main p a:not([class])~a:not([class]){padding-block:1px 25px}
 .billing-message{margin-top:24px;padding:13px 18px;border-radius:16px;background:#ffffff1f;box-shadow:inset 0 0 0 1px #ffffff52;font-weight:500}.billing-message[data-tone=error]{background:#fffdf9;color:var(--bad);box-shadow:none}.billing-message a{font-weight:600;white-space:nowrap}
