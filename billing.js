@@ -1130,6 +1130,9 @@
         ];
       } else if (state.view === "stopped") {
         parts = [];
+      } else if (state.view === "off") {
+        heading = t("done_off_title");
+        parts = [];
       }
       title.textContent = heading;
       detail.replaceChildren(...parts.map((p) => (typeof p === "string" ? document.createTextNode(p) : p)));
@@ -1174,7 +1177,7 @@
             return;
           }
           if (e.code !== "network" && e.code !== "unavailable") {
-            set("stopped");
+            set(e.code === "account_disabled" ? "off" : "stopped");
             releaseOpenApp();
             sayError(e);
             return;
