@@ -10,7 +10,7 @@ Dictation and calls written down on your Mac are free and unlimited, and need no
 - [Meetings](https://ownflow.ai/meetings): How meeting notes work, where audio, transcripts and notes go, and how long they are kept.
 - [Connect your AI](https://ownflow.ai/connect-ai): Set up Claude Desktop, Claude Code or Cursor to read your Ownflow meetings. The five read-only tools, the trust model and the setup steps.
 - [Pricing](https://ownflow.ai/pricing): Free, with dictation on your Mac and no account, Pro at €18 a month, tax included, and Max at €69 a month. Payments aren’t open yet, so nothing is charged.
-- [Download](https://ownflow.ai/download): Ownflow 0.7.0 for Mac and its install steps.
+- [Download](https://ownflow.ai/download): Ownflow 0.8.0 for Mac and its install steps.
 
 ## Trust and help
 
