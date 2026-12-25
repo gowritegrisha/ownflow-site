@@ -16,5 +16,6 @@ Full-page screenshots of the paper look (item 331), made in headless Chrome from
 - `r2-say-it-*.jpg`, `r2-catch-it-*.jpg`, `r2-done-*.jpg`: three of the five scenes at "Your turn", at 1440 and 390 px.
 - `r2-pricing-1440.jpg`, `r2-pricing-390.jpg`: the pricing page's first screen.
 - `r2-compare-1440.jpg`, `r2-compare-390.jpg`: the plan comparison under the prices, open.
+- `phone-first-screen.jpg`, `phone-iphone.jpg`, `phone-say-it.jpg`, `phone-fix-it.jpg`, `phone-catch-it.jpg`, `phone-ask-it.jpg`, `phone-done.jpg`: the phone version (item 594) at 390 px, in Safari 27.2 on a simulated iPhone, each block after its show has finished.
 
 Delete this folder before or after merging; nothing on the site links to it.
