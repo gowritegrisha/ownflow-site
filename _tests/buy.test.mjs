@@ -342,6 +342,8 @@ describe("buy, sales open", { skip }, () => {
   test("the src is still there after a sign-in that came back without it, and not on a later plain visit", async () => {
     await t.fresh();
     await t.open("buy?src=settings");
+    assert.equal(await t.page.js("sessionStorage.getItem('ownflow_buy_src')"), null);
+    assert.equal(await t.page.js("localStorage.getItem('ownflow_buy_src')"), null);
     t.srv.state.extra = { takes_purchase_source: true };
     await t.open("buy?code=abc");
     assert.ok(await t.page.until("document.querySelector('[data-buy-continue]').checkVisibility()"), "ready to buy");
@@ -351,6 +353,18 @@ describe("buy, sales open", { skip }, () => {
     assert.equal(t.calls("/billing/checkout").at(-1).body.purchase_source, "settings");
     await t.open("buy");
     assert.equal(await t.page.js("sessionStorage.getItem('ownflow_buy_src')"), null);
+  });
+
+  test("a return from a different page cannot supply the buy link's src", async () => {
+    await t.fresh();
+    await t.page.open(`${t.base}/pricing?src=notes_try`);
+    t.srv.state.extra = { takes_purchase_source: true };
+    await t.open("buy?code=abc");
+    assert.ok(await t.page.until("document.querySelector('[data-buy-continue]').checkVisibility()"));
+    await t.click(BOX);
+    await t.click(GO);
+    assert.ok(await t.page.until("location.host === 'checkout.stripe.test'", 5000));
+    assert.equal(t.calls("/billing/checkout").at(-1).body.purchase_source, "website");
   });
 
   test("pricing passes its src on to both buy links", async () => {

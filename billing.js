@@ -87,7 +87,6 @@
   const LANG_KEY = "ownflow_lang";
   const DONE_SENT_KEY = "ownflow_checkout_done";
   const BUY_PLAN_KEY = "ownflow_buy_plan";
-  const BUY_SRC_KEY = "ownflow_buy_src";
   const PLANS_HEADERS = { "x-ownflow-plans": "max" };
   const REQUEST_TIMEOUT_MS = 20000;
   const CONFIRM_POLL_MS = 3000;
@@ -249,15 +248,19 @@
     if (page === "buy") storageSet(window.localStorage, BUY_PLAN_KEY, maxAsked ? "max" : null);
   }
 
-  // Where the visitor came to /buy from: the src of the link, else the website. It is kept for this tab, so that
-  // it is still there after a sign-in that comes back without the query.
-  const buySource = page === "buy" && (function () {
-    const back = !!(landing.code || landing.error);
-    const src = landing.src || (back ? storageGet(window.sessionStorage, BUY_SRC_KEY) : null);
-    const known = src && SRC_SHAPE.test(src) ? src : null;
-    storageSet(window.sessionStorage, BUY_SRC_KEY, known);
-    return known || "website";
-  })();
+  // A sign-in can return to /buy without its query. Only use the preceding
+  // entry for the same page, if the browser still exposes it in this tab.
+  function buySource() {
+    let src = landing.src;
+    if (!src && landing.code && window.navigation?.currentEntry) {
+      const previous = window.navigation.entries()[window.navigation.currentEntry.index - 1];
+      if (previous?.url) {
+        const url = new URL(previous.url);
+        if (url.origin === location.origin && url.pathname === location.pathname) src = url.searchParams.get("src");
+      }
+    }
+    return src && SRC_SHAPE.test(src) ? src : "website";
+  }
 
   // ---- words and language --------------------------------------------------
 
@@ -1434,7 +1437,7 @@
           plan_id: plan,
           currency: currency,
           consent: { terms_version: state.offer.terms_version, starts_now: true, language: lang },
-          ...(state.takesSource ? { purchase_source: buySource } : {}),
+          ...(state.takesSource ? { purchase_source: buySource() } : {}),
         });
         const url = redirectUrl(out);
         if (track("checkout_started", { plan_id: plan, currency: currency, trial_days: out.trial_days })) await wait(250);
