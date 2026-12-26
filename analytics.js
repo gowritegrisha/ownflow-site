@@ -584,6 +584,8 @@
         advanced_disable_flags: false,
         advanced_disable_feature_flags: true,
         mask_personal_data_properties: true,
+        // Mask at collection time too. Session and first-visit properties precede the event filter.
+        custom_personal_data_properties: /\/(pricing|buy)$/.test(plainPath(location.pathname)) ? ["src"] : [],
         respect_dnt: true,
         before_send: beforeSend,
         // Runs before PostHog captures the first pageview.

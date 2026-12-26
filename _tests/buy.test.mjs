@@ -9,6 +9,8 @@
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import http from "node:http";
+import { gunzipSync } from "node:zlib";
 import path from "node:path";
 import { CHROME, HAVE_CHROME } from "./chrome.mjs";
 import { PRICES, PRO, SESSION, SITE, setup, word } from "./pay-harness.mjs";
@@ -786,4 +788,131 @@ describe("buy links and captured addresses", { skip }, () => {
       assert.equal(source, "notes_try");
     }
   });
+});
+
+// Serve the unmodified bundled library. Keep the existing billing fixtures and
+// collect the library's actual requests on the same loopback origin.
+async function localTransport(t) {
+  const events = [];
+  const requests = [];
+  const server = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const body = Buffer.concat(chunks);
+    if (req.url.startsWith("/ph/")) {
+      requests.push(req.url);
+      if (body.length) {
+        const bytes = body[0] === 31 && body[1] === 139 ? gunzipSync(body) : body;
+        // Normal requests can be gzipped. Page-leave beacons can be bare base64.
+        const text = bytes.toString("utf8").trim();
+        const data = text.startsWith("data=") ? decodeURIComponent(text.slice(5)) : text;
+        const parsed = JSON.parse(/^[{\[]/.test(data) ? data : Buffer.from(data, "base64").toString());
+        events.push(...(Array.isArray(parsed) ? parsed : parsed.batch || [parsed]));
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(req.url.includes("/config") ? { hasFeatureFlags: false } : { status: 1 }));
+      return;
+    }
+    const url = new URL(req.url, t.base);
+    assert.equal(url.origin, t.base);
+    const response = await fetch(url, {
+      method: req.method, headers: req.headers, body: body.length ? body : undefined, redirect: "error",
+    });
+    res.writeHead(response.status, { "content-type": response.headers.get("content-type") || "text/plain" });
+    if (["/analytics.js", "/billing.js"].includes(url.pathname)) {
+      res.end((await response.text()).replaceAll(t.base, origin));
+    } else res.end(Buffer.from(await response.arrayBuffer()));
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const origin = "http://127.0.0.1:" + server.address().port;
+  return { origin, events, requests, close() { server.closeAllConnections(); server.close(); } };
+}
+
+describe("bundled analytics on purchase links", { skip }, () => {
+  let t, transport;
+  before(async () => {
+    t = await setup({ maxOpen: true, banner: true });
+    transport = await localTransport(t);
+    const { userAgent } = await t.page.send("Browser.getVersion");
+    await t.page.send("Emulation.setUserAgentOverride", { userAgent: userAgent.replace("HeadlessChrome", "Chrome") });
+  });
+  after(async () => { transport?.close(); await t?.close(); });
+
+  for (const [plan, route, query, enabled, allow, expected] of [
+    ["pro", "pricing", "%73rc=notes%5Ftry", false, true],
+    ["max", "buy", "src=history_wall", false, true],
+    ["pro", "buy", "src=first_run", true, true, "first_run"],
+    ["max", "pricing", "%73rc=notes%5Ftry", true, true, "notes_try"],
+    ["pro", "pricing", "src=customer_123", true, true],
+    ["max", "buy", "src=notes_try&src=history_wall", false, true],
+    ["pro", "buy", "src=bad%20word", true, true],
+    ["max", "pricing", "src=history_wall", true, false, "history_wall"],
+    ["pro", "buy", "%73rc=notes%5Ftry", false, false],
+    ["max", "pricing", "src=customer_123", false, false],
+    ["pro", "buy", "src=first_run", true, false, "first_run"],
+  ]) {
+    test(`${plan} ${route} ${query}, source ${enabled}, analytics ${allow}`, async () => {
+      await t.fresh({ session: SESSION });
+      const { origin, events, requests } = transport;
+      await t.page.send("Storage.clearDataForOrigin", { origin, storageTypes: "all" });
+      events.length = requests.length = 0;
+      t.srv.state.extra = { max_prices: [{ amount: 6900, currency: "eur" }], takes_purchase_source: enabled };
+      const { identifier } = await t.page.send("Page.addScriptToEvaluateOnNewDocument", {
+        source: `if (location.origin === "${origin}") {
+          Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false });
+          Object.defineProperty(Navigator.prototype, "userAgentData", { get: () => undefined });
+          localStorage.setItem("ownflow_analytics_consent", JSON.stringify({
+            choice: "${allow ? "granted" : "denied"}", version: 3, saved_at: new Date().toISOString(),
+          }));
+        }`,
+      });
+      const clean = (text, label) => {
+        assert.ok(!/notes(?:_|%5f)try|history_wall|first_run|customer_123|bad(?: |%20)word/i.test(text), label);
+      };
+      async function checkState() {
+        if (allow) {
+          assert.ok(await t.page.until("window.posthog?.__loaded", 5000), "library loaded");
+          await t.page.js("window.posthog.capture('address_check', {}, { send_instantly: true }); void 0");
+          assert.ok(await t.page.until('JSON.stringify(localStorage).includes("$client_session_props")', 5000), "session was saved");
+        }
+        const stored = await t.page.js("JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage), document.cookie])");
+        if (allow) {
+          assert.ok(stored.includes("$client_session_props"), "session state present");
+          assert.ok(stored.includes("$initial_person_info"), "initial person state present");
+          clean(await t.page.js("JSON.stringify([posthog.persistence.props, posthog.sessionPersistence.props])"), "in-memory properties");
+        } else assert.ok(!stored.includes("$client_session_props") && !stored.includes("$initial_person_info"));
+        clean(stored, "persisted session and person state");
+      }
+      try {
+        await t.page.open(`${origin}/${route}?plan=${plan}&utm_source=example&${query}`);
+        await checkState();
+        if (route === "pricing") {
+          const loaded = t.page.next("Page.loadEventFired");
+          await t.click(`[data-cta-id=pricing-${plan}_checkout]`);
+          await loaded;
+          await checkState();
+        }
+        assert.ok(await t.page.until("document.querySelector('[data-buy-continue]')?.checkVisibility()"));
+        await t.click(BOX);
+        await t.click(GO);
+        assert.ok(await t.page.until("location.host === 'checkout.stripe.test'", 5000));
+        const body = t.calls("/billing/checkout").at(-1).body;
+        assert.equal(body.plan_id, plan);
+        assert.equal(body.purchase_source, expected);
+        if (allow) {
+          const end = Date.now() + 4000;
+          const pages = route === "pricing" ? 2 : 1;
+          const count = (name) => events.filter((e) => e.event === name).length;
+          while ((count("$pageview") < pages || !count("checkout_started")) && Date.now() < end) await t.page.wait(50);
+          assert.ok(count("$pageview") >= pages, "page views delivered");
+          assert.ok(count("address_check") >= pages, "immediate events delivered");
+          assert.ok(events.some((e) => e.event === "checkout_started"));
+          assert.ok(events.some((e) => e.properties?.$current_url?.includes("utm_source=example")));
+          clean(JSON.stringify([events, requests]), "transport");
+        } else assert.deepEqual([events, requests], [[], []]);
+      } finally {
+        await t.page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+      }
+    });
+  }
 });
