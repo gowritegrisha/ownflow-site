@@ -12,6 +12,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { CHROME, HAVE_CHROME, launchChrome } from "./chrome.mjs";
+import { swapped, switches } from "./pay-harness.mjs";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const read = (name) => fs.readFileSync(path.join(ROOT, name), "utf8");
@@ -207,15 +208,15 @@ describe("the pricing page's files", () => {
     const bullet = read("llms.txt").match(/^- \[Pricing\]\(https:\/\/ownflow\.ai\/pricing\): (.*)$/m)[1];
     assert.match(bullet, /Free.*Pro at €18 a month, tax included, and Max at €69 a month, tax included, with 20 hours of cloud calls a month\./);
     for (const name of ["llms.txt", "llms-full.txt", "pricing.html", "pricing-v2.js"]) assert.doesNotMatch(read(name), /\$\s?\d|\bUSD\b|dollar/i, `${name}: no dollar price`);
-    assert.match(bullet, /nothing is charged/);
+    for (const name of ["llms.txt", "llms-full.txt"]) assert.doesNotMatch(read(name), /nothing is charged/i, `${name}: payments are open`);
 
     const full = read("llms-full.txt");
     const start = full.indexOf("Source: https://ownflow.ai/pricing\n");
     assert.ok(start > 0, "llms-full.txt has a pricing section");
     const section = full.slice(start, full.indexOf("\n---\n", start));
     assert.deepEqual([...section.matchAll(/^## (.+)$/gm)].map((m) => m[1]), ["Free", "Pro", "Max", "Before you pay"]);
-    // each line is on the page, its picture or one of the two notes
-    const page = visible(markup.replace(/<small data-u>€<\/small>/g, "€").replace(/<em>a month<\/em>/g, " a month")) + " " + NOTHING_CHARGED + " " + MAX_IN_TEXT;
+    // each line is on the page, its picture or the note about Max
+    const page = visible(markup.replace(/<small data-u>€<\/small>/g, "€").replace(/<em>a month<\/em>/g, " a month")) + " " + MAX_IN_TEXT;
     const extra = section
       .split("\n")
       .slice(1)
@@ -294,6 +295,8 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
       const file = path.join(ROOT, path.normalize(`/${name}`));
       if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return res.writeHead(404).end();
       res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream" });
+      // What the page does with sales closed. buy.test.mjs tries it with them open.
+      if (name === "billing.js") return res.end(swapped(fs.readFileSync(file, "utf8"), switches(false, false)));
       res.end(fs.readFileSync(file));
     });
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));

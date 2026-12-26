@@ -27,6 +27,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { removeProfile } from "./chrome.mjs";
+import { swapped, switches } from "./pay-harness.mjs";
 
 let offRoot;
 const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -171,6 +172,9 @@ function switchOn(root, port, host = "127.0.0.1") {
     text = text.replace(from, to);
   }
   fs.writeFileSync(file, text);
+  // These tests press /pricing's paid buttons while they answer in place: sales closed.
+  const billing = path.join(root, "billing.js");
+  fs.writeFileSync(billing, swapped(fs.readFileSync(billing, "utf8"), switches(false, false)));
 }
 
 function decodeBatch(body) {
