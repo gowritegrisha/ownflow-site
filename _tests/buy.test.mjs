@@ -324,9 +324,12 @@ describe("buy, sales open", { skip }, () => {
   for (const [url, source] of [
     ["buy", "website"],
     ["buy?src=first_run", "first_run"],
+    ["buy?src=customer_123", undefined],
+    ["buy?src=first_run&src=settings", undefined],
+    ["buy?src=", undefined],
     ["buy?src=history_wall&utm_source=x", "history_wall"],
-    ["buy?src=name%40example.com", "website"],
-    ["buy?src=" + "a".repeat(41), "website"],
+    ["buy?src=name%40example.com", undefined],
+    ["buy?src=" + "a".repeat(41), undefined],
   ]) {
     test(`${url.slice(0, 40)}: the checkout says ${source}`, async () => {
       assert.equal((await sent({ url })).purchase_source, source);
@@ -367,10 +370,10 @@ describe("buy, sales open", { skip }, () => {
     assert.equal(t.calls("/billing/checkout").at(-1).body.purchase_source, "website");
   });
 
-  test("pricing passes its src on to both buy links", async () => {
+  test("pricing keeps both listed and invalid sources out of the buy link", async () => {
     await t.fresh();
     await t.page.open(`${t.base}/pricing?plan=pro&src=trial_end`);
-    assert.ok(await t.page.until("document.querySelector('.stop.pro .go').getAttribute('href') === 'buy?src=trial_end'"));
+    assert.ok(await t.page.until("document.querySelector('.stop.pro .go').getAttribute('href') === 'buy'"));
     await t.page.open(`${t.base}/pricing?src=%22%3E`);
     assert.ok(await t.page.until("document.querySelector('.stop.pro .go').getAttribute('href') === 'buy'"));
   });
@@ -625,7 +628,7 @@ describe("the pricing page, sales open", { skip }, () => {
       // A button that only answers in place loads no page: say so instead of waiting for one.
       assert.ok(await Promise.race([loaded, t.page.wait(5000)]), "a page was opened");
       assert.ok(await t.page.until("document.body.hasAttribute('data-billing-ready')"), "/buy started");
-      assert.equal(await t.page.js("location.pathname + location.search"), address === MAC_ADDRESS ? "/buy?src=cleanup_try" : "/buy");
+      assert.equal(await t.page.js("location.pathname + location.search"), "/buy");
       const shown = session ? GO : "[data-signin] button";
       assert.ok(await t.page.until(`document.querySelector(${JSON.stringify(shown)})?.checkVisibility()`), shown);
       assert.deepEqual(t.page.problems, []);
@@ -638,5 +641,149 @@ describe("the pricing page, sales open", { skip }, () => {
     await t.click("[data-cta-id=pricing-max_checkout]");
     assert.ok(await t.page.until("document.querySelector('[data-buy-note=max]').textContent === 'Payments for Max aren’t open yet. Nothing is charged.'"), "the note");
     assert.equal(await t.page.js("location.pathname"), "/pricing");
+  });
+});
+
+// Use the page's actual analytics integration and its before_send function.
+// Only the library is simulated. The local server receives the resulting events.
+function localAnalytics(allow) {
+  localStorage.setItem("ownflow_analytics_consent", JSON.stringify({
+    choice: allow ? "granted" : "denied", version: 3, saved_at: new Date().toISOString(),
+  }));
+  const append = Node.prototype.appendChild;
+  Node.prototype.appendChild = function (node) {
+    if (node.tagName !== "SCRIPT" || !node.src.includes("/third-party/posthog-js-")) return append.call(this, node);
+    window.posthog = {
+      init(_key, config) {
+        this.config = config;
+        this.__loaded = true;
+        config.loaded(this);
+        if (config.capture_pageview) this.capture("$pageview", {});
+      },
+      set_config() {},
+      register_for_session() {},
+      stopSessionRecording() {},
+      capture(event, properties) {
+        const payload = this.config.before_send({
+          event,
+          properties: {
+            ...properties,
+            $current_url: location.href,
+            $referrer: document.referrer,
+            $web_vitals_LCP_event: { navigationURL: performance.getEntriesByType("navigation")[0].name },
+          },
+        });
+        if (payload) fetch("/__event", { method: "POST", body: JSON.stringify(payload), keepalive: true });
+      },
+    };
+    node.onload();
+    return node;
+  };
+}
+
+describe("buy links and captured addresses", { skip }, () => {
+  let t;
+  before(async () => (t = await setup({ maxOpen: true, banner: true })));
+  after(async () => t?.close());
+
+  async function visit(plan, enabled, allow, query) {
+    await t.fresh({ session: SESSION });
+    t.srv.state.extra = { max_prices: [{ amount: 6900, currency: "eur" }], takes_purchase_source: enabled };
+    const { identifier } = await t.page.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: `(${localAnalytics})(${allow})`,
+    });
+    try {
+      const expected = plan === "max" ? "/buy?plan=max" : "/buy";
+      await t.page.open(`${t.base}/pricing?plan=${plan}&utm_source=example&${query}`);
+      assert.deepEqual(t.calls(), []);
+      const loaded = t.page.next("Page.loadEventFired");
+      await t.click(`[data-cta-id=pricing-${plan}_checkout]`);
+      await loaded;
+      assert.ok(await t.page.until("document.querySelector('[data-buy-continue]')?.checkVisibility()"));
+      assert.equal(await t.page.js("location.pathname + location.search"), expected);
+      const history = await t.page.send("Page.getNavigationHistory");
+      assert.equal(history.entries[history.currentIndex].url, t.base + expected);
+      assert.doesNotMatch(history.entries[history.currentIndex - 1].url, /customer_123|bad%20word/);
+      assert.doesNotMatch(await t.page.js("document.referrer"), /src=/);
+      await t.click(BOX);
+      await t.click(GO);
+      assert.ok(await t.page.until("location.host === 'checkout.stripe.test'", 5000));
+      const body = t.calls("/billing/checkout").at(-1).body;
+      assert.equal(body.plan_id, plan);
+      assert.deepEqual(t.page.problems, []);
+      const events = t.events();
+      if (allow) {
+        const views = events.filter((e) => e.event === "$pageview");
+        assert.deepEqual(views.map((e) => e.properties.$current_url), [
+          `${t.base}/pricing?plan=${plan}&utm_source=example`, t.base + expected,
+        ]);
+        assert.equal(views[0].properties.$web_vitals_LCP_event.navigationURL, `${t.base}/pricing?plan=${plan}&utm_source=example`);
+        assert.ok(events.some((e) => e.event === "checkout_started"));
+        assert.doesNotMatch(JSON.stringify(events), /[?&](?:src|%73rc)=|history_wall|customer_123|notes_try/i);
+      } else {
+        assert.deepEqual(events, []);
+      }
+      return body;
+    } finally {
+      await t.page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+    }
+  }
+
+  for (const plan of ["pro", "max"]) {
+    for (const enabled of [false, true]) {
+      for (const allow of [false, true]) {
+        test(`${plan}, takes source ${enabled}, analytics ${allow}`, async () => {
+          const body = await visit(plan, enabled, allow, "src=history_wall");
+          assert.equal(body.purchase_source, enabled ? "history_wall" : undefined);
+        });
+      }
+    }
+  }
+
+  test("direct buy: timing and same-origin referrers retain campaign and plan only", async () => {
+    await t.fresh({ session: SESSION });
+    const { identifier } = await t.page.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: `(${localAnalytics})(true)`,
+    });
+    try {
+      const loaded = t.page.next("Page.loadEventFired");
+      await t.page.send("Page.navigate", {
+        url: t.base + "/buy?src=history_wall&plan=pro&%73rc=customer_123&utm_source=a+b",
+        referrer: t.base + "/pricing.html?plan=pro&src=notes_try&utm_content=b%20c&src=again",
+        referrerPolicy: "unsafeUrl",
+      });
+      await loaded;
+      assert.ok(await t.page.until("document.querySelector('[data-buy-continue]')?.checkVisibility()"));
+      const referrer = t.base + "/pricing.html?plan=pro&utm_content=b%20c";
+      assert.equal(await t.page.js("document.referrer"), referrer);
+      await t.click(BOX);
+      await t.click(GO);
+      assert.ok(await t.page.until("location.host === 'checkout.stripe.test'", 5000));
+      assert.ok(!("purchase_source" in t.calls("/billing/checkout").at(-1).body));
+      const view = t.events().find((e) => e.event === "$pageview").properties;
+      assert.equal(view.$referrer, referrer);
+      assert.equal(view.$current_url, t.base + "/buy?plan=pro&utm_source=a+b");
+      assert.equal(view.$web_vitals_LCP_event.navigationURL, view.$current_url);
+      assert.doesNotMatch(JSON.stringify(t.events()), /customer_123|history_wall|notes_try|[?&](?:src|%73rc)=/);
+    } finally {
+      await t.page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+    }
+  });
+
+  test("plain visits differ from invalid links even with both switches off", async () => {
+    assert.equal((await visit("max", true, false, "still=1")).purchase_source, "website");
+    assert.ok(!("purchase_source" in (await visit("max", false, false, "src=customer_123"))));
+    assert.ok(!("purchase_source" in (await visit("max", false, true, "src=customer_123"))));
+  });
+
+  test("invalid or repeated sources are omitted, including on a second checkout", async () => {
+    let source;
+    for (const query of ["%73rc=notes%5Ftry", "src=customer_123", "src=notes_try&src=history_wall", "src=bad%20word", "src="]) {
+      const body = await visit("pro", true, true, query);
+      if (query.startsWith("%73")) assert.equal(body.purchase_source, "notes_try");
+      else assert.ok(!("purchase_source" in body));
+      source = body.purchase_source ?? source;
+      assert.equal(source, "notes_try");
+    }
   });
 });
