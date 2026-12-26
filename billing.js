@@ -58,6 +58,7 @@
   const page = document.body.getAttribute("data-billing-page");
 
   const maxOpen = () => config.sales_open && config.max_open;
+  const SRC_SHAPE = /^[a-z0-9_]{1,40}$/;
 
   // On /pricing, "Get Pro" and "Get Max" become plain links to /buy, which sorts out who is signed in; pricing-v2.js,
   // which runs after this, then leaves them alone. With sales open and Max closed, "Get Max" is marked, and
@@ -70,8 +71,11 @@
       button.setAttribute("href", href);
       button.removeAttribute("data-buy");
     };
-    link("pro", "buy");
-    if (maxOpen()) link("max", "buy?plan=max");
+    // The src of the link that led here goes on to /buy.
+    const src = new URL(window.location.href).searchParams.get("src");
+    const from = src && SRC_SHAPE.test(src) ? "src=" + src : "";
+    link("pro", from ? "buy?" + from : "buy");
+    if (maxOpen()) link("max", from ? "buy?plan=max&" + from : "buy?plan=max");
     else {
       const max = document.querySelector('[data-buy="max"]');
       if (max) max.setAttribute("data-closed", "");
@@ -83,6 +87,7 @@
   const LANG_KEY = "ownflow_lang";
   const DONE_SENT_KEY = "ownflow_checkout_done";
   const BUY_PLAN_KEY = "ownflow_buy_plan";
+  const BUY_SRC_KEY = "ownflow_buy_src";
   const PLANS_HEADERS = { "x-ownflow-plans": "max" };
   const REQUEST_TIMEOUT_MS = 20000;
   const CONFIRM_POLL_MS = 3000;
@@ -104,6 +109,7 @@
       error: url.searchParams.get("error_description") || url.searchParams.get("error"),
       plan: url.searchParams.get("plan"),
       currency: url.searchParams.get("currency"),
+      src: url.searchParams.get("src"),
     };
     let changed = false;
     ["code", "error", "error_code", "error_description", "session_id", "state"].forEach((key) => {
@@ -242,6 +248,16 @@
   function noteBuyPlan() {
     if (page === "buy") storageSet(window.localStorage, BUY_PLAN_KEY, maxAsked ? "max" : null);
   }
+
+  // Where the visitor came to /buy from: the src of the link, else the website. It is kept for this tab, so that
+  // it is still there after a sign-in that comes back without the query.
+  const buySource = page === "buy" && (function () {
+    const back = !!(landing.code || landing.error);
+    const src = landing.src || (back ? storageGet(window.sessionStorage, BUY_SRC_KEY) : null);
+    const known = src && SRC_SHAPE.test(src) ? src : null;
+    storageSet(window.sessionStorage, BUY_SRC_KEY, known);
+    return known || "website";
+  })();
 
   // ---- words and language --------------------------------------------------
 
@@ -1376,6 +1392,8 @@
         return;
       }
       state.offer = offerOf(status, terms);
+      // Sent only to a server that says it takes it.
+      state.takesSource = status.takes_purchase_source === true;
       view(state.offer ? "ready" : "closed");
     }
 
@@ -1416,6 +1434,7 @@
           plan_id: plan,
           currency: currency,
           consent: { terms_version: state.offer.terms_version, starts_now: true, language: lang },
+          ...(state.takesSource ? { purchase_source: buySource } : {}),
         });
         const url = redirectUrl(out);
         if (track("checkout_started", { plan_id: plan, currency: currency, trial_days: out.trial_days })) await wait(250);

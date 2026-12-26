@@ -309,6 +309,58 @@ describe("buy, sales open", { skip }, () => {
     assert.deepEqual(t.events(), [["checkout_started", { plan_id: "pro", currency: "eur", trial_days: 0 }]]);
   });
 
+  // The checkout's purchase_source: sent only to a server that asks, from the link's src.
+  async function sent({ url = "buy", extra = { takes_purchase_source: true }, session = SESSION } = {}) {
+    await t.fresh({ session });
+    t.srv.state.extra = extra;
+    await t.open(url);
+    assert.ok(await t.page.until("document.querySelector('[data-buy-continue]').checkVisibility()"), "ready to buy");
+    await t.click(BOX);
+    await t.click(GO);
+    assert.ok(await t.page.until("location.host === 'checkout.stripe.test'", 5000));
+    return t.calls("/billing/checkout").at(-1).body;
+  }
+
+  for (const [url, source] of [
+    ["buy", "website"],
+    ["buy?src=first_run", "first_run"],
+    ["buy?src=history_wall&utm_source=x", "history_wall"],
+    ["buy?src=name%40example.com", "website"],
+    ["buy?src=" + "a".repeat(41), "website"],
+  ]) {
+    test(`${url.slice(0, 40)}: the checkout says ${source}`, async () => {
+      assert.equal((await sent({ url })).purchase_source, source);
+    });
+  }
+
+  test("a server that doesn't ask gets no purchase_source", async () => {
+    for (const extra of [{}, { takes_purchase_source: "yes" }]) {
+      assert.ok(!("purchase_source" in (await sent({ url: "buy?src=first_run", extra }))));
+    }
+  });
+
+  test("the src is still there after a sign-in that came back without it, and not on a later plain visit", async () => {
+    await t.fresh();
+    await t.open("buy?src=settings");
+    t.srv.state.extra = { takes_purchase_source: true };
+    await t.open("buy?code=abc");
+    assert.ok(await t.page.until("document.querySelector('[data-buy-continue]').checkVisibility()"), "ready to buy");
+    await t.click(BOX);
+    await t.click(GO);
+    assert.ok(await t.page.until("location.host === 'checkout.stripe.test'", 5000));
+    assert.equal(t.calls("/billing/checkout").at(-1).body.purchase_source, "settings");
+    await t.open("buy");
+    assert.equal(await t.page.js("sessionStorage.getItem('ownflow_buy_src')"), null);
+  });
+
+  test("pricing passes its src on to both buy links", async () => {
+    await t.fresh();
+    await t.page.open(`${t.base}/pricing?plan=pro&src=trial_end`);
+    assert.ok(await t.page.until("document.querySelector('.stop.pro .go').getAttribute('href') === 'buy?src=trial_end'"));
+    await t.page.open(`${t.base}/pricing?src=%22%3E`);
+    assert.ok(await t.page.until("document.querySelector('.stop.pro .go').getAttribute('href') === 'buy'"));
+  });
+
   test("new terms since the page loaded: the box comes unticked and the next press carries the new version", async () => {
     await ready();
     t.srv.state.terms_version = "2027-02-01.1";
@@ -559,7 +611,7 @@ describe("the pricing page, sales open", { skip }, () => {
       // A button that only answers in place loads no page: say so instead of waiting for one.
       assert.ok(await Promise.race([loaded, t.page.wait(5000)]), "a page was opened");
       assert.ok(await t.page.until("document.body.hasAttribute('data-billing-ready')"), "/buy started");
-      assert.equal(await t.page.js("location.pathname + location.search"), "/buy");
+      assert.equal(await t.page.js("location.pathname + location.search"), address === MAC_ADDRESS ? "/buy?src=cleanup_try" : "/buy");
       const shown = session ? GO : "[data-signin] button";
       assert.ok(await t.page.until(`document.querySelector(${JSON.stringify(shown)})?.checkVisibility()`), shown);
       assert.deepEqual(t.page.problems, []);

@@ -92,6 +92,12 @@ describe("Max open", { skip }, () => {
     assert.ok(await t.page.until("document.querySelector('.stop.max .go').getAttribute('href') === 'buy?plan=max'"));
   });
 
+  test("pricing with a src: Get Max passes it on", async () => {
+    await t.fresh();
+    await t.page.open(`${t.base}/pricing?src=notes_try`);
+    assert.ok(await t.page.until("document.querySelector('.stop.max .go').getAttribute('href') === 'buy?plan=max&src=notes_try'"));
+  });
+
   for (const [language, lang] of [["en-GB", "en"], ["es-ES", "es"]]) {
     test(`Free, ${lang}: €69, the Max sentences, the box, and a checkout for Max in euros`, async () => {
       await buy({ language });
