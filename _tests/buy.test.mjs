@@ -17,6 +17,26 @@ const GO = "[data-buy-continue]";
 const BOX = "#buy-consent";
 const skip = HAVE_CHROME ? false : `no Chrome at ${CHROME}`;
 
+// The seller's details as buy.html has them: a [[seller: …]] mark until the sale
+// day, the real value from then on. Each is one or the other, never another mark.
+function sellerDetails() {
+  const html = fs.readFileSync(path.join(SITE, "buy.html"), "utf8");
+  const line = html.match(/<p class="seller">(.*?)<\/p>/s)?.[1] ?? "";
+  const text = line
+    .replace(/<[^>]*>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+  const found = text.match(/^Provided by (.+?), Ownflow, (.+), ([^,]+), support@ownflow\.ai$/);
+  assert.ok(found, `the seller line of buy.html: ${text}`);
+  const [, name, address, phone] = found;
+  for (const [key, value] of Object.entries({ name, address, phone })) {
+    if (value !== `[[seller: ${key}]]`) assert.doesNotMatch(value, /\[\[|\]\]/, `seller ${key}`);
+  }
+  return { name, address, phone };
+}
+
 describe("buy, sales closed (the site as it is)", { skip }, () => {
   let t;
   before(async () => (t = await setup({ salesOpen: false })));
@@ -77,7 +97,7 @@ describe("buy, sales open", { skip }, () => {
     await t.open("buy");
     await t.sees(word("buy_get"));
     await t.sees("Renews every month. Cancel any time. Withdraw within 14 days and get it all back.");
-    await t.sees("[[seller: name]]", "footer");
+    await t.sees(sellerDetails().name, "footer");
     assert.equal(await t.visible(GO), false);
     await t.click("[data-action=sign_in_google]");
     assert.ok(await t.page.until("window.__sb && window.__sb.calls.some((c) => c[0] === 'signInWithOAuth')"));
@@ -190,17 +210,15 @@ describe("buy, sales open", { skip }, () => {
       "Quiero Pro ya. Acepto las condiciones.", "Continuar al pago", "Para name@example.com Cambiar",
     ],
   };
-  const SELLER = {
-    "en-GB": "Provided by [[seller: name]], Ownflow, [[seller: address]], [[seller: phone]], support@ownflow.ai",
-    "es-ES": "Presta el servicio [[seller: name]], Ownflow, [[seller: address]], [[seller: phone]], support@ownflow.ai",
-  };
+  const PROVIDED_BY = { "en-GB": "Provided by", "es-ES": "Presta el servicio" };
   const flat = (text) => text.replace(/\s+/g, " ").trim();
 
   test("pay, in both languages: the approved words, in the fixed order", async () => {
+    const { name, address, phone } = sellerDetails();
     for (const [language, lines] of Object.entries(PAY)) {
       await ready({ language });
       assert.equal(flat(await t.text("main")), flat(lines.join(" ")), language);
-      assert.equal(flat(await t.text(".seller")), SELLER[language]);
+      assert.equal(flat(await t.text(".seller")), `${PROVIDED_BY[language]} ${name}, Ownflow, ${address}, ${phone}, support@ownflow.ai`);
       assert.equal(await t.page.js("document.querySelector('[data-cta-id=buy-withdraw]').pathname"), "/withdraw");
       assert.equal(await t.page.js("document.querySelector('[data-cta-id=buy-terms]').pathname"), "/terms");
       assert.equal(await t.visible(".mark"), true);
