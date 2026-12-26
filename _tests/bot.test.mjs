@@ -154,13 +154,13 @@ describe("the processor terms list Recall.ai", () => {
 
   test("a new version that says what changed", () => {
     assert.match(dpa, /<p>Version \d{4}-\d{2}-\d{2}\.\d+\. These terms are part of/);
-    assert.match(dpa, /<p>What changed in this version:<\/p>\s*<ul>\s*<li>A call that is written down on your Mac reaches Ownflow only if you ask for its AI notes\./);
+    assert.match(dpa, /<p>What changed in this version:<\/p>\s*<ul>\s*<li>Amazon receives your call data from \d{1,2} [A-Z][a-z]+ \d{4} at the earliest\.<\/li>/);
   });
 
-  test("Recall.ai's start date is in its row", () => {
-    // 14 days after version 2026-12-11.1, which added Recall.ai. The other date on the page is Amazon's.
-    assert.match(row, /From 25 December 2026 at the earliest, runs the meeting bot in a Google Meet call you send it to\. Before that date, only in Ownflow's own test calls\./);
-    assert.equal([...dpa.matchAll(/\d{1,2} (January|February|March|April|May|June|July|August|September|October|November|December) \d{4}/g)].length, 2, "no other date to keep in step");
+  test("Recall.ai's row says when the bot runs for users", () => {
+    // Its start date has passed, so the row names no date. The one date on the page is Amazon's.
+    assert.match(row, /Runs the meeting bot in a Google Meet call you send it to, once Ownflow has opened the bot to users\. Until then, it runs only in Ownflow's own test calls\./);
+    assert.equal([...dpa.matchAll(/\d{1,2} (January|February|March|April|May|June|July|August|September|October|November|December) \d{4}/g)].length, 1, "no other date to keep in step");
   });
 
   test("Recall.ai's row claims no DPA and no standard contractual clauses", () => {

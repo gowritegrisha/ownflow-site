@@ -41,8 +41,8 @@
     </div></div>
     <div class="paper"><div class="w">
     <div class="intro"><div class="txt">
-    <p>Version 2026-12-23.2. In force from 24 December 2026. This notice covers the Ownflow app for Mac, with or without an account, and this website. The <a href="notice" data-cta-id="privacy-notice_link">full notice</a> says the same in more detail.</p>
-    <p>What changed since version 2026-12-23.1: A call can be written down on the Mac without an account. If you ask for AI notes for such a call, its text goes to Ownflow's server and the AI provider.</p>
+    <p>Version 2026-12-23.3. In force from 26 December 2026. This notice covers the Ownflow app for Mac, with or without an account, and this website. The <a href="notice" data-cta-id="privacy-notice_link">full notice</a> says the same in more detail.</p>
+    <p>What changed since version 2026-12-23.2: You can pay for Pro or Max, and Link, a Stripe company, handles the payment. With Pro or Max, transcripts and notes are kept longer. On Free, Ownflow counts your full calls, your rewrites and the day's AI note. When your plan's cloud hours are used up, your next calls are written down on your Mac until you have hours again. If a call moves to your Mac after it started, its first part goes to the cloud once you have hours again. This notice now says which sign-in details Supabase keeps. The emails for signing in with your email address are moving from Resend, in the United States, to Amazon Web Services, in Frankfurt.</p>
 
     <nav class="toc" aria-label="On this page">
       <ol>
@@ -61,12 +61,12 @@
     <section class="row" id="free-app">
       <h2>Without an account, and this website</h2>
     <div class="txt">
-      <p>Dictation is recognised on your Mac or iPhone, and your dictation, history and dictionary stay there. A call you record without an account is written down on your Mac and stays there. Without an account, the Mac app makes only these requests on its own:</p>
+      <p>Dictation is recognised on your Mac or iPhone, and your dictation and history stay there. A call you record without an account is written down on your Mac and stays there. Without an account, the Mac app makes only these requests on its own:</p>
       <ul>
         <li>The speech model download, on the first run, when you choose another model and when you press the button for the model that writes down calls, from GitHub or Ownflow's storage at Supabase. They see your IP address and the file.</li>
         <li>The update check, which asks GitHub whether a newer version exists and downloads it from there. GitHub sees your IP address and the request.</li>
       </ul>
-      <p>This website is hosted on GitHub Pages, which receives your IP address and the page you ask for. The site sets no cookies. The Account page signs you in with Google through Supabase. It loads the sign-in code from jsDelivr, which sees your IP address, and your browser keeps the sign-in until you sign out.</p>
+      <p>This website is hosted on GitHub Pages, which receives your IP address and the page you ask for. The site sets no cookies. On the Account page you sign in or sign up through Supabase, with Google or with a code sent to your email address. If you're new, this makes your account, even if you never open the app. Ownflow then keeps your email address, when you signed up and last signed in and, with Google, your basic profile. The Account, payment and withdrawal pages load the sign-in code from jsDelivr, which sees your IP address, and your browser keeps the sign-in until you sign out.</p>
       <p id="site-analytics">Site analytics, only if you allow it. A banner asks on your first visit. Until you answer, and if you say no, nothing is sent and nothing is stored except your answer. If you say yes, the site loads PostHog and sends its EU cloud the pages you open and leave and how far you scroll, the links and buttons you click, the parts of the home page you reach, when you start or finish a checkout, how fast pages load and respond, and the <code>utm_</code> campaign tags in the link that brought you. It also makes heatmaps of where you click, tap, move the pointer and scroll, and a recording that replays your visit: what the pages showed and what you did on them. Anything you type into a field is hidden in the recording; the text already on the page is not. There are no heatmaps and no recording on the pricing, account and checkout pages. PostHog adds the usual browser details (page address, referrer, browser, system, screen size, language, time zone), with no name or email and no link to an Ownflow account. It keeps in your browser's storage random IDs and details of your visit (the page you arrived on, the site that sent you and campaign tags), and a copy of its settings for this site. The campaign tags and the site that first brought you are also kept in your browser for 90 days and sent with a download or checkout click. PostHog uses your IP address to estimate your country and city, then discards it. Recordings are kept for 30 days. If your browser sends Do Not Track or Global Privacy Control, the banner doesn't appear and nothing is counted. Use Analytics at the foot of any page to change your answer, and saying no deletes what PostHog and this site stored for analytics in your browser. Your answer is kept for 12 months. The lawful basis is your consent. Updated 13 December 2026.</p>
     </div>
     </section>
@@ -91,7 +91,7 @@
       <div class="fold-body txt">
         <p>With an account, the app does these things, each when you use it, turn it on or, for product events, leave it on. The lawful basis is contract with you, unless a line says otherwise. Cleanup, Rewrite, meetings, help during a call and screen questions stay off until you accept the notice in the app.</p>
         <ul>
-          <li>Sign you in with Google, or with your email address and a password, and keep your account.</li>
+          <li>Sign you in with Google, or with your email address and a password, and keep your account. Each time you sign in, in the app or on the website, Supabase keeps the IP address and the browser or app name of that sign-in, and replaces them with the latest ones while you stay signed in. They go when you sign out on that device or delete your account. Supabase's own logs keep the same details of each request for 7 days, and for sign-in also your email address and name, even if you delete your account in that time. This keeps sign-in working and secure. The basis is legitimate interests.</li>
           <li>If you use email sign-in, send the emails it needs: to confirm your address and to reset your password. Ownflow sends no marketing email.</li>
           <li>Keep the words you add to your dictionary, so that your other devices have them.</li>
           <li>Clean up dictation text and rewrite selected text when you are online. The text goes to Ownflow's server and on to the AI provider for that request, and Ownflow doesn't store it. The words in your dictionary go with cleanup, so that names are spelled right.</li>
@@ -102,10 +102,17 @@
           <li>List next steps during a call you record, while the same switch is on. This happens without you asking: at most every 90 seconds, and only after new speech has been saved, Ownflow's server sends the AI provider the last 20 minutes of the transcript at most, from everyone on the call, with the steps already on the list. The list is kept only in the app's memory and is gone when the call ends. Ownflow doesn't store it or the text it sent. Pausing stops it.</li>
           <li>Answer a question about a window on your screen. The app sends a screenshot of the front window you chose, never the whole display, to the AI provider with your question. Ownflow doesn't store or log them.</li>
           <li>Count usage, to keep each account within its limits. The basis is legitimate interests.</li>
+          <li>On Free, Ownflow counts your full calls, your rewrites and the day's AI note, to keep to Free's limits. A count holds the kind of use and the time, never the text. The day of the AI note starts at midnight UTC. The count of a day's AI note: about 30 days. The rest: until you delete your account.</li>
           <li>Count a few steps you take in the Mac app, such as your first dictation or a meeting starting, only if you turn on "Share usage numbers". The records hold numbers, never what you said or wrote, a meeting title or the app you were in. The basis is your consent. Turn it off in Settings, Privacy and data.</li>
           <li>Read the calendars you turn on in macOS Calendar, to know your upcoming meetings, and a Google account you connect (read-only) once a version can connect one. Calendars start off, and the app never changes them.</li>
           <li>Notice a Zoom, Meet, Teams or Slack call and ask whether to record it. This is off until you turn it on, and recording never starts by itself.</li>
           <li>Let an AI agent on your Mac, such as Claude Desktop or Cursor, read your meetings. It is off until you connect one. Agents can only read, and see the other people's words only if you allow it. You can remove an agent at any time.</li>
+          <li>What this notice says about Pro applies to Max too. When you buy Pro, you pay on a page run by Link, a Stripe company. Ownflow gives it your email address and the id of your account. You give it your name, billing address and payment details. Link shares your order with Ownflow: your name, contact details, billing address, what you bought, the amount and the date, but never your full card number.</li>
+          <li>Ownflow keeps which plan you have, its dates, its currency and whether a payment worked, to turn Pro on and off. The basis is your contract.</li>
+          <li>Ownflow emails you when you buy Pro and when you withdraw. These emails aren't advertising. Link sends its own: receipts, invoices, refunds and reminders.</li>
+          <li>Before you pay, you agree to the terms and ask for Pro to start at once. Ownflow keeps which version you agreed to, the plan and price shown, the language of the page and the time, also if you then don't pay.</li>
+          <li>If you withdraw, Ownflow keeps the name and email addresses you gave, the address of your account if you were signed in, the time, the language of the page, which payment it was about, and what happened with the refund. The basis for both records is a legal duty and Ownflow's legitimate interest in being able to prove them.</li>
+          <li>You can withdraw without signing in. To stop misuse of that form, Ownflow keeps a scrambled form of your IP address and email address for a day.</li>
         </ul>
         <p>Recording a call is your own choice, and you tell the other people on the call that you are recording, because the app doesn't. You are responsible for their data and ask for their consent. Ownflow processes it for you under the <a href="dpa" data-cta-id="privacy-dpa_link">processor terms</a>. The app shows a recording indicator and lets you pause, or stop and discard.</p>
       </div>
@@ -114,7 +121,7 @@
     <details class="fold row" id="where" open>
       <summary data-cta-id="privacy-fold_where">What stays on your Mac</summary>
       <div class="fold-body txt">
-        <p>Dictation audio is recognised on the Mac and stays there. So do event details from the calendars you turn on, call detection (which app is using the microphone), your sign-in session and your Google Calendar connection. Meeting audio stays on the Mac only until its transcript is saved. A call you choose to have written down on this Mac, with or without an account, stays on the Mac: its audio, text and notes reach no server, and it isn't counted. The one exception is its text and your typed notes, when you ask for AI notes. What leaves the Mac is listed above and goes to the recipients below.</p>
+        <p>Dictation audio is recognised on the Mac and stays there. So do event details from the calendars you turn on, call detection (which app is using the microphone), your sign-in session and your Google Calendar connection. Meeting audio stays on the Mac only until its transcript is saved. A call written down on this Mac, with or without an account, stays on the Mac: its audio, text and notes reach no server, and it isn't counted, with these exceptions. When you ask for AI notes, its text and your typed notes go to Ownflow's server and the AI provider, and on Free the AI notes count toward your limits. If a call moved to this Mac after it started, because your cloud hours were used up, its first part goes to the cloud once you have hours again. What leaves the Mac is listed above and goes to the recipients below.</p>
       </div>
     </details>
 
@@ -140,7 +147,7 @@
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://aws.amazon.com/privacy/" data-cta-id="privacy-processor_amazon">Amazon Web Services</a></span></th>
-              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Text for cleanup, rewrite, notes (also for a call written down on your Mac, when you ask for them), next steps and help with a call, and screen questions with their picture, once each feature has moved. With cleanup and "Fix names", the words in your dictionary go too. Processed in Amazon's EU regions. Amazon does not store it or train on it, except for material flagged as child sexual abuse. The companies that make the models, Anthropic and OpenAI, do not receive it.</span></td>
+              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Text for cleanup, rewrite, notes (also for a call written down on your Mac, when you ask for them), next steps and help with a call, and screen questions with their picture, once each feature has moved. With cleanup and "Fix names", the words in your dictionary go too. Processed in Amazon's EU regions. Amazon does not store this text or train on it, except for material flagged as child sexual abuse. The companies that make the models, Anthropic and OpenAI, do not receive it. After the move, also the emails for email sign-in: your address and the message, sent from Frankfurt.</span></td>
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://groq.com/privacy-policy" data-cta-id="privacy-processor_groq">Groq</a></span></th>
@@ -160,11 +167,11 @@
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://resend.com/legal/privacy-policy" data-cta-id="privacy-processor_resend">Resend</a></span></th>
-              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">The emails for email sign-in: your address and the message. Sent from Ireland and stored in the United States.</span></td>
+              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">The emails for email sign-in, until they move to Amazon Web Services: your address and the message. The emails about buying and withdrawing: your address, your name, the plan, the amount and the dates. Sent from Ireland and stored in the United States.</span></td>
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://www.jsdelivr.com/terms/privacy-policy-jsdelivr-net" data-cta-id="privacy-processor_jsdelivr">jsDelivr</a></span></th>
-              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Your IP address and the request, when you sign in on this website's Account page.</span></td>
+              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Your IP address and the request, when you sign in on this website.</span></td>
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://posthog.com/privacy" data-cta-id="privacy-processor_posthog">PostHog</a></span></th>
@@ -173,6 +180,10 @@
             <tr>
               <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value">The AI agent you connect</span></th>
               <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Meeting titles, notes, transcript lines (the other people's only if you allowed it) and dictionary terms, when the agent asks. Its own terms apply, wherever it processes data.</span></td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="cell-label">Recipient</span><span class="cell-value"><a href="https://stripe.com/ie/privacy" data-cta-id="privacy-processor_link">Link</a></span></th>
+              <td><span class="cell-label">What it receives, and where</span><span class="cell-value">Sold through Link, LLC, and other companies of the Stripe group. They take the payment, work out and pay the tax, send receipts and invoices, answer questions about payments and check for fraud. They get your email address, name, billing address and payment details, and your IP address and browser details on their page. They decide themselves how they use this data, and Stripe's privacy policy applies. For buyers in the EU, the responsible Stripe companies are in Ireland and the United States. Data that goes to the United States is protected by the EU-US Data Privacy Framework and the EU standard contractual clauses.</span></td>
             </tr>
           </tbody>
         </table>
@@ -199,16 +210,20 @@
               <td><span class="cell-label">Kept for</span><span class="cell-value">30 days, Resend's period. Deleting your account doesn't shorten it.</span></td>
             </tr>
             <tr>
+              <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Account emails at Amazon, after the move</span></th>
+              <td><span class="cell-label">Kept for</span><span class="cell-value">Amazon gives no period for the message. If mail to you bounced or you marked it as spam: your address, until Ownflow takes it off the list.</span></td>
+            </tr>
+            <tr>
               <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Transcript text</span></th>
-              <td><span class="cell-label">Kept for</span><span class="cell-value">90 days, or sooner if you delete the meeting.</span></td>
+              <td><span class="cell-label">Kept for</span><span class="cell-value">90 days. If you pay for Pro or Max, as long as you have it and for 12 months after it ends. Sooner if you delete the meeting.</span></td>
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Generated notes</span></th>
-              <td><span class="cell-label">Kept for</span><span class="cell-value">12 months.</span></td>
+              <td><span class="cell-label">Kept for</span><span class="cell-value">12 months. If you pay for Pro or Max, as long as you have it and for 12 months after it ends. Sooner if you delete the meeting.</span></td>
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Next steps</span></th>
-              <td><span class="cell-label">Kept for</span><span class="cell-value">12 months, like the notes, or sooner if you delete the meeting.</span></td>
+              <td><span class="cell-label">Kept for</span><span class="cell-value">As long as the notes. Sooner if you delete the meeting.</span></td>
             </tr>
             <tr>
               <th scope="row"><span class="cell-label">Data</span><span class="cell-value">Next steps rules and rule suggestions</span></th>
@@ -252,6 +267,9 @@
             </tr>
           </tbody>
         </table>
+        <p>Your subscription (plan, currency, dates and your customer number at Stripe): six years after it ended. If you delete your account before that, this record stays without your account's id. Payment pages you opened, and notices about payments in the app, are deleted with your account, or after six years. The content of messages from Stripe: 30 days after they were handled. Their id, kind and time stay, so that the same message is never handled twice.</p>
+        <p>Emails about buying and withdrawing: your address until the email is sent. The record that it went out, with its amounts and dates, the country of your billing address, the language and the version of the terms: six years, also after you delete your account, then without its id.</p>
+        <p>The record of your agreement: six years, then it is deleted. The name and email addresses of a withdrawal: six years, then they are removed. The dates, the amount, the language and the payment's number at Stripe stay. If you delete your account before that, both records lose their link to it, but the name and addresses of a withdrawal stay for the six years.</p>
         <p>Ownflow also keeps backup copies of its database. They are usually deleted after 14 days, but some are kept longer. A copy holds the data as it was when made, including data you deleted later. Restoring one doesn't repeat a deletion, so it can bring a deleted account back.</p>
       </div>
     </details>
@@ -262,7 +280,8 @@
         <p>You can ask for access, correction, deletion, restriction, a copy, and to object. You can also complain to a supervisory authority.</p>
         <ul>
           <li>Delete a meeting in the app. Stop and discard drops that recording.</li>
-          <li>Export or delete your whole account in the Mac app, in Settings. Calls written down on your Mac are not in the export. Calls you recorded without an account and never added to it stay when you delete the account. Backup copies made before you delete can still hold your data.</li>
+          <li>Export or delete your whole account in the Mac app, in Settings. If you never opened the app, write to <a href="mailto:support@ownflow.ai" data-cta-id="privacy-email_link_3">support@ownflow.ai</a> from the address of your account. Ownflow then sends you a copy or deletes the account within a month. Calls written down on your Mac are not in the export. Calls you recorded without an account and never added to it stay when you delete the account. Backup copies made before you delete can still hold your data.</li>
+          <li>Deleting your Ownflow account cancels Pro. It doesn't delete what Link keeps about your payment. For that, ask Link.</li>
           <li>If you signed in with Apple, also remove Ownflow in your Apple Account settings, under Sign in with Apple.</li>
           <li>For anything else, use the <a href="support" data-cta-id="privacy-support_link_2">support page</a>. Other people on a call ask you, the person who recorded.</li>
         </ul>
