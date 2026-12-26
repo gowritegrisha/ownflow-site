@@ -245,12 +245,23 @@ describe("on a phone", { skip }, () => {
     await fit(t, "terms");
   });
 
-  test("/pricing and /terms link to the withdrawal page from the footer", async () => {
-    await phone(t);
-    await t.page.open(`${t.base}/pricing`);
-    assert.equal(await t.text(".site-footer a[href=withdraw]"), "Withdraw from contract here");
-    await t.page.open(`${t.base}/terms`);
-    assert.equal(await t.text(".site-footer a[href=withdraw]"), "Withdraw from contract here\nDesistir del contrato aquí");
+  test("/pricing, /terms, /account and /support link to the withdrawal page from the footer", async () => {
+    // /terms and /support show both languages; /account follows the visitor's.
+    const both = "Withdraw from contract here\nDesistir del contrato aquí";
+    const feet = [
+      ["pricing", "en-GB", "Withdraw from contract here"],
+      ["terms", "en-GB", both],
+      ["account", "en-GB", "Withdraw from contract here"],
+      ["account", "es-ES", "Desistir del contrato aquí"],
+      ["support", "en-GB", both],
+      ["support", "es-ES", both],
+    ];
+    for (const [name, language, words] of feet) {
+      await phone(t, { language });
+      await t.page.open(`${t.base}/${name}`);
+      const links = `[...document.querySelectorAll(".site-footer a[href=withdraw]")].map((a) => a.innerText).join("\\n")`;
+      assert.ok(await t.page.until(`${links} === ${JSON.stringify(words)}`), `${name} ${language}: ${await t.page.js(links)}`);
+    }
   });
 
   test("/pricing: the column heads of the comparison say \"a month\"", async () => {

@@ -11,6 +11,7 @@
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { CHROME, HAVE_CHROME } from "./chrome.mjs";
@@ -119,9 +120,28 @@ describe("words and publishing", () => {
   });
 
   test("publish-ready fails while a mark is left", () => {
+    // A copy of the site with a mark put into the two sale pages, so that this
+    // holds after the seller's details are typed in too.
+    const copy = fs.mkdtempSync(path.join(os.tmpdir(), "ownflow-site-marks-"));
+    try {
+      fs.cpSync(SITE, copy, { recursive: true, filter: (src) => src === SITE || !/^(\.|node_modules$)/.test(path.basename(src)) });
+      for (const file of ["buy.html", "terms.html"]) fs.appendFileSync(path.join(copy, file), "<p>[[seller: name]]</p>\n");
+      const run = spawnSync(process.execPath, [path.join(copy, "_tests/publish-ready.mjs")], { encoding: "utf8" });
+      assert.equal(run.status, 1);
+      for (const part of ["buy.html", "terms.html", "[[seller: name]]"]) assert.ok(run.stderr.includes(part), part);
+    } finally {
+      fs.rmSync(copy, { recursive: true, force: true });
+    }
+  });
+
+  test("publish-ready on the site as it is names every page that still holds a mark", () => {
+    const marked = publishedTextFiles().filter((file) => fs.readFileSync(path.join(SITE, file), "utf8").includes("[["));
+    for (const [lang, words] of Object.entries(WORDS)) {
+      if (JSON.stringify(words).includes("[[")) marked.push(`billing/words.${lang}.json`);
+    }
     const run = spawnSync(process.execPath, [path.join(SITE, "_tests/publish-ready.mjs")], { encoding: "utf8" });
-    assert.equal(run.status, 1);
-    for (const part of ["buy.html", "terms.html", "[[seller: name]]"]) assert.ok(run.stderr.includes(part), part);
+    assert.equal(run.status, marked.length ? 1 : 0, run.stderr);
+    for (const file of marked) assert.ok(run.stderr.includes(`${file}:`), file);
   });
 
   test("the sales switch is on in the repository", () => {
