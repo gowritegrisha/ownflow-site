@@ -16,6 +16,13 @@
  *   invisible, until the section it must not cover is above the screen: the
  *   five jobs (#jobs) on the home page, the plans (#plans) on the pricing page.
  *   Tab or a screen reader reaches it at once, and it shows when it takes focus.
+ *   On the pages of a purchase (data-billing-page, pricing apart) the banner
+ *   does not float: it stands in the page after the content and before the
+ *   footer, over no button or field. Answering it there moves nothing the
+ *   visitor sees above it.
+ * - The banner and the footer's button are in the language the page shows
+ *   (<html lang>): Spanish where the visitor's page is Spanish, else English,
+ *   and they follow the page's language button. One answer counts in both.
  * - After "Allow" PostHog also records heatmaps and a replay of the visit,
  *   with everything typed into a field hidden, and page speed. No heatmap, no
  *   scroll depth and no replay on the pricing, account and checkout-done pages:
@@ -655,6 +662,15 @@
   opacity: 0;
   pointer-events: none;
 }
+/* The pages of a purchase are a column of buttons and fields, which a floating box lies over at most sizes of window.
+   There it stands in the page, between the content and the footer. */
+.analytics-banner.analytics-banner-inline {
+  position: static;
+  box-sizing: border-box;
+  width: calc(100% - 2rem);
+  margin: 2rem auto;
+  box-shadow: none;
+}
 .analytics-banner p {
   margin: 0 0 0.75rem;
 }
@@ -716,6 +732,54 @@
 }
 `;
 
+  // What the banner and the footer's button say. The Spanish was accepted as written (item 354, e11280).
+  const BANNER_WORDS = {
+    en: {
+      question: "Can we count this visit?",
+      what: "If you allow it, PostHog in the EU gets your pages and clicks, page speed, heatmaps and a recording kept 30 days, with typed text hidden.",
+      keeps: "This browser keeps random IDs and details of your visit (the page you arrived on, the site that sent you and campaign tags), and for 90 days how you first found us. Change it later under Analytics. ",
+      more: "More",
+      privacy: "Privacy",
+      allow: "Allow",
+      deny: "Don't allow",
+      allowed: "Your choice now: allowed.",
+      denied: "Your choice now: not allowed.",
+      footer: "Analytics",
+      region: "Analytics choice",
+    },
+    es: {
+      question: "¿Podemos contar esta visita?",
+      what: "Si lo permites, PostHog recibe en la UE las páginas que abres y tus clics, la velocidad de las páginas, mapas de calor y una grabación de la visita que se guarda 30 días, con el texto que escribes oculto.",
+      keeps: "Este navegador guarda identificadores aleatorios y datos de tu visita (la página a la que llegaste, el sitio desde el que viniste y las etiquetas de campaña) y, durante 90 días, cómo nos encontraste por primera vez. Puedes cambiar tu elección más adelante en «Analítica». ",
+      more: "Más",
+      privacy: "Privacidad",
+      allow: "Permitir",
+      deny: "No permitir",
+      allowed: "Tu elección actual: permitido.",
+      denied: "Tu elección actual: no permitido.",
+      footer: "Analítica",
+      region: "Elección sobre la analítica",
+    },
+  };
+
+  let footerButton = null;
+
+  // Only a page with a language button is ever anything but English, and it says which on <html lang>.
+  function writeWords() {
+    const lang = document.documentElement.lang === "es" ? "es" : "en";
+    const words = BANNER_WORDS[lang];
+    if (footerButton) {
+      footerButton.lang = lang;
+      footerButton.textContent = words.footer;
+    }
+    if (!banner) return;
+    banner.lang = lang;
+    banner.setAttribute("aria-label", words.region);
+    banner.querySelectorAll("[data-analytics-word]").forEach((node) => {
+      node.textContent = words[node.getAttribute("data-analytics-word")];
+    });
+  }
+
   let banner = null;
 
   let sectionWatch = null;
@@ -749,11 +813,61 @@
     sectionWatch();
   }
 
+  // Where the banner stands in the page instead of floating. The pricing page is marked as a billing page too, but its
+  // banner waits unseen for the plans, and in the page it would leave a hole.
+  function standsInPage() {
+    return document.body.matches('[data-billing-page]:not([data-billing-page="pricing"])');
+  }
+
+  // Taking a box out of the page shortens it. A visitor near its end would be scrolled back and see everything above
+  // move down, so the page keeps just the room that the window still needs, below the footer.
+  function takeOutOfPage(box) {
+    const y = window.scrollY;
+    box.remove();
+    const root = document.documentElement;
+    const needed = y + root.clientHeight - root.scrollHeight;
+    if (needed > 0) {
+      const room = document.createElement("div");
+      room.style.height = needed + "px";
+      document.body.appendChild(room);
+    }
+    window.scrollTo({ top: y, behavior: "instant" });
+  }
+
+  // A floating question lies over the end of the page. While it is open the footer is that much longer, so its last
+  // links can be scrolled above the question.
+  let footerRoom = null;
+
+  function makeFooterRoom() {
+    const footer = document.querySelector(".site-footer");
+    if (!footer || typeof ResizeObserver !== "function") return;
+    const box = banner;
+    const own = parseFloat(getComputedStyle(footer).paddingBottom) || 0;
+    const watch = new ResizeObserver(() => {
+      footer.style.paddingBottom = own + box.offsetHeight + (parseFloat(getComputedStyle(box).bottom) || 0) + "px";
+    });
+    watch.observe(box);
+    footerRoom = () => {
+      watch.disconnect();
+      footer.style.paddingBottom = "";
+    };
+  }
+
   function closeBanner(focusBack) {
+    if (footerRoom) footerRoom();
+    footerRoom = null;
     stopWatching();
-    if (banner) banner.remove();
+    const inPage = standsInPage();
+    if (banner && inPage) takeOutOfPage(banner);
+    else if (banner) banner.remove();
     banner = null;
-    if (focusBack) focusBack.focus();
+    if (focusBack) focusBack.focus({ preventScroll: inPage });
+  }
+
+  // Asked for under Analytics: to the banner and its first button.
+  function goToBanner() {
+    if (standsInPage()) banner.scrollIntoView({ block: "nearest" });
+    banner.querySelector("button").focus();
   }
 
   function choose(choice, focusBack) {
@@ -789,74 +903,73 @@
     if (banner) {
       // Analytics in the footer: the visitor asks for it, so it stays.
       showWaitingBanner();
-      banner.querySelector("button").focus();
+      goToBanner();
       return;
     }
     const current = readChoice();
     banner = document.createElement("div");
     banner.className = "analytics-banner";
     banner.setAttribute("role", "region");
-    banner.setAttribute("aria-label", "Analytics choice");
     banner.setAttribute("data-analytics-banner", "");
     if (firstVisit) waitForSection();
 
-    const question = "Can we count this visit?";
-    const what =
-      "If you allow it, PostHog in the EU gets your pages and clicks, page speed, heatmaps and a recording kept 30 days, with typed text hidden. ";
-    const keeps =
-      "This browser keeps random IDs and details of your visit (the page you arrived on, the site that sent you and campaign tags), and for 90 days how you first found us. Change it later under Analytics. ";
+    // An element whose words writeWords fills in.
+    const worded = (tag, word) => {
+      const node = document.createElement(tag);
+      node.setAttribute("data-analytics-word", word);
+      return node;
+    };
+
     const text = document.createElement("p");
-    const more = document.createElement("a");
+    const more = worded("a", "privacy");
     more.href = SITE_ROOT + "privacy#site-analytics";
-    more.textContent = "Privacy";
     more.setAttribute("data-cta-id", pageName() + "-banner_privacy");
     if (ownLook()) {
       // The first view is the question and what is sent; "More" opens the rest.
-      const title = document.createElement("b");
-      title.textContent = question;
-      text.textContent = what.trim();
+      text.append(worded("span", "what"));
       const details = document.createElement("details");
-      const summary = document.createElement("summary");
-      summary.textContent = "More";
+      const summary = worded("summary", "more");
       summary.setAttribute("data-cta-id", pageName() + "-banner_more");
       const rest = document.createElement("p");
-      rest.textContent = keeps;
-      rest.appendChild(more);
+      rest.append(worded("span", "keeps"), more);
       details.append(summary, rest);
-      banner.append(title, text, details);
+      banner.append(worded("b", "question"), text, details);
     } else {
-      text.textContent = question + " " + what + keeps;
-      text.appendChild(more);
+      // One run of text; the spaces are those between its three parts.
+      text.append(worded("span", "question"), " ", worded("span", "what"), " ", worded("span", "keeps"), more);
       banner.appendChild(text);
     }
 
-    if (current) {
-      const now = document.createElement("p");
-      now.textContent = current === "granted" ? "Your choice now: allowed." : "Your choice now: not allowed.";
-      banner.appendChild(now);
-    }
+    if (current) banner.appendChild(worded("p", current === "granted" ? "allowed" : "denied"));
 
     const actions = document.createElement("div");
     actions.className = "analytics-banner-actions";
     [
-      ["granted", "Allow", "allow"],
-      ["denied", "Don't allow", "deny"],
-    ].forEach((pair) => {
-      const button = document.createElement("button");
+      ["granted", "allow"],
+      ["denied", "deny"],
+    ].forEach(([choice, word]) => {
+      const button = worded("button", word);
       button.type = "button";
-      button.setAttribute("data-analytics-choice", pair[0]);
-      button.setAttribute("data-cta-id", pageName() + "-banner_" + pair[2]);
-      button.textContent = pair[1];
-      button.addEventListener("click", () => choose(pair[0], focusBack));
+      button.setAttribute("data-analytics-choice", choice);
+      button.setAttribute("data-cta-id", pageName() + "-banner_" + word);
+      button.addEventListener("click", () => choose(choice, focusBack));
       actions.appendChild(button);
     });
     banner.appendChild(actions);
+    writeWords();
 
-    // Early in the page, so keyboard and screen reader users meet it first.
-    const skip = document.querySelector(".skip");
-    if (skip && skip.parentNode === document.body) skip.after(banner);
-    else document.body.prepend(banner);
-    if (focusBack) banner.querySelector("button").focus();
+    const footer = standsInPage() && document.querySelector(".site-footer");
+    if (footer) {
+      banner.classList.add("analytics-banner-inline");
+      footer.before(banner);
+    } else {
+      // Early in the page, so keyboard and screen reader users meet it first.
+      const skip = document.querySelector(".skip");
+      if (skip && skip.parentNode === document.body) skip.after(banner);
+      else document.body.prepend(banner);
+      makeFooterRoom();
+    }
+    if (focusBack) goToBanner();
   }
 
   function addFooterButton() {
@@ -867,10 +980,11 @@
     button.type = "button";
     button.className = "analytics-footer-button";
     button.setAttribute("data-cta-id", pageName() + "-footer_analytics");
-    button.textContent = "Analytics";
     button.addEventListener("click", () => openBanner(button));
     item.appendChild(button);
     list.appendChild(item);
+    footerButton = button;
+    writeWords();
   }
 
   // A page marked data-pages styles the question itself, in pages.css.
@@ -885,6 +999,7 @@
       document.head.appendChild(style);
     }
     addFooterButton();
+    new MutationObserver(writeWords).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
     const choice = readChoice();
     if (choice === "granted") {
       start();

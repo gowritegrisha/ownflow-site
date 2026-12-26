@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js https://challenges.cloudflare.com; style-src 'self' 'sha256-k0EG7FdbzqrH25sTNZnc4J1Nzq0/MmDvoaa/2ZLdMkU='; font-src 'self'; img-src 'self'; connect-src 'self' https://vppwhrhiegiqijxupxvn.supabase.co https://eu.i.posthog.com https://eu-assets.i.posthog.com; frame-src https://challenges.cloudflare.com; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ownflow Pro</title>
+  <meta name="description" content="Ownflow Pro.">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#0a0f1f">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="billing/sky.css">
+  <link rel="stylesheet" href="billing/buy.css">
+</head>
+<body data-billing-page="buy">
+  <a class="skip" href="#content" data-cta-id="buy-skip_link" data-word="skip_link">Skip to content</a>
+  <div class="sky">
+    <header class="wrap">
+      <a class="logo" href="./" data-cta-id="buy-header_logo"><img src="lockup-dark.svg" alt="Ownflow" width="122" height="18"></a>
+      <div class="lang" data-lang-switch></div>
+    </header>
+    <main class="wrap" id="content">
+      <!-- The mark: one part, swapped here and in billing/buy.css. -->
+      <div class="mark" aria-hidden="true"><i></i></div>
+      <h1 data-word="buy_title">Ownflow Pro</h1>
+      <div class="card">
+        <div class="billing-message" data-billing-message role="status" aria-live="polite" hidden></div>
+
+        <p class="msg" data-buy-view="loading" data-word="buy_loading" role="status"></p>
+        <p class="msg" data-buy-view="closed" data-word="buy_closed" role="status" hidden>Payments aren’t open right now. Nothing was charged.</p>
+        <p class="msg" data-buy-view="held" data-word="buy_already_pro" role="status" hidden></p>
+        <section data-buy-view="checking" hidden>
+          <p class="msg" data-word="still_checking"></p>
+          <a class="btn" href="account" data-cta-id="buy-check_account" data-word="go_to_account"></a>
+        </section>
+        <section data-buy-view="failed" hidden>
+          <button type="button" class="btn" data-buy-retry data-cta-id="buy-retry" data-word="retry"></button>
+        </section>
+        <section data-buy-view="signed_out" hidden>
+          <p class="get" data-word="buy_get"></p>
+          <p class="renew" data-buy-conditions></p>
+          <div class="sign-in">
+            <p data-buy-signed-out-lead data-word="buy_signed_out_lead"></p>
+            <div data-signin></div>
+          </div>
+        </section>
+        <form data-buy-view="ready" data-buy-form novalidate hidden>
+          <p class="price"><span data-buy-price></span> <small data-word="buy_price_month"></small></p>
+          <p class="vat" data-buy-tax></p>
+          <p class="get" data-word="buy_get"></p>
+          <p class="renew" data-buy-conditions></p>
+          <label class="agree">
+            <input type="checkbox" id="buy-consent" data-buy-box>
+            <span data-buy-agree></span>
+          </label>
+          <p class="err" id="buy-box-error" data-buy-box-error data-word="buy_box_needed" role="alert" hidden></p>
+          <button type="submit" class="btn" data-buy-continue data-cta-id="buy-continue" data-word="continue_to_payment">Continue to payment</button>
+          <p class="acct"><span data-buy-account></span> <button type="button" class="link-button" data-buy-other data-cta-id="buy-other_account" data-word="buy_other_account"></button></p>
+        </form>
+        <noscript><p>This page needs JavaScript to sign in.</p></noscript>
+      </div>
+    </main>
+  </div>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p class="seller"><span data-word="buy_provided_by">Provided by</span> Grigorii Grigorev, Ownflow, Carrer de Sant Germà, 9, 08004 Barcelona, Spain, +34 605 148 904, support@ownflow.ai</p>
+      <nav aria-label="Footer">
+        <ul>
+          <li><a href="terms" data-terms-link data-cta-id="buy-footer_terms" data-word="terms_link">Terms</a></li>
+          <li><a href="privacy" data-cta-id="buy-footer_privacy" data-word="privacy_link">Privacy</a></li>
+          <li><a href="legal" data-cta-id="buy-footer_legal" data-word="legal_link">Legal notice</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+  <script src="billing.js"></script>
+  <script src="analytics.js"></script>
+</body>
+</html>

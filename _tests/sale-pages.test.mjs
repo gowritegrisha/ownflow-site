@@ -1,0 +1,185 @@
+// What guards the pages that keep a session: a content security policy, no
+// framing, payment links to Stripe only, and the CAPTCHA answer with the
+// emailed code once a site key is set.
+//
+//   node --test _tests/sale-pages.test.mjs
+//
+// Needs Node 22 or later and Google Chrome (CHROME_PATH); without Chrome the
+// browser cases are skipped, and a run that skips them is not a pass.
+
+import { after, before, describe, test } from "node:test";
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { CHROME, HAVE_CHROME } from "./chrome.mjs";
+import { PRO, SESSION, SITE, setup, word } from "./pay-harness.mjs";
+
+const PAGES = ["account.html", "billing/done.html", "buy.html", "withdraw.html"];
+const read = (name) => fs.readFileSync(path.join(SITE, name), "utf8");
+const skip = HAVE_CHROME ? false : `no Chrome at ${CHROME}`;
+
+/** The page's policy as { directive: [sources] }. */
+function policy(name) {
+  const found = read(name).match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)">/);
+  assert.ok(found, `${name}: a policy`);
+  return Object.fromEntries(found[1].split(";").map((part) => part.trim().split(/\s+/)).map(([key, ...rest]) => [key, rest]));
+}
+
+describe("the files", () => {
+  test("each page with a session has a policy that lets nothing else in", () => {
+    const billing = read("billing.js");
+    const supabaseSrc = billing.match(/supabase_js_src: "([^"]*)"/)[1];
+    for (const name of PAGES) {
+      const csp = policy(name);
+      assert.deepEqual(csp["default-src"], ["'none'"], name);
+      assert.deepEqual(csp["base-uri"], ["'none'"], name);
+      assert.deepEqual(csp["form-action"], ["'none'"], name);
+      assert.ok(csp["script-src"].includes(supabaseSrc), `${name}: the pinned supabase-js`);
+      assert.doesNotMatch(Object.values(csp).flat().join(" "), /unsafe|\*/, name);
+      assert.ok(read(name).indexOf("Content-Security-Policy") < read(name).indexOf("<link"), `${name}: before anything loads`);
+    }
+  });
+
+  // buy.html and withdraw.html draw the analytics question with the style that analytics.js writes into the page.
+  test("the pages that take analytics.js's own style allow exactly that style", () => {
+    const style = read("analytics.js").split("const STYLE = `")[1].split("`;")[0];
+    const hash = `'sha256-${crypto.createHash("sha256").update(style).digest("base64")}'`;
+    for (const name of PAGES) {
+      const own = !/<html lang="en" data-pages>/.test(read(name));
+      assert.deepEqual(policy(name)["style-src"], own ? ["'self'", hash] : ["'self'"], name);
+    }
+  });
+
+  test("CAPTCHA is off, and the key is the one the apps' page has", () => {
+    const site = read("billing.js").match(/turnstile_site_key: "([^"]*)"/)[1];
+    assert.equal(site, read("captcha.js").match(/var SITE_KEY = "([^"]*)"/)[1]);
+    assert.equal(site, "");
+    assert.match(read("billing.js"), /stripe_domain: "stripe\.com",/);
+    assert.match(read("billing.js"), /sales_open: false,/);
+  });
+});
+
+describe("in a frame", { skip }, () => {
+  let t;
+  before(async () => (t = await setup()));
+  after(async () => t?.close());
+
+  for (const name of PAGES) {
+    test(`/${name} shows nothing, loads nothing and calls nothing`, async () => {
+      await t.fresh({ session: SESSION });
+      await t.page.open(`${t.base}/terms`);
+      t.srv.log.length = 0;
+      await t.page.js(`(() => { const f = document.createElement("iframe"); f.src = "/${name}"; document.body.append(f); })()`);
+      const root = "document.querySelector('iframe').contentDocument.documentElement";
+      assert.ok(await t.page.until(`${root}?.style.display === "none"`), "hidden");
+      await t.page.wait(300);
+      assert.equal(t.srv.log.filter((r) => r.path.startsWith("/api/") || r.path === "/sb/supabase.js").length, 0);
+    });
+  }
+});
+
+describe("payment links", { skip }, () => {
+  let t;
+  before(async () => (t = await setup()));
+  after(async () => t?.close());
+
+  const BAD = [
+    "https://evil.test/c/1",
+    "https://stripe.test.evil.test/c/1",
+    "https://evilstripe.test/c/1",
+    "https://checkout.stripe.test@evil.test/c/1",
+    "http://checkout.stripe.test/c/1",
+    "javascript:alert(1)",
+  ];
+
+  test("an open invoice is offered only when it is Stripe's", async () => {
+    for (const url of BAD.concat("https://invoice.stripe.test/i/1")) {
+      await t.fresh({ session: SESSION });
+      t.srv.state.sub = { ...PRO, status: "past_due", pending_payment_url: url };
+      await t.open("account");
+      assert.ok(await t.page.until("document.querySelector('[data-plan-box] button')"), url);
+      const href = await t.page.js("document.querySelector('[data-cta-id=account-pay_invoice]')?.getAttribute('href') ?? null");
+      assert.equal(href, BAD.includes(url) ? null : url, url);
+    }
+  });
+
+  test("Manage billing does not follow a link to another host", async () => {
+    await t.fresh({ session: SESSION });
+    t.srv.state.sub = PRO;
+    await t.open("account");
+    assert.ok(await t.page.until("document.querySelector('[data-action=portal]')"));
+    await t.page.js(`(() => { const real = window.fetch; window.fetch = (url, o) => String(url).endsWith("/billing/portal")
+      ? Promise.resolve(new Response(JSON.stringify({ url: "https://evil.test/p" }), { status: 200 })) : real(url, o); })()`);
+    await t.click("[data-action=portal]");
+    await t.sees(word("err_fallback"));
+    assert.equal(await t.page.js("location.pathname"), "/account");
+  });
+});
+
+describe("the emailed code with a site key set", { skip }, () => {
+  let t;
+  before(async () => (t = await setup({ captcha: true })));
+  after(async () => t?.close());
+
+  const sent = () => t.page.js("window.__sb.calls.filter((c) => c[0] === 'signInWithOtp').map((c) => c[1].options.captchaToken ?? null)");
+
+  async function ask(email) {
+    await t.type("#signin-email", email);
+    await t.click("[data-signin] button[type=submit]");
+  }
+
+  test("each request carries a fresh CAPTCHA answer", async () => {
+    await t.fresh();
+    await t.open("account");
+    assert.ok(await t.page.until("window.__ts?.rendered.length > 0"), "a widget");
+    await ask("limit@example.com");
+    await t.sees(word("err_too_many_emails"));
+    await ask("name@example.com");
+    assert.ok(await t.page.until("document.querySelector('#signin-code')"));
+    const answers = await sent();
+    assert.equal(answers.length, 2);
+    for (const answer of answers) assert.match(answer, /^captcha-answer-\d+$/);
+    assert.notEqual(answers[0], answers[1]);
+    assert.deepEqual(t.page.problems, []);
+  });
+});
+
+describe("the emailed code with no site key (the site as it is)", { skip }, () => {
+  let t;
+  before(async () => (t = await setup()));
+  after(async () => t?.close());
+
+  test("no widget is loaded and no answer is sent", async () => {
+    await t.fresh();
+    await t.open("account");
+    await t.type("#signin-email", "name@example.com");
+    await t.click("[data-signin] button[type=submit]");
+    assert.ok(await t.page.until("document.querySelector('#signin-code')"));
+    assert.deepEqual(await t.page.js("window.__sb.calls.filter((c) => c[0] === 'signInWithOtp').map((c) => 'captchaToken' in c[1].options)"), [false]);
+    assert.equal(await t.page.js("document.querySelector('[data-captcha]') === null"), true);
+    assert.equal(t.srv.log.filter((r) => r.path === "/ts/api.js").length, 0);
+  });
+});
+
+// The pretend server is the page's own host, so this shows the policy lets the page's own parts work: the word
+// files, the sign-in library, the analytics question's style and PostHog's script.
+describe("under the policy", { skip }, () => {
+  let t;
+  before(async () => (t = await setup({ banner: true })));
+  after(async () => t?.close());
+
+  test("each page works with analytics allowed, and nothing is refused", async () => {
+    for (const name of PAGES) {
+      const address = name.replace(".html", "");
+      await t.fresh({ session: SESSION });
+      t.srv.state.sub = address === "buy" ? null : PRO;
+      await t.open(address);
+      assert.ok(await t.page.until("document.querySelector('[data-analytics-choice=granted]')"), name);
+      await t.click("[data-analytics-choice=granted]");
+      assert.ok(await t.page.until("window.posthog?.__loaded === true"), `${name}: PostHog started`);
+      await t.page.wait(500);
+      assert.deepEqual(t.page.problems.filter((p) => /Content Security Policy/i.test(p)), [], name);
+    }
+  });
+});

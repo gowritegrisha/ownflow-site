@@ -32,6 +32,9 @@ h2{font-weight:600;letter-spacing:-.035em;line-height:1.12;text-wrap:balance}
 /* a short band of sky over a page to read; it reaches paper through rose */
 .band{color:#fff;background:linear-gradient(#0a0f1f 0,#17224f 34%,#3a3f80 58%,#8a628f 74%,#cf9bac 86%,#ecd3d5 95%,var(--paper) 100%);padding:clamp(116px,9vw,156px) 0 clamp(150px,13vw,200px)}
 .band h1{max-width:13em}.calm h1{font-size:clamp(38px,5vw,68px)}.calm.band{padding:clamp(108px,8vw,132px) 0 clamp(120px,10vw,150px)}
+/* the two languages of a page that holds both: the switch of the account page, as links */
+.lang-switch.anchors{display:flex;justify-content:flex-end;gap:4px;margin-bottom:12px}.lang-switch.anchors a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:22px;color:#fff;font-size:14px;text-decoration:none}
+.lang-switch.anchors a:first-child,body:has(#es:target) .lang-switch.anchors a:last-child{box-shadow:inset 0 0 0 1.5px #ffffff8c;font-weight:600}body:has(#es:target) .lang-switch.anchors a:first-child{box-shadow:none;font-weight:400}
 /* paper: every section is a heading on the left and its text on the right */
 .paper{background:var(--paper);color:var(--ink);padding-bottom:clamp(50px,6vw,96px)}
 .intro,.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.95fr);gap:16px clamp(28px,4vw,64px)}
@@ -58,8 +61,12 @@ summary{list-style:none;cursor:pointer}summary::-webkit-details-marker{display:n
 .one{max-width:640px;margin-inline:auto}.one h1{font-size:clamp(38px,4.6vw,56px)}.one>.lead{margin-top:16px;font-size:19px}
 .card{background:var(--card);color:var(--ink);border-radius:24px;box-shadow:0 30px 70px -26px #05070fcc;padding:clamp(22px,2.6vw,34px);margin-top:28px}.card p+p,.card section>*+*,.card .plan-box>*+*{margin-top:12px}.card .btn{width:100%;min-height:54px}
 .card h2{font-size:15px;letter-spacing:0;color:var(--soft)}.plan-name{font-size:44px;font-weight:600;letter-spacing:-.05em;line-height:1.05}.plan-actions{display:grid;gap:10px;padding-top:10px}.plan-alert{color:var(--bad);font-weight:600}
-.billing-who{font-size:16px;overflow-wrap:anywhere;padding-bottom:14px;border-bottom:1px solid var(--line)}.card .billing-who+h2{margin-top:20px}
-.billing-message{margin-top:24px;padding:13px 18px;border-radius:16px;background:#ffffff1f;box-shadow:inset 0 0 0 1px #ffffff52;font-weight:500}.billing-message[data-tone=error]{background:#fffdf9;color:var(--bad);box-shadow:none}.billing-message a{font-weight:600}
+.billing-who{font-size:16px;overflow-wrap:anywhere;padding-bottom:14px;border-bottom:1px solid var(--line)}.who-links{display:flex;flex-wrap:wrap;align-items:center;gap:0 22px}.who-links>*{display:inline-flex;align-items:center;min-height:44px;white-space:nowrap}
+/* a link in a line of text takes touches 44 px high; padding on an inline box moves nothing */
+main p a:not([class]),main li:not(.toc li) a:not([class]),.billing-message a{padding-block:13px}.card .billing-who+h2{margin-top:20px}
+/* a later link lies over the one before it, so it takes its extra room below, not above, where that link may stand */
+main p a:not([class])~a:not([class]){padding-block:1px 25px}
+.billing-message{margin-top:24px;padding:13px 18px;border-radius:16px;background:#ffffff1f;box-shadow:inset 0 0 0 1px #ffffff52;font-weight:500}.billing-message[data-tone=error]{background:#fffdf9;color:var(--bad);box-shadow:none}.billing-message a{font-weight:600;white-space:nowrap}
 .card h2.big{font-size:26px;letter-spacing:-.03em;color:var(--ink)}.card ol{counter-reset:n;margin-top:18px}.card ol li{counter-increment:n;position:relative;padding:3px 0 3px 46px}.card ol li+li{margin-top:14px}.card ol li:before{content:counter(n);position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:600;box-shadow:inset 0 0 0 1.5px #12151f66}.card .support-act{margin-top:24px}.card .fine{margin-top:12px}
 /* download: the Finder window that really opens */
 .btn-download{flex-direction:column;gap:3px;min-height:68px;padding:10px 34px}.btn-download small{font-size:14px;font-weight:500}
@@ -125,3 +132,6 @@ h1,h2,h3,.btn,.fold>summary{overflow-wrap:anywhere;min-width:0}.btn{max-width:10
 .hero-fine{margin-top:14px;color:#fff}
 .paper.paper-meetings{padding-bottom:0}.paper-meetings>.w{padding-top:clamp(28px,4vw,56px)}
 .card p:not([hidden])+h2.big,.card .billing-who:not([hidden])~h2.big{margin-top:24px}
+/* on the pages of a purchase the question stands in the page, after the content, so it never lies over a button */
+.analytics-banner.analytics-banner-inline{position:static;width:min(28rem,100% - 2rem);margin:2rem auto;box-shadow:none;border:1px solid #ffffff29}
+.analytics-banner-inline details[open]{max-height:none}

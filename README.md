@@ -1,17 +1,26 @@
 # ownflow-site
 Ownflow website (ownflow.ai), served by GitHub Pages.
 
-## Checkout and account (`billing.js`)
+## Buying, account and withdrawal (`billing.js`)
 
-`account.html` and `billing/done.html` show and manage a Pro subscription through Stripe (Stripe offer spec, slice W5, in the voice-app repo). The billing routes live on the voice-app `api` function under `/functions/v1/api/v1/billing` and allow the origin `https://ownflow.ai` only; `ops/billing-test-mode.md` in voice-app describes them. `pricing.html` takes no payments yet and doesn't load `billing.js`; see "The pricing page" below.
+`buy.html`, `account.html`, `billing/done.html` and `withdraw.html` sell, show, cancel and withdraw from Pro. They share `billing.js`. `withdraw.html` is styled by `billing/sky.css`, `buy.html` by `billing/sky.css` and `billing/buy.css`, the other two by `billing/pay.css`. `data-billing-page` on `<body>` says which part runs. The billing routes live on the voice-app `api` function under `/functions/v1/api/v1/billing` and allow the origin `https://ownflow.ai` only; `ops/billing-test-mode.md` in voice-app describes them. `pricing.html` takes no payments and loads `billing.js` for `sales_open` alone; see "The pricing page" below.
 
-- Sign-in is Google through the app's Supabase project (`vppwhrhiegiqijxupxvn`), so the same Google account is the same Ownflow account. supabase-js 2.119.0 comes from jsDelivr with an integrity hash.
-- Supabase sends the browser back to the page it left (`/account` or `/billing/done`) with `?code=…`. `billing.js` removes the code, Supabase's error fields and Stripe's `session_id` from the address bar before `analytics.js` counts the page view. Keep `billing.js` before `analytics.js` on these pages.
-- The only key in the site is Supabase's publishable key, which is public by design. The access token goes in the `Authorization` header to the billing routes and nowhere else.
-- `/billing/done` asks `GET /billing/status` every 3 seconds for up to a minute and says "Pro is on" once Stripe reports the subscription. The plan itself is granted by the webhook, not by this page.
-- `/account` shows the plan from `GET /billing/status`, the date a cancelled plan ends, any open invoice, and "Manage billing", which opens Stripe's Customer Portal through `POST /billing/portal` for the card, invoices and cancelling. It has no plan change, and the site never calls `POST /billing/change_plan`. A subscription the billing routes still report as `business` shows as Pro (`PLAN_ALIASES`).
-- The checkout for a pricing page is still in `billing.js` (`data-checkout`, `?plan=pro`, `checkout_started`). It knows Pro at €15 or $15. `_tests/billing.test.mjs` runs it against `_tests/fixtures/pricing-checkout.html`, the last page that used it.
-- Analytics, only after Allow: `checkout_done` (`plan_id`, `currency`, `status`) and, once payments are open again, `checkout_started` (`plan_id`, `currency`, `trial_days`), through `window.ownflowAnalytics.capture` in `analytics.js`, which drops unlisted names.
+- `sales_open` in `BILLING_CONFIG` is the site's switch. It is `false`: no page starts a payment or offers one, and `/buy` calls nothing, and `/account` and `/billing/done` leave out Stripe's link to an open invoice and say payments aren't open. Withdrawing works either way.
+- `max_open` is Max's switch, on top of `sales_open`. It is `false`: "Get Max" on `/pricing` and `/buy?plan=max` say Max isn't open, `/account` offers no Max, and `/buy?plan=max` calls nothing. With it on, the server decides: `/buy?plan=max` sells Max only from the euro price in `max_prices`, sends `plan_id` `max`, and never sells Pro. A sign-in started there comes back to `/buy` without its query, so the plan is noted in `localStorage` (`ownflow_buy_plan`). Every `GET /billing/status` sends `x-ownflow-plans: max`. `_tests/max.test.mjs` checks all of this.
+- Words for buyers are in `billing/words.en.json` and `billing/words.es.json`. A sentence nobody has accepted is a `[[words: key]]` mark, and the seller's name, address, phone and tax number are `[[seller: …]]` marks at the foot of `/buy` and in `terms.html`. Before publishing, `node _tests/publish-ready.mjs` has to pass; it fails while a mark is left. A sentence written in the HTML is what shows when a word file can't be read (and, for `noscript_support`, without JavaScript): accepted words go into the page too, and `_tests/billing.test.mjs` checks that they match `words.en.json`.
+- English or Spanish: the visitor's choice (`ownflow_lang` in `localStorage`), else the browser's language. On `/account` and `/billing/done` the header and footer follow it too. `/buy` has one button for the other language and its footer follows the choice.
+- `terms.html` holds the terms of the day of the sale in English and Spanish, the same text voice-app attaches to the purchase email (`sale_terms_text.ts`), and shows its version (`SALE_TEXT_VERSION`). Change both together.
+- Sign-in is Google or a code sent by email, through the app's Supabase project (`vppwhrhiegiqijxupxvn`). supabase-js 2.119.0 comes from jsDelivr with an integrity hash. The only key in the site is Supabase's publishable key. Before Auth's CAPTCHA is switched on, set the Turnstile site key in both `billing.js` (`turnstile_site_key`) and `captcha.js` (`SITE_KEY`): the email code then sends the answer. Both are empty, and then no widget is loaded.
+- `/account`, `/billing/done`, `/buy` and `/withdraw` carry a content security policy, show nothing inside a frame, and follow a payment link from the api only to `stripe.com` hosts. A new host, or a change to `STYLE` in `analytics.js`, has to go into those policies (`_tests/sale-pages.test.mjs`).
+- Supabase sends the browser back with `?code=…`. `billing.js` removes the code, Supabase's error fields and Stripe's `session_id` from the address bar before `analytics.js` counts the page view. Keep `billing.js` before `analytics.js`.
+- No price is written in the site. `/buy` and the plan box read it from `GET /billing/status`, which also has to send what the pages show beside it: `prices` (a list of `{amount, currency}` in cents) for `/buy`; `price`, `refund_until` and `withdrawal` (`{state: "requested" | "returned", received_at, refund_by, amount}`) for `/account`; and `granted_plan_id` (`pro` or `max`) when the plan comes from a grant and there is no subscription, so that `/buy` says they already have Pro and sells nothing (a Pro trial is not a grant). While it is `requested`, a `refund_by` that has passed shows `withdraw_stuck_refund`, never a promise; without `amount` that sentence says `first_payment`. `/buy` reads the terms version from `GET /billing/terms`. Without a price and a terms version it sells nothing; without the others the line is left out, and the withdrawal button stays. After the last day the server may send no `refund_until` or the passed one: `/account` and `/withdraw` treat both alike (a calendar day lasts to its end in Madrid, a timestamp to its moment). With `withdrawal` `requested` or `returned`, `/withdraw` names no amount.
+- `/buy` is one card: price, what Pro is, the conditions, one box, "Continue to payment", the account. The button is always active; without the tick it shows the error, moves focus to the box and calls nothing. The mark above the title is one part (`.mark` in `buy.html` and `billing/buy.css`).
+- `/buy` sends `{plan_id, currency, consent: {terms_version, starts_now: true, language}}` to `POST /billing/checkout`, only with the box ticked.
+- `/withdraw` calls `POST /billing/withdraw` with a sign-in and `POST /billing/withdraw_form` without. Both send `language`, the language on screen (`en` or `es`), which the server uses for its emails; an `api` that doesn't know the field ignores it. After the second one the page is the same for every address.
+- `/withdraw` shows one card and one button at each step, and its title says which. Every sentence of every state has its own key in the word files; dates, amounts and addresses go in as `{…}` parameters, and times are Madrid time. Signed in, it reads `GET /billing/status` to fill the last day, the amount and the period end of step 1 where the server sends them; withdrawing doesn't wait for it. Without sign-in, the last page repeats the typed address and nothing that was found. The header mark is one `<img>` in `withdraw.html`.
+- No page says an email was sent. None goes out while the sale switch, a seller setting or the Resend key is missing, and the purchase email waits for a paid first invoice; the server's answers say neither. So `done_received`, `withdraw_done_email` and `withdraw_done_keep` are in the word files and on no page. Draw them only when an answer says the email is going out.
+- `/billing/done` asks `GET /billing/status` every 3 seconds for up to a minute. The plan itself is granted by the webhook, not by this page. "Open Ownflow" is held back until the first answer. With none, it comes 5 seconds after the request left, and 20 seconds after the page at the latest if none has left (`billing/hold.js`). `/account` has no plan change, and the site never calls `POST /billing/change_plan`.
+- Analytics, only after Allow: `checkout_started` (`plan_id`, `currency`, `trial_days`) and `checkout_done` (`plan_id`, `currency`, `status`). No name or address goes into an event, and these pages are never recorded.
 
 ## Addresses
 
@@ -19,9 +28,9 @@ Links, canonical tags and the text copies give each page without ".html" (`/pric
 
 ## The pricing page (`pricing.html`)
 
-`pricing.html`, `pricing-v3.css` and `pricing-v2.js` are built from `_src/pricing/` by the same build as the home page. It shows Free, Pro at 18 and Max at 69 a month, in euros, with a table of what each has under the prices. The table says what is live while plans are only observed (nothing is refused by plan), so change it with the server.
+`pricing.html`, `pricing-v3.css` and `pricing-v2.js` are built from `_src/pricing/` by the same build as the home page. It shows Free, Pro at 18 and Max at 69 a month, in euros, with a table of what each has under the prices. The table is the one for the day of the sale, so publish it together with the server.
 
-- Payments are off. "Get Pro" and "Get Max" only answer under the button and start no sign-in; without JavaScript they open `/download`. Nothing is stored.
+- While sales are closed, "Get Pro" and "Get Max" only answer under the button and start no sign-in; without JavaScript they open `/download`. Nothing is stored. The page loads `billing.js` for `sales_open` alone: with it on, "Get Max" is a link to `/buy?plan=max` when `max_open` is on too (else it says Max isn't open), and "Get Pro" is a link to `/buy`, signed in or not, also from the Mac app's `pricing?plan=pro&src=…`.
 - Prices are in euros only. `?currency=` and a currency chosen before change nothing.
 - The Mac app's Upgrade link, `pricing?plan=pro`, brings the Pro card into view; an older app's `?plan=business` does the same, and `?plan=max` shows Max.
 
@@ -68,6 +77,8 @@ The script asks GitHub for the latest release; `python3 -I _src/version.py x.y.z
 PostHog (EU), only after "Allow" in the banner. `privacy.html#site-analytics` is what visitors are told; keep the code and that paragraph in step, and raise `CONSENT_VERSION` when what is collected, who receives it or how long it is kept changes, not for a wording fix. Raising it asks every visitor again, those who said no included.
 
 - On the home page a first visit's banner shows only while the five jobs (`#jobs`) are above the screen, so it covers neither the hero nor a scene; on the pricing page it waits the same way for the plans (`#plans`), so it covers no price, with `?plan=` too. Both also hold after scrolling back up. A visit that ends before that is never asked. The banner stays in the page but invisible, so Tab and a screen reader reach it first, and it shows when it takes focus, when the page is opened at an anchor below that section, or when Analytics in the footer is pressed. Nothing is stored or counted while it waits. Every other page asks at once.
+- A floating banner makes the footer longer while it is open, so the footer's links can be scrolled above it. On `/buy`, `/account`, `/billing/done` and `/withdraw` the banner does not float in a corner: it stands in the page after the content and before the footer, so it lies over no button or field at any size of window, and Tab reaches it after the content. Answering it moves nothing above it. Analytics in the footer opens it in the same place. `_tests/banner.test.mjs` measures all of this.
+- The banner and the footer's button are Spanish where the page is (`<html lang>`, so only on pages with a language button), and follow that button while the banner is open. The words are in `BANNER_WORDS`; an answer counts in both languages.
 - Every link and button carries `data-cta-id="<page>-<slot>"`, script-made ones included. One click sends one event: `download_click`, else `outbound_click`, else `cta_click`. Links that open an invoice carry `data-cta-private`, so only their host is sent. Home page sections carry `data-section-view` and report `section_view` once; no other page reports sections, because `privacy.html` names only the home page's.
 - Heatmaps and session replay are on, with every input masked and no canvas recording, except on `/pricing`, `/account`, `/billing/done` and any page with `data-billing-page`, which print the signed-in email address. Those pages send no scroll or content depth either, which PostHog would turn into a scroll heatmap. A new page that shows anything personal has to be added to `NO_RECORDING_PATH`.
 - Network capture, request headers and bodies, console logs, canvas recording, exceptions, dead clicks, feature flags, surveys and autocapture are off in the code, whatever the PostHog project's settings say. Recording also has to be switched on in the project, and recordings are kept there for 30 days.
@@ -103,12 +114,19 @@ With Node 22 and Google Chrome, from the repo root:
 ```
 node --test _tests/addresses.test.mjs
 node --test _tests/analytics.test.mjs
-node --test _tests/billing.test.mjs     # OWNFLOW_OFFLINE=1 skips the calls to production
+node --test _tests/banner.test.mjs
+node --test _tests/billing.test.mjs
+node --test _tests/buy.test.mjs
+node --test _tests/withdraw.test.mjs
 node --test _tests/home.test.mjs
 node --test _tests/pricing.test.mjs
+node --test _tests/max.test.mjs
+node --test _tests/sale-pages.test.mjs
+node --test _tests/pages.test.mjs
+node --test _tests/phone.test.mjs
 ```
 
-`billing.test.mjs` serves a copy of the site with a fake supabase-js and stubbed billing routes. Its "production" tests forward checkout, portal and status to the real `api` function with a fake token and check that the 401 is handled.
+The billing, banner, buy, max, phone, sale-pages and withdraw tests serve a copy of the site with a fake supabase-js and a pretend billing server (`_tests/pay-harness.mjs`). Nothing leaves the machine.
 
 ## Sign-in hand-off page (`auth/callback`)
 

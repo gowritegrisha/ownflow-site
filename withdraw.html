@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js https://challenges.cloudflare.com; style-src 'self' 'sha256-k0EG7FdbzqrH25sTNZnc4J1Nzq0/MmDvoaa/2ZLdMkU='; font-src 'self'; img-src 'self'; connect-src 'self' https://vppwhrhiegiqijxupxvn.supabase.co https://eu.i.posthog.com https://eu-assets.i.posthog.com; frame-src https://challenges.cloudflare.com; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ownflow</title>
+  <meta name="description" content="Ownflow.">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#0a0f1f">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="billing/sky.css">
+</head>
+<body data-billing-page="withdraw" data-title-word="withdraw_title">
+  <a class="skip" href="#content" data-cta-id="withdraw-skip_link" data-word="skip_link">Skip to content</a>
+  <div class="sky">
+    <header class="wrap">
+      <!-- The mark: swap this one image to change it. -->
+      <a class="mark" href="./" data-cta-id="withdraw-header_logo"><img src="lockup-dark.svg" alt="Ownflow" width="122" height="18"></a>
+      <div class="lang" role="group" aria-label="Language · Idioma" data-lang-switch></div>
+    </header>
+    <main class="wrap" id="content">
+      <div class="page">
+        <!-- The marks in this file show only if no word file loads. Type their words here too. -->
+        <h1 data-withdraw-title data-word="withdraw_title">Withdraw from your Pro or Max contract</h1>
+        <div class="card">
+          <div class="billing-message" data-billing-message role="status" aria-live="polite" hidden></div>
+
+          <section class="step" data-withdraw-step="first">
+            <div data-withdraw-first></div>
+            <button type="button" class="btn" data-withdraw-start data-cta-id="withdraw-start" data-word="withdraw_here">Withdraw from contract here</button>
+            <div class="after" data-signed-in-only hidden><a class="link-button" href="account" data-cta-id="withdraw-cancel" data-word="withdraw_cancel_link"></a></div>
+            <div data-withdraw-sign-in>
+              <div class="after"><button type="button" class="link-button" data-withdraw-sign-in-open aria-expanded="false" aria-controls="withdraw-sign-in" data-cta-id="withdraw-sign_in_first" data-word="withdraw_sign_in_first"></button></div>
+              <div class="sign-in" id="withdraw-sign-in" data-signin hidden></div>
+            </div>
+            <p class="fine" data-withdraw-closed data-word="payments_closed" hidden></p>
+          </section>
+
+          <section data-withdraw-step="second" hidden>
+            <form class="pay-form" data-withdraw-form novalidate>
+              <p class="field-error" id="withdraw-error" data-withdraw-error role="alert" tabindex="-1" hidden></p>
+              <div class="field">
+                <label for="withdraw-name" data-word="withdraw_name_label">Your name</label>
+                <input id="withdraw-name" name="name" type="text" autocomplete="name" maxlength="80" required>
+              </div>
+              <dl class="field">
+                <dt data-word="withdraw_contract_label">Contract</dt>
+                <dd data-withdraw-contract data-word="withdraw_contract_name">Ownflow Pro or Max</dd>
+              </dl>
+              <div class="field" data-signed-out-only>
+                <label for="withdraw-account-email" data-word="withdraw_account_email_label">Email you used for Ownflow</label>
+                <input id="withdraw-account-email" name="account_email" type="email" autocomplete="email" required>
+              </div>
+              <div class="field">
+                <label for="withdraw-email" data-word="withdraw_email_label">Email for the confirmation</label>
+                <input id="withdraw-email" name="email" type="email" autocomplete="email">
+              </div>
+              <button type="submit" class="btn btn-confirm" data-withdraw-confirm data-cta-id="withdraw-confirm" data-word="withdraw_confirm">Confirm withdrawal</button>
+            </form>
+            <div class="after"><button type="button" class="link-button" data-withdraw-back data-cta-id="withdraw-back" data-word="withdraw_back">Go back</button></div>
+            <p class="fine" data-withdraw-keep></p>
+          </section>
+
+          <section data-withdraw-step="done" hidden>
+            <div data-done-lines></div>
+            <div class="after after-start" data-done-cancel hidden><a class="link-button" href="account" data-cta-id="withdraw-late_cancel" data-word="withdraw_cancel_link"></a></div>
+            <div class="fine" data-billing-who hidden></div>
+          </section>
+
+          <p class="fine" data-no-words hidden><a href="mailto:support@ownflow.ai" data-cta-id="withdraw-no_words_support">support@ownflow.ai</a></p>
+
+          <!-- Typed here, not read from the word files: no script runs to read them. -->
+          <noscript>
+            <p data-nojs data-word="noscript_support">This page needs JavaScript. You can also withdraw by email: <a href="mailto:support@ownflow.ai" data-cta-id="withdraw-nojs_support">support@ownflow.ai</a></p>
+            <p data-nojs lang="es">Esta página necesita JavaScript. También puedes desistir por correo: <a href="mailto:support@ownflow.ai" data-cta-id="withdraw-nojs_support_es">support@ownflow.ai</a></p>
+          </noscript>
+        </div>
+      </div>
+    </main>
+  </div>
+  <footer class="site-footer">
+    <nav class="wrap" aria-label="Footer">
+      <ul>
+        <li><a href="terms" data-terms-link data-cta-id="withdraw-footer_terms" data-word="terms_link">Terms</a></li>
+        <li><a href="privacy" data-cta-id="withdraw-footer_privacy" data-word="privacy_link">Privacy</a></li>
+        <li><a href="legal" data-cta-id="withdraw-footer_legal" data-word="legal_link">Legal notice</a></li>
+        <li><a href="support" data-cta-id="withdraw-footer_support" data-word="support_link">Support</a></li>
+      </ul>
+    </nav>
+  </footer>
+  <script src="billing.js"></script>
+  <script src="analytics.js"></script>
+</body>
+</html>

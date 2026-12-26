@@ -370,7 +370,10 @@ async function launchChrome() {
       "--mute-audio",
       "--no-default-browser-check",
       "--remote-debugging-port=0",
-      "--host-resolver-rules=MAP ownflow.test 127.0.0.1",
+      // A press in visit() lands on "Sign in with Google" on /account, which
+      // leaves for the live Supabase project and Google. No case may reach them.
+      "--host-resolver-rules=MAP ownflow.test 127.0.0.1, " +
+        ["supabase.co", "google.com", "googleapis.com", "gstatic.com"].map((host) => `MAP *.${host} ~NOTFOUND`).join(", "),
       `--user-data-dir=${profile}`,
       "about:blank",
     ],
@@ -837,7 +840,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     for (const id of clicked) await page.js(`document.querySelector('[data-cta-id=${id}]').click()`);
     assert.deepEqual((await captured("cta_click")).map((c) => c[2].cta_id), clicked);
     // privacy.html names section views only for the home page
-    for (const id of ["plans", "included", "max", "compare", "data"]) {
+    for (const id of ["plans", "included", "compare", "data"]) {
       await page.js(`document.getElementById('${id}').scrollIntoView({ block: 'start', behavior: 'instant' })`);
       await page.wait(150);
     }

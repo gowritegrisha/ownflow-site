@@ -22,17 +22,19 @@ const js = read("pricing-v2.js");
 const SITE = "https://ownflow.ai/";
 const RELEASES = "https://github.com/gowritegrisha/ownflow-releases/releases/latest";
 // by id, or by class where a section has none
-const SECTIONS = ["plans", "compare", "included", "max", "cmp", "data"];
+const SECTIONS = ["plans", "compare", "included", "cmp", "data"];
 // every link, button and summary of the page, in the order it has in the markup; the last three are in the notes
 const CTA_IDS = [
   "skip_link", "header_logo", "header_jobs", "header_pricing", "header_log_in", "header_download", "header_send_link",
   "replay", "free_download", "free_send_link", "pro_checkout", "max_checkout",
   "write_fix", "write_shorter", "write_formal", "write_friendly", "write_warmer", "write_bullet_points",
   "terms_link", "privacy_link", "data_local", "data_cloud",
-  "footer_pricing", "footer_support", "footer_changelog", "footer_log_in", "footer_privacy", "footer_terms", "footer_legal",
+  "footer_pricing", "footer_support", "footer_changelog", "footer_log_in", "footer_privacy", "footer_terms", "footer_legal", "footer_withdraw",
 ].map((slot) => `pricing-${slot}`);
 const NOTE_IDS = ["pricing-pro_note_download", "pricing-max_note_download", "pricing-max_note_write"];
 const NOTHING_CHARGED = "Payments aren’t open yet, so nothing is charged.";
+// The accepted sentence of the text files about Max, which the page says in two places.
+const MAX_IN_TEXT = "Max at €69 a month, tax included, with 20 hours of cloud calls a month.";
 
 const markup = html.replace(/<script\b[\s\S]*?<\/script>/g, "");
 const tags = [...markup.matchAll(/<(a|button|summary|section|link|img)\b([^>]*)>/g)].map((m) => ({
@@ -89,9 +91,11 @@ describe("the pricing page's files", () => {
     }
   });
 
-  test("payments are off: no checkout hook and no billing script, and the paid buttons lead to the download", () => {
+  test("payments are off: no checkout hook, the one switch read before the page's script, and the paid buttons lead to the download", () => {
     assert.doesNotMatch(html, /data-checkout|data-price-of/);
-    assert.doesNotMatch(html, /<script[^>]+billing\.js/);
+    // billing.js is here for sales_open alone; buy.test.mjs tries the buttons with it off and on.
+    const at = (name) => html.indexOf(`<script src="${name}"`);
+    assert.ok(at("billing.js") > 0 && at("billing.js") < at("pricing-v2.js"), "billing.js, then pricing-v2.js");
     for (const plan of ["pro", "max"]) {
       const button = tags.find((t) => t.attrs["data-buy"] === plan);
       assert.deepEqual([button.name, button.attrs.href, button.attrs["data-cta-id"]], ["a", "download", `pricing-${plan}_checkout`]);
@@ -113,7 +117,7 @@ describe("the pricing page's files", () => {
   });
 
   // privacy.html names section views only for the home page, so this page reports none
-  test("six sections, none counted", () => {
+  test("five sections, none counted", () => {
     const sections = tags.filter((t) => t.name === "section");
     assert.deepEqual(sections.map((t) => t.attrs.id || t.attrs.class), SECTIONS);
     assert.doesNotMatch(html, /data-section-view/);
@@ -143,7 +147,7 @@ describe("the pricing page's files", () => {
     const text = visible(markup);
     for (const line of [
       "Dictation and calls on your Mac No limit, no account",
-      "Cloud calls with live words Free for now 6 hours a month 20 hours a month",
+      "Cloud calls with live words – No 6 hours a month 20 hours a month",
       "Calls you keep on your Mac",
       "Sound of calls in the cloud",
       "Calls in the cloud and AI need an account.",
@@ -157,21 +161,20 @@ describe("the pricing page's files", () => {
     assert.ok(at("plans") >= 0 && at("plans") < at("compare") && at("compare") < at("included"), "directly under the three prices");
     assert.doesNotMatch(html, /<details|Compare everything|Coming later/);
     const section = html.match(/<section class="cp" id="compare">([\s\S]*?)<\/section>/)[1];
-    assert.match(section, /<h2>What’s in each plan\.<\/h2><p>Payments aren’t open yet\. Until they are, the Pro column is free with an account\.<\/p>/);
+    // no line between the heading and the table: the line that stood there is for a site that sells nothing
+    assert.match(section, /<h2>What’s in each plan\.<\/h2><table>/);
     // a tick or a dash says Yes or No to a screen reader; the dash itself is hidden from it
     const words = (cell) => cell.replace(/<span aria-hidden="true">[^<]*<\/span>/g, "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
     const rows = [...section.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((row) => [...row[1].matchAll(/<(th|td)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((cell) => words(cell[2])));
     assert.deepEqual(rows, [
       ["", "Free €0", "Pro €18 a month", "Max €69 a month"],
       ["Dictation and calls on your Mac", "No limit, no account"],
-      ["AI notes for your calls", "Free for now", "Every call", "Every call"],
-      ["Next steps and a follow-up draft", "Free for now", "Every call", "Every call"],
-      ["Rewrite any text", "Free for now", "Yes", "Yes"],
-      ["Your calls in Claude, ChatGPT or Cursor", "Free for now", "All calls", "All calls"],
-      ["Cloud calls with live words", "Free for now", "6 hours a month", "20 hours a month"],
-      ["Cleaned-up dictation, help on a cloud call", "Free for now", "Yes", "Yes"],
-      ["Goes to calls, hands tasks to agents", "No", "No", "Yes"],
-      ["Your own workflows, the strongest AI", "No", "No", "Yes"],
+      ["AI notes for your calls", "3 calls, then 1 a day", "Every call", "Every call"],
+      ["Next steps and a follow-up draft", "3 calls", "Every call", "Every call"],
+      ["Rewrite any text", "10 to try", "Yes", "Yes"],
+      ["Your calls in Claude, ChatGPT or Cursor", "Notes, 30 days", "All calls", "All calls"],
+      ["Cloud calls with live words", "No", "6 hours a month", "20 hours a month"],
+      ["Cleaned-up dictation, help on a cloud call", "No", "Yes", "Yes"],
     ]);
     assert.doesNotMatch(section, /role="/, "a plain table needs none");
     // the Free card names the Mac alone until the iPhone app is public
@@ -202,7 +205,7 @@ describe("the pricing page's files", () => {
 
   test("llms.txt and llms-full.txt name the three plans, in lines of the page", () => {
     const bullet = read("llms.txt").match(/^- \[Pricing\]\(https:\/\/ownflow\.ai\/pricing\): (.*)$/m)[1];
-    assert.match(bullet, /Free.*Pro at €18 a month, tax included, and Max at €69 a month\./);
+    assert.match(bullet, /Free.*Pro at €18 a month, tax included, and Max at €69 a month, tax included, with 20 hours of cloud calls a month\./);
     for (const name of ["llms.txt", "llms-full.txt", "pricing.html", "pricing-v2.js"]) assert.doesNotMatch(read(name), /\$\s?\d|\bUSD\b|dollar/i, `${name}: no dollar price`);
     assert.match(bullet, /nothing is charged/);
 
@@ -212,7 +215,7 @@ describe("the pricing page's files", () => {
     const section = full.slice(start, full.indexOf("\n---\n", start));
     assert.deepEqual([...section.matchAll(/^## (.+)$/gm)].map((m) => m[1]), ["Free", "Pro", "Max", "Before you pay"]);
     // each line is on the page, its picture or one of the two notes
-    const page = visible(markup.replace(/<small data-u>€<\/small>/g, "€").replace(/<em>a month<\/em>/g, " a month")) + " " + NOTHING_CHARGED;
+    const page = visible(markup.replace(/<small data-u>€<\/small>/g, "€").replace(/<em>a month<\/em>/g, " a month")) + " " + NOTHING_CHARGED + " " + MAX_IN_TEXT;
     const extra = section
       .split("\n")
       .slice(1)
@@ -357,7 +360,7 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
     assert.deepEqual(await page.js("[...document.querySelectorAll('.fine a')].map((a) => a.dataset.ctaId)"), NOTE_IDS);
     assert.deepEqual(await stored(), [[], []]);
     assert.deepEqual(foreign(), []);
-    assert.ok(!requests.some((url) => /billing\.js|supabase/.test(url)), "no billing script and no sign-in library");
+    assert.ok(!requests.some((url) => /supabase/.test(url)), "no sign-in library");
     assert.equal(await page.js("typeof window.supabase"), "undefined");
     assert.deepEqual(page.problems, []);
   });
@@ -383,7 +386,7 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
         tax: [...document.querySelectorAll('[data-tax-line]')].map((e) => e.textContent),
         switches: document.querySelectorAll('[data-currency], .cur').length,
         dollars: /\\$|dollar/i.test(document.body.innerText) })`);
-    const euro = { signs: "€€€", tax: ["Tax included", "Tax included"], switches: 0, dollars: false };
+    const euro = { signs: "€€€", tax: ["Tax included"], switches: 0, dollars: false };
     await answered("/pricing", { timezone: "Europe/Madrid" });
     assert.deepEqual(await shown(), euro);
     await answered("/pricing", { timezone: "America/New_York" });
