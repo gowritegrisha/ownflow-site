@@ -154,7 +154,7 @@ describe("the processor terms list Recall.ai", () => {
 
   test("a new version that says what changed", () => {
     assert.match(dpa, /<p>Version \d{4}-\d{2}-\d{2}\.\d+\. These terms are part of/);
-    assert.match(dpa, /<p>What changed in this version:<\/p>\s*<ul>\s*<li>Amazon receives your call data from \d{1,2} [A-Z][a-z]+ \d{4} at the earliest\.<\/li>/);
+    assert.match(dpa, /<p>What changed since version \d{4}-\d{2}-\d{2}\.\d+:<\/p>\s*<ul>\s*<li>Amazon receives your call data from \d{1,2} [A-Z][a-z]+ \d{4} at the earliest\.<\/li>/);
   });
 
   test("Recall.ai's row says when the bot runs for users", () => {
