@@ -1305,6 +1305,9 @@
       if (shown === "held") one('[data-buy-view="held"]').textContent = t(state.held);
       one("[data-buy-account]").textContent = t("buy_for_account", { email: emailOf(state.session) });
       one("[data-buy-price]").textContent = state.offer ? formatPrice(state.offer.price, "narrowSymbol") : "";
+      // Signed out there is no status to read a price from, so the page holds the pricing page's, in cents.
+      const list = one("[data-buy-list-price]");
+      list.textContent = formatPrice({ amount: Number(list.getAttribute("data-" + plan)), currency: "eur" });
       one("[data-buy-tax]").textContent = state.offer ? t(state.offer.price.currency === "usd" ? "tax_usd" : "tax_eur") : "";
       all("[data-buy-conditions]").forEach((node) => {
         sentence(node, "buy_conditions", t("buy_withdraw_link"), "withdraw", { href: "withdraw" });

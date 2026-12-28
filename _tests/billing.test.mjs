@@ -157,8 +157,12 @@ describe("words and publishing", () => {
   });
 
   test("no price is written in the site's scripts or these pages", () => {
+    // The one price written: the list price /buy shows a signed-out visitor, who has no status to read it from.
+    // buy.test.mjs holds it to the pricing page's.
+    const listPrice = /<span data-buy-list-price [^>]*>€\d+<\/span>/g;
+    assert.equal((fs.readFileSync(path.join(SITE, "buy.html"), "utf8").match(listPrice) || []).length, 1);
     for (const file of ["billing.js", ...pages, "billing/words.en.json", "billing/words.es.json"]) {
-      assert.doesNotMatch(fs.readFileSync(path.join(SITE, file), "utf8"), /[€$]\s?\d/, file);
+      assert.doesNotMatch(fs.readFileSync(path.join(SITE, file), "utf8").replace(listPrice, ""), /[€$]\s?\d/, file);
     }
   });
 });
