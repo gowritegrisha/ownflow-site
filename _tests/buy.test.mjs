@@ -360,6 +360,107 @@ describe("buy, sales open", { skip }, () => {
     assert.equal(await t.page.js("sessionStorage.getItem('ownflow_buy_src')"), null);
   });
 
+  // What /buy sends once the tick is in and the button pressed.
+  async function paid() {
+    assert.ok(await t.page.until("document.querySelector('[data-buy-continue]')?.checkVisibility()"), "ready to buy");
+    await t.click(BOX);
+    await t.click(GO);
+    assert.ok(await t.page.until("location.host === 'checkout.stripe.test'", 5000));
+    return t.calls("/billing/checkout").at(-1).body;
+  }
+
+  /** A browser with a source-taking server, signed out unless a session is given. */
+  async function asked(options) {
+    await t.fresh(options);
+    t.srv.state.extra = { takes_purchase_source: true };
+  }
+
+  async function getPro(query) {
+    await t.page.open(`${t.base}/pricing?${query}`);
+    const loaded = t.page.next("Page.loadEventFired");
+    await t.click("[data-cta-id=pricing-pro_checkout]");
+    await loaded;
+    assert.ok(await t.page.until("document.body.hasAttribute('data-billing-ready')"));
+  }
+
+  // A provider's sign-in leaves for another origin and comes back with a code, and on the way out the browser stops
+  // listing this site's earlier entries. "localhost" is that other origin: the same server under another name.
+  async function signInElsewhere() {
+    await t.page.js(`location.assign(${JSON.stringify(t.base.replace("127.0.0.1", "localhost") + "/404.html")})`);
+    assert.ok(await t.page.until("location.hostname === 'localhost' && document.readyState === 'complete'"), "left the site");
+    await t.page.js(`location.assign(${JSON.stringify(`${t.base}/buy?code=abc`)})`);
+    assert.ok(await t.page.until("location.hostname === '127.0.0.1' && document.body?.hasAttribute('data-billing-ready')"), "back");
+  }
+
+  for (const [opened, visit] of [
+    ["/buy?src=history_wall", () => t.open("buy?src=history_wall")],
+    ["/pricing?src=history_wall, then Get Pro", () => getPro("src=history_wall")],
+    ["/buy?src=customer_123", () => t.open("buy?src=customer_123")],
+    ["a plain /buy", () => t.open("buy")],
+  ]) {
+    test(`after a sign-in through another origin the link is unknown and nothing is sent: ${opened}`, async () => {
+      await asked();
+      await visit();
+      await signInElsewhere();
+      const body = await paid();
+      assert.ok(!("purchase_source" in body), body.purchase_source);
+    });
+  }
+
+  test("a reload after such a sign-in, with the code gone from the address, sends nothing either", async () => {
+    await asked();
+    await t.open("buy?src=history_wall");
+    await signInElsewhere();
+    const loaded = t.page.next("Page.loadEventFired");
+    await t.page.send("Page.reload");
+    await loaded;
+    const body = await paid();
+    assert.ok(!("purchase_source" in body), body.purchase_source);
+  });
+
+  test("opened from a page of this site with nothing behind it, as in a new tab, sends nothing", async () => {
+    await asked({ session: SESSION });
+    await t.page.send("Page.navigate", { url: `${t.base}/buy`, referrer: `${t.base}/` });
+    const body = await paid();
+    assert.ok(!("purchase_source" in body), body.purchase_source);
+  });
+
+  test("without the Navigation API, what Get Pro's page was opened with is unknown, and nothing is sent", async () => {
+    await asked({ session: SESSION });
+    const { identifier } = await t.page.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: `Object.defineProperty(window, "navigation", { value: undefined })`,
+    });
+    try {
+      await getPro("src=history_wall");
+      const body = await paid();
+      assert.ok(!("purchase_source" in body), body.purchase_source);
+    } finally {
+      await t.page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+    }
+  });
+
+  test("a typed address, and a link on another site with no src, are plain visits: website", async () => {
+    for (const referrer of [undefined, "https://example.com/"]) {
+      await asked({ session: SESSION });
+      await t.page.send("Page.navigate", { url: `${t.base}/buy`, referrer });
+      assert.equal((await paid()).purchase_source, "website", String(referrer));
+    }
+  });
+
+  test("a source that can't be read never stops the payment", async () => {
+    await asked({ session: SESSION });
+    const { identifier } = await t.page.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: `if (window.navigation) window.navigation.entries = () => { throw new Error("no entries"); };`,
+    });
+    try {
+      await getPro("src=history_wall");
+      const body = await paid();
+      assert.ok(!("purchase_source" in body), body.purchase_source);
+    } finally {
+      await t.page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+    }
+  });
+
   test("a return from a different page cannot supply the buy link's src", async () => {
     await t.fresh();
     await t.page.open(`${t.base}/pricing?src=notes_try`);
@@ -369,7 +470,9 @@ describe("buy, sales open", { skip }, () => {
     await t.click(BOX);
     await t.click(GO);
     assert.ok(await t.page.until("location.host === 'checkout.stripe.test'", 5000));
-    assert.equal(t.calls("/billing/checkout").at(-1).body.purchase_source, "website");
+    // Neither pricing's source nor "website": the /buy the sign-in left from is not listed, so nothing is known.
+    const body = t.calls("/billing/checkout").at(-1).body;
+    assert.ok(!("purchase_source" in body), body.purchase_source);
   });
 
   test("pricing keeps both listed and invalid sources out of the buy link", async () => {

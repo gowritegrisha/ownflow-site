@@ -282,17 +282,22 @@
     if (page === "buy") storageSet(window.localStorage, BUY_PLAN_KEY, maxAsked ? "max" : null);
   }
 
-  // Called only when the server takes a source. The original link can be
-  // this page, this page before a sign-in, or the preceding pricing page.
+  // Called only when the server takes a source. The original link can be this
+  // page, this page before a sign-in, or the preceding pricing page. Where it
+  // can no longer be known, nothing is sent: "website" is for a plain visit only.
   function buySource() {
     const here = new URL(location.href);
     if (here.searchParams.has("src")) return sourceOf(here);
+    // A reload, or Back from another site, may follow a sign-in whose code has already left the address.
+    const arrival = performance.getEntriesByType("navigation")[0]?.type;
+    if (arrival === "reload" || arrival === "back_forward") return null;
+    const signedInHere = !!(landing.code || landing.error);
     // A typed or bookmarked visit is independent of the last tab entry.
-    if (!landing.code && !document.referrer) return "website";
+    if (!signedInHere && !document.referrer) return "website";
     const nav = window.navigation;
-    if (!nav?.currentEntry) return "website";
-    const entries = nav.entries();
-    let index = nav.currentEntry.index;
+    const entries = nav?.currentEntry ? nav.entries() : [];
+    const at = nav?.currentEntry ? nav.currentEntry.index : 0;
+    let index = at;
     const previous = (path) => {
       const address = entries[--index]?.url;
       if (!address) return null;
@@ -301,13 +306,18 @@
       return url;
     };
     const buy = here.pathname.replace(/\.html$/, "");
-    if (landing.code) {
+    if (signedInHere) {
+      // A provider's page is another origin, and going through it drops this site's earlier entries.
       const before = previous(buy);
-      if (!before) return "website";
+      if (!before) return null;
       if (before.searchParams.has("src")) return sourceOf(before);
     }
     const pricing = previous(buy.replace(/\/buy$/, "/pricing"));
-    return pricing ? sourceOf(pricing) : "website";
+    if (pricing) return sourceOf(pricing);
+    if (signedInHere) return null;
+    // Opened from a page of this site with no entry behind it (a new tab, or no Navigation API): that page's link
+    // can't be read.
+    return document.referrer.startsWith(here.origin + "/") && at === 0 ? null : "website";
   }
 
   // ---- words and language --------------------------------------------------
@@ -1481,7 +1491,12 @@
       sayKey("buy_opening");
       const currency = state.offer.price.currency;
       try {
-        const source = state.takesSource ? buySource() : null;
+        let source = null;
+        try {
+          if (state.takesSource) source = buySource();
+        } catch (e) {
+          // A source never stops a purchase.
+        }
         const out = await api("POST", "/billing/checkout", {
           plan_id: plan,
           currency: currency,
