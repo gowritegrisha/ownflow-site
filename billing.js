@@ -17,7 +17,8 @@
  * - The words a buyer reads come from billing/words.en.json and
  *   words.es.json. A file that doesn't load gives way to the other language's;
  *   with neither, the text in the HTML stays and /buy sells nothing. Every
- *   price comes from the server.
+ *   price comes from the server, except the list price /buy shows a signed-out
+ *   visitor, which buy.html holds.
  * - sales_open is the site's switch. While it is false no page starts a
  *   payment. The server has its own switch and refuses a checkout without it.
  *   /pricing loads this script for the switch alone: with it on, "Get Pro"

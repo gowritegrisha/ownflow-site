@@ -683,6 +683,10 @@
 .analytics-banner details {
   border: 0;
 }
+.analytics-banner details p {
+  padding: 0;
+  color: inherit;
+}
 .analytics-banner summary {
   display: inline-flex;
   align-items: center;

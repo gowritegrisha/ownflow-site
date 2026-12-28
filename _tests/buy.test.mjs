@@ -130,14 +130,25 @@ describe("buy, sales open", { skip }, () => {
     const [, pro, max] = read("buy.html").match(/data-pro="(\d+)" data-max="(\d+)"/);
     const listed = [...read("pricing.html").matchAll(/<p class="pr"><small data-u>€<\/small>(\d+)/g)].map((m) => Number(m[1]) * 100);
     assert.deepEqual([0, Number(pro), Number(max)], listed.slice(0, 3));
+    // The figure typed inside the span, which stands until the script writes its own, is the same one.
+    assert.equal(Number(read("buy.html").match(/data-buy-list-price [^>]*>€(\d+)</)[1]) * 100, Number(pro));
   });
 
-  test("above the box, who it sells to, in both languages", async () => {
+  test("who it sells to, before sign-in and above the box, in both languages", async () => {
+    // Each state has its own line: it has to be the one on screen, and stand above what a buyer does next.
+    const stands = (view, next) => t.page.js(`(() => {
+      const line = document.querySelector("[data-buy-view=${view}] [data-word=buy_where]");
+      return line.checkVisibility() && line.getBoundingClientRect().bottom <= document.querySelector("${next}").getBoundingClientRect().top;
+    })()`);
     for (const [language, lang] of [["en-GB", "en"], ["es-ES", "es"]]) {
+      await t.fresh({ language });
+      await t.open("buy");
+      await t.sees(word("buy_signed_out_lead", {}, lang));
+      assert.equal(await t.text("[data-buy-view=signed_out] [data-word=buy_where]"), word("buy_where", {}, lang));
+      assert.equal(await stands("signed_out", "[data-signin]"), true, `${lang} signed out`);
       await ready({ language });
-      await t.sees(word("buy_where", {}, lang));
-      const above = await t.page.js("document.querySelector('[data-word=buy_where]').getBoundingClientRect().bottom <= document.querySelector('.agree').getBoundingClientRect().top");
-      assert.equal(above, true, lang);
+      assert.equal(await t.text("[data-buy-view=ready] [data-word=buy_where]"), word("buy_where", {}, lang));
+      assert.equal(await stands("ready", ".agree"), true, `${lang} signed in`);
     }
   });
 
