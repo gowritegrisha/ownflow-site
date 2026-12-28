@@ -674,6 +674,30 @@
 .analytics-banner p {
   margin: 0 0 0.75rem;
 }
+.analytics-banner b {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+}
+.analytics-banner summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control, 2.75rem);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+.analytics-banner details[open] summary {
+  display: none;
+}
+/* Opened on a phone, the floating box keeps to part of the window and scrolls. */
+@media (max-width: 30rem) {
+  .analytics-banner:not(.analytics-banner-inline) details[open] {
+    max-height: 40vh;
+    overflow: auto;
+  }
+}
 .analytics-banner a,
 .analytics-banner a:visited {
   color: inherit;
@@ -924,21 +948,15 @@
     const more = worded("a", "privacy");
     more.href = SITE_ROOT + "privacy#site-analytics";
     more.setAttribute("data-cta-id", pageName() + "-banner_privacy");
-    if (ownLook()) {
-      // The first view is the question and what is sent; "More" opens the rest.
-      text.append(worded("span", "what"));
-      const details = document.createElement("details");
-      const summary = worded("summary", "more");
-      summary.setAttribute("data-cta-id", pageName() + "-banner_more");
-      const rest = document.createElement("p");
-      rest.append(worded("span", "keeps"), more);
-      details.append(summary, rest);
-      banner.append(worded("b", "question"), text, details);
-    } else {
-      // One run of text; the spaces are those between its three parts.
-      text.append(worded("span", "question"), " ", worded("span", "what"), " ", worded("span", "keeps"), more);
-      banner.appendChild(text);
-    }
+    // The first view is the question and what is sent; "More" opens the rest.
+    text.append(worded("span", "what"));
+    const details = document.createElement("details");
+    const summary = worded("summary", "more");
+    summary.setAttribute("data-cta-id", pageName() + "-banner_more");
+    const rest = document.createElement("p");
+    rest.append(worded("span", "keeps"), more);
+    details.append(summary, rest);
+    banner.append(worded("b", "question"), text, details);
 
     if (current) banner.appendChild(worded("p", current === "granted" ? "allowed" : "denied"));
 

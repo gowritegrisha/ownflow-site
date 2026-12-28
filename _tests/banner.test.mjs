@@ -273,18 +273,17 @@ describe("the analytics question covers no button or field", { skip }, () => {
     }
   });
   /** What the box should say in `lang`; `now` is the line of a box asked again. */
-  // /account and /billing/done are in the split shape, with "More"; /buy and /withdraw say it all at once.
-  const expected = (lang, now = "", split = false) => {
+  // Every page asks in two layers: the question and what is sent, then the rest under "More". The words are the same.
+  const expected = (lang, now = "") => {
     const { text, privacy, more, allow, deny, footer, region } = WORDS[lang];
-    return { footer, footerLang: lang, lang, region, privacy, text, now, more: split ? more : null, allow, deny };
+    return { footer, footerLang: lang, lang, region, privacy, text, now, more, allow, deny };
   };
 
   /** The page's words arrive after its scripts run, so the box is waited for. */
   async function says(lang, now, label) {
     await t.page.until(`document.querySelector("[data-analytics-banner]")?.lang === ${JSON.stringify(lang)}`);
     const { href, ...said } = await t.page.js(SAID);
-    const split = await t.page.js("document.documentElement.hasAttribute('data-pages')");
-    assert.deepEqual(said, expected(lang, now, split), label);
+    assert.deepEqual(said, expected(lang, now), label);
     assert.match(href, /privacy#site-analytics$/, label);
   }
 
