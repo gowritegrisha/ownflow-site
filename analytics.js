@@ -679,10 +679,15 @@
   margin-bottom: 0.25rem;
   font-weight: 600;
 }
+/* The home and pricing pages style their own details and summary; the box keeps to its own. */
+.analytics-banner details {
+  border: 0;
+}
 .analytics-banner summary {
   display: inline-flex;
   align-items: center;
   min-height: var(--control, 2.75rem);
+  font-size: inherit;
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 0.18em;

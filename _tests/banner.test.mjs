@@ -287,6 +287,20 @@ describe("the analytics question covers no button or field", { skip }, () => {
     assert.match(href, /privacy#site-analytics$/, label);
   }
 
+  // Both pages style their own questions and answers with bare details and summary rules.
+  test("on /index and /pricing, the page's own fold styles stay out of the box", async () => {
+    for (const name of ["index.html", "pricing.html"]) {
+      await t.fresh();
+      await t.page.open(`${t.base}/${name}`);
+      assert.ok(await t.page.until("document.querySelector('[data-analytics-banner] summary')"), name);
+      const look = await t.page.js(`(() => {
+        const box = document.querySelector("[data-analytics-banner]"), fold = getComputedStyle(box.querySelector("details"));
+        return [fold.borderTopWidth, fold.borderBottomWidth, getComputedStyle(box.querySelector("summary")).fontSize, getComputedStyle(box).fontSize];
+      })()`);
+      assert.deepEqual(look, ["0px", "0px", look[3], look[3]], name);
+    }
+  });
+
   test("in Spanish, the box and the footer's button say the accepted words", async () => {
     for (const [name, session] of PAGES) {
       await t.fresh({ session, language: "es-ES" });
