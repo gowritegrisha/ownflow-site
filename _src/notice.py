@@ -24,7 +24,7 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGES = ("privacy.html", "notice.html", "dpa.html")
-RENDERER = "publish-2026-12-23.3"
+RENDERER = "publish-2026-12-26.2"
 EMAIL = "support@ownflow.ai"
 
 # The section ids of the privacy page, by heading. A new heading has to be added here and to its table of contents.
@@ -33,6 +33,7 @@ PRIVACY_IDS = {
     "Who is responsible": "responsible",
     "Text that goes to an AI provider": "ai-provider",
     "What an account is used for": "purpose",
+    "Connected apps": "connected-apps",
     "What stays on your Mac": "where",
     "Who receives data": "processors",
     "How long Ownflow keeps it": "retention",
@@ -62,7 +63,7 @@ class Links:
             href = name + (f"#{anchor}" if anchor else "")
             slot = f"{name}_{anchor}_link" if anchor else f"{name}_link"
         else:
-            name = "amazon" if text == "Amazon Web Services" else text.lower()
+            name = {"Amazon Web Services": "amazon", "Google API Services User Data Policy": "google_api_policy"}.get(text) or text.lower()
             slot = f"processor_{name}"
         return f'<a href="{href}" data-cta-id="{self.cta(slot)}">{text}</a>'
 
