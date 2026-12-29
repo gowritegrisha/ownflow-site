@@ -129,10 +129,49 @@ describe("the emailed code with a site key set", { skip }, () => {
     await t.click("[data-signin] button[type=submit]");
   }
 
+  /** The person's first touch of the email field, which starts the check. */
+  async function touch() {
+    // headless Chrome has no system focus, and without it focus() fires no event
+    await t.page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+    await t.page.js("document.querySelector('#signin-email').focus()");
+    assert.ok(await t.page.until("window.__ts?.rendered.length > 0"), "a widget");
+  }
+
+  test("the check starts with the email field, not with the page or the Google button", async () => {
+    await t.fresh();
+    await t.open("account");
+    await t.page.wait(300);
+    assert.equal(await t.page.js("window.__ts?.rendered.length ?? 0"), 0, "none on the page as it opens");
+    await t.click("[data-action=sign_in_google]");
+    assert.ok(await t.page.until("window.__sb && window.__sb.calls.some((c) => c[0] === 'signInWithOAuth')"));
+    assert.equal(await t.page.js("window.__ts?.rendered.length ?? 0"), 0, "none for Google");
+  });
+
+  test("the newest answer goes with the request, and one that ran out does not", async () => {
+    await t.fresh();
+    await t.open("account");
+    await touch();
+    await t.page.wait(200);
+    await t.page.js("window.__ts.options[0].callback('captcha-renewed')");
+    await ask("limit@example.com");
+    await t.sees(word("err_too_many_emails"));
+    assert.deepEqual(await sent(), ["captcha-renewed"]);
+    // the widget after a refusal is a new one; its answer runs out, and the request waits for the next
+    assert.ok(await t.page.until("window.__ts.options.length > 1"), "a new widget");
+    await t.page.wait(200);
+    await t.page.js("window.__ts.options.at(-1)['expired-callback']()");
+    await ask("name@example.com");
+    await t.page.wait(300);
+    assert.equal((await sent()).length, 1, "nothing sent while there is no answer");
+    await t.page.js("window.__ts.options.at(-1).callback('captcha-after')");
+    assert.ok(await t.page.until("document.querySelector('#signin-code')"));
+    assert.deepEqual((await sent()).at(-1), "captcha-after");
+  });
+
   test("each request carries a fresh CAPTCHA answer", async () => {
     await t.fresh();
     await t.open("account");
-    assert.ok(await t.page.until("window.__ts?.rendered.length > 0"), "a widget");
+    await touch();
     await ask("limit@example.com");
     await t.sees(word("err_too_many_emails"));
     await ask("name@example.com");

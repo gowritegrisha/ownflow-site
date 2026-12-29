@@ -557,19 +557,25 @@
   }
 
   /**
-   * One widget in `node`. `token()` resolves with the answer, or rejects when
-   * none comes. An answer is good for one request.
+   * One widget in `node`. `token()` resolves with the newest answer, or rejects
+   * when none comes. An answer is good for one request and for a few minutes;
+   * the widget renews it, so the newest one is kept.
    */
   function captchaIn(node) {
     let widget = null;
     let gone = false;
-    let settle;
-    let refuse;
-    const answer = new Promise((resolve, reject) => {
-      settle = resolve;
-      refuse = reject;
-    });
-    answer.catch(() => {});
+    let newest = "";
+    let failed = null;
+    let waiting = [];
+    const settle = (answer) => {
+      newest = answer;
+      failed = null;
+      waiting.splice(0).forEach((next) => next.resolve(answer));
+    };
+    const refuse = (error) => {
+      failed = error;
+      waiting.splice(0).forEach((next) => next.reject(error));
+    };
     loadTurnstile().then((turnstile) => {
       if (gone) return;
       widget = turnstile.render(node, {
@@ -578,6 +584,9 @@
         language: lang,
         "response-field": false,
         callback: settle,
+        "expired-callback": () => {
+          newest = "";
+        },
         "error-callback": () => {
           refuse(new BillingError("sign_in_unavailable"));
           return true;
@@ -585,7 +594,12 @@
       });
     }, refuse);
     return {
-      token: () => Promise.race([answer, wait(REQUEST_TIMEOUT_MS).then(() => Promise.reject(new BillingError("sign_in_unavailable")))]),
+      token() {
+        if (newest) return Promise.resolve(newest);
+        if (failed) return Promise.reject(failed);
+        const next = new Promise((resolve, reject) => waiting.push({ resolve: resolve, reject: reject }));
+        return Promise.race([next, wait(REQUEST_TIMEOUT_MS).then(() => Promise.reject(new BillingError("sign_in_unavailable")))]);
+      },
       remove() {
         gone = true;
         if (widget !== null) window.turnstile.remove(widget);
@@ -702,10 +716,15 @@
         const send = el("button", { type: "submit", class: "btn btn-secondary", "data-cta-id": ctaId("send_code"), text: t("sign_in_send_code") });
         const check = config.turnstile_site_key ? el("div", { "data-captcha": "" }) : null;
         [label, input].concat(error, check || [], [el("p", {}, [send])]).forEach((node) => form.appendChild(node));
-        // Not before the box is shown: a widget in a hidden box would wait for nobody.
-        if (check) captcha = captchaIn(check);
+        // The check starts with the first use of the field, as in the apps, so a visitor who signs in with Google is
+        // not checked. Not before the box is shown: a widget in a hidden box would wait for nobody.
+        const startCheck = () => {
+          if (check && !captcha) captcha = captchaIn(check);
+        };
+        input.addEventListener("focus", startCheck);
         form.addEventListener("submit", (event) => {
           event.preventDefault();
+          startCheck();
           sendCode(input.value.trim(), send);
         });
       } else {
