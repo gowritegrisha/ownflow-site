@@ -1,0 +1,129 @@
+/* /account as drawn: one column on the night sky, on top of pages.css. The sizes are those of the drawings at 390 px. */
+
+body.account {
+  color: #fff;
+  background:
+    radial-gradient(72% 28.8% at 100% 125%, #efd9d6 0, #d8abb7 32%, #a9708fb3 62%, #6f528b00 100%),
+    linear-gradient(#0a0f1f 0, #111a3d 28%, #2f3575 59%, #514581 80%, #765384 100%) #0a0f1f;
+}
+.account .page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
+}
+/* The strands, edge to edge along the foot of the page. */
+.account .page::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 85px;
+  background: url(waves.svg) 0 0 / 100% 100% no-repeat;
+  pointer-events: none;
+}
+
+/* header: the lockup and one link */
+.account .site-header { position: static; padding-top: 10px; }
+.account .site-header .w { width: min(1312px, 100% - clamp(40px, 6vw, 128px)); }
+.account .site-header .way { justify-content: flex-end; min-width: 44px; min-height: 44px; font-size: 16px; font-weight: 550; letter-spacing: -.018em; }
+
+/* the column */
+.account main { flex: 1; width: min(320px, 100% - 40px); margin-inline: auto; padding-bottom: 40px; text-align: center; overflow-wrap: anywhere; }
+.account main h1 { margin-top: 32px; font-size: min(37px, 9.5vw); font-weight: 600; letter-spacing: -.043em; line-height: 1.05; }
+.account [data-signin] h1 { margin-top: 40px; }
+.account main h1:focus { outline: none; }
+.account main h1:focus-visible { outline: 3px solid #f6cf93; }
+.account .lead { margin-top: 8px; color: #dce0f2; font-size: 17px; line-height: 1.35; letter-spacing: -.018em; text-wrap: balance; }
+.account .lead strong { display: block; color: #fff; font-weight: 550; }
+
+/* one white button, one outlined */
+.account main .btn { display: flex; width: 100%; min-height: 52px; padding: 8px 20px; border-radius: 26px; background: #fff; color: #12151f; font-size: 17px; letter-spacing: -.018em; }
+.account main .btn.o { background: none; color: #fff; box-shadow: inset 0 0 0 1.5px #ffffff8c; }
+.account main .phn { display: none; }
+
+/* Google's button: 40 px to see, 48 px to press */
+.account .provider { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 48px; margin-top: 46px; padding: 0 12px;
+  border: solid transparent; border-width: 4px 0; border-radius: 20px / 24px; background: #fff padding-box; box-shadow: inset 0 0 0 1px #747775; color: #1f1f1f;
+  font: 500 14px/20px "Google Sans", Roboto, -apple-system, system-ui, sans-serif; }
+.account .provider[aria-disabled] { opacity: .55; }
+.account .in-app { margin-top: 46px; font-size: 17px; line-height: 1.4; text-wrap: balance; }
+
+.account .or { display: flex; align-items: center; gap: 18px; margin-top: 18px; color: #dce0f2; font-size: 14px; line-height: 20px; }
+.account .or::before, .account .or::after { content: ""; flex: 1; height: 1px; background: #ffffff3b; }
+
+/* the fields */
+.account .pay-form label { display: block; margin-top: 16px; text-align: left; font-size: 15px; font-weight: 500; letter-spacing: -.013em; }
+.account input { width: 100%; min-width: 0; height: 52px; margin-top: 7px; padding: 0 18px; border: 1px solid #a4accf; border-radius: 26px; background: #0a0f1f55; color: #fff; font: inherit; font-size: 16px; }
+.account input::placeholder { color: #dce0f2; opacity: 1; }
+/* The gold ring lies on the field's own edge, not around it. */
+.account input:focus-visible { outline-width: 2px; outline-offset: -1px; }
+.account input[aria-invalid=true] { border-color: #ffcdbe; }
+.account input:-webkit-autofill { -webkit-text-fill-color: #fff; box-shadow: 0 0 0 100px #1a2046 inset; caret-color: #fff; }
+.account .pay-form p:last-child { margin-top: 12px; }
+.account .field-error { margin-top: 11px; color: #ffded1; font-size: 15px; font-weight: 500; line-height: 1.4; }
+.account [data-captcha] { display: flex; justify-content: center; line-height: 0; }
+
+/* the code */
+.account .code-form { display: grid; justify-items: center; margin-top: 31px; }
+.account .code { height: 58px; margin: 0; padding: 0 0 0 .25em; border-radius: 16px; text-align: center; font-size: min(1.5rem, 7.5vw); font-weight: 550; letter-spacing: .25em; font-variant-numeric: tabular-nums; }
+.account .code:focus { border-color: #f6cf93; }
+.account .code-form .btn { margin-top: 20px; }
+.account .plain { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin-top: 18px; font-size: 16px; font-weight: 550; letter-spacing: -.018em; }
+.account .plain.soft { margin-top: 6px; color: #dce0f2; font-weight: 500; }
+.account .code-form > .btn + .plain.soft { margin-top: 18px; }
+
+/* the Mac */
+.account .mac-open { margin-top: 22px; color: #dce0f2; font-size: 16px; line-height: 1.35; }
+.account .mac-address { margin-top: 3px; font-size: min(23px, 7vw); font-weight: 570; letter-spacing: -.033em; line-height: 1.3; }
+.account .mac-how { margin-top: 5px; color: #dce0f2; font-size: 16px; line-height: 1.35; }
+.account .mac-link { margin-top: 20px; }
+.account [data-signin] .mac-link { margin-top: 12px; }
+.account .mac-status:not(:empty) { margin-top: 10px; color: #dce0f2; font-size: 15px; }
+
+/* the plan: what Free includes, or what billing shows for a paid one */
+.account .plan-box { margin-top: 38px; padding-top: 28px; border-top: 1px solid #ffffff3b; text-align: left; }
+.account .plan-box:empty { display: none; }
+.account .plan-box, .account .withdrawal { font-size: 16px; line-height: 1.5; }
+.account .plan-box > * + * { margin-top: 14px; }
+.account .plan-name { display: flex; align-items: center; gap: 9px; font-size: 26px; font-weight: 600; letter-spacing: -.038em; line-height: 1.2; }
+.account .plan-name svg { flex: none; }
+.account .plan-box > .included { margin-top: 9px; }
+.account .included div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 14px; min-height: 39px; font-size: 15px; letter-spacing: -.02em; }
+.account .included dt { font-weight: 440; }
+.account .included dd { flex: 1; text-align: right; font-weight: 570; }
+.account .plan-box > .plan-actions { display: grid; gap: 10px; margin-top: 20px; padding: 0; }
+.account .plan-actions:first-child { margin-top: 0; }
+.account .plan-alert { color: #ffded1; font-weight: 600; }
+.account .fine { color: #dce0f2; font-size: 14px; line-height: 1.5; }
+.account .fine a { white-space: nowrap; }
+.account [data-portal-line] { margin-top: 14px; text-align: left; }
+.account .small-heading { margin-top: 28px; color: #dce0f2; font-size: 15px; font-weight: 600; letter-spacing: 0; text-align: left; }
+.account .withdrawal { margin-top: 8px; text-align: left; }
+.account .withdrawal > * + * { margin-top: 12px; }
+
+.account .billing-message { margin-top: 16px; font-size: 16px; line-height: 1.45; }
+
+/* footer: the drawn row, then the legal links */
+.account .site-footer { position: relative; z-index: 1; padding: 0 20px 70px; border: 0; background: none; color: #fff; font-size: 14px; font-weight: 500; letter-spacing: -.02em; }
+.account .site-footer nav { display: flex; flex-direction: column; align-items: center; }
+.account .foot-row, .account .site-footer .foot-legal { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 20px; }
+.account .site-footer a, .account .site-footer summary { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+.account .site-footer .foot-legal { color: #dce0f2; font-size: 13px; font-weight: 450; }
+.account .lang-menu { position: relative; }
+.account .lang-menu summary { gap: 6px; }
+.account .lang-menu [data-lang-switch] { position: absolute; z-index: 5; right: 0; bottom: 100%; display: grid; min-width: 150px; padding: 6px; border-radius: 16px; background: #17181c; box-shadow: inset 0 0 0 1px #ffffff29, 0 20px 50px -14px #000000b3; }
+.account .lang-menu [data-lang] { min-height: 44px; padding: 0 14px; border-radius: 11px; text-align: left; }
+.account .lang-menu [aria-pressed=true] { background: #ffffff1f; font-weight: 600; }
+
+@media (max-width: 600px) {
+  .account main .mac { display: none; }
+  .account main .phn { display: flex; }
+}
+/* The four of the drawn row stay on one line at 320 px, in Spanish too. */
+@media (max-width: 360px) {
+  .account .foot-row { column-gap: 10px; }
+}
+@media (forced-colors: active) {
+  .account .page::after { display: none; }
+}

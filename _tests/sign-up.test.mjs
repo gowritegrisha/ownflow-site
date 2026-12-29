@@ -65,7 +65,7 @@ describe("the emailed code, while it creates no account", { skip }, () => {
         await t.sees(NO_ACCOUNT[lang]);
         assert.deepEqual(await asked(t), [false]);
         assert.equal(await t.page.js("!!document.querySelector('#signin-code')"), false);
-        assert.equal(await t.text("[data-action=sign_in_google]"), word("sign_in_google", {}, lang));
+        assert.equal(await t.text("[data-action=sign_in_google]"), word(name === "account" ? "continue_google" : "sign_in_google", {}, lang));
         await t.click("[data-action=sign_in_google]");
         assert.ok(await t.page.until("window.__sb.calls.some((c) => c[0] === 'signInWithOAuth' && c[1].provider === 'google')"));
         assert.deepEqual(t.page.problems, []);
@@ -77,7 +77,8 @@ describe("the emailed code, while it creates no account", { skip }, () => {
       assert.ok(await codeField(t), await t.text("main"));
       assert.deepEqual(await asked(t), [false]);
       await enterCode(t, CODE);
-      await t.click(SEND);
+      // /account sends a whole code by itself.
+      if (name !== "account") await t.click(SEND);
       await t.sees(SIGNED_IN[name]);
       assert.deepEqual(t.page.problems, []);
     });
@@ -86,7 +87,8 @@ describe("the emailed code, while it creates no account", { skip }, () => {
   test("the code field takes all ten digits", async () => {
     await askForCode(t, "account", "name@example.com");
     assert.ok(await codeField(t), await t.text("main"));
-    await enterCode(t, CODE);
+    // Digit by digit, as typed: a whole code at once would be sent and the field gone.
+    for (const digit of CODE) await enterCode(t, digit);
     assert.equal(await t.page.js("document.querySelector('#signin-code').value"), CODE);
   });
 });
@@ -95,6 +97,12 @@ describe("the emailed code, with the switch turned for Mac 0.11.0", { skip }, ()
   let t;
   before(async () => (t = await setup({ codeSignUpOpen: true })));
   after(async () => t?.close());
+
+  test("/account#sign-up offers the code too", async () => {
+    await t.fresh();
+    await t.open("account#sign-up");
+    assert.equal(await t.visible("#signin-email"), true);
+  });
 
   for (const name of PAGES) {
     test(`/${name}: an address with no account gets a code, as before`, async () => {
