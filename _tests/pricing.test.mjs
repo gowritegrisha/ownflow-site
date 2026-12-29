@@ -173,7 +173,7 @@ describe("the pricing page's files", () => {
       ["AI notes for your calls", "3 calls, then 1 a day", "Every call", "Every call"],
       ["Next steps and a follow-up draft", "3 calls", "Every call", "Every call"],
       ["Rewrite any text", "10 to try", "Yes", "Yes"],
-      ["Your calls in Claude, ChatGPT or Cursor", "Notes, 30 days", "All calls", "All calls"],
+      ["Your calls in Claude, ChatGPT or Cursor", "No", "All cloud calls", "All cloud calls"],
       ["Cloud calls with live words", "No", "6 hours a month", "20 hours a month"],
       ["Cleaned-up dictation, help on a cloud call", "No", "Yes", "Yes"],
     ]);
