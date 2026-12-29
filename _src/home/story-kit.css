@@ -2,8 +2,9 @@
    and the three cards the sentence turns into */
 :host{--ink:#17181c;--on:#fff;--soft:#e4e2f2;--jade:#7ce0ad;--gold:#f6cf93;--sf:-apple-system,"SF Pro Text",system-ui,sans-serif;--go:cubic-bezier(.32,.72,0,1);--sp:cubic-bezier(.3,1.36,.5,1)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}button{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0;cursor:pointer;touch-action:manipulation}h1,p{margin:0}svg{display:block;flex:none}button:focus-visible{outline:3px solid #fff;outline-offset:2px}
-/* The three people (a0, a1, a2): their colours, and the one place for their photos. A photo is a round crop laid over
-   the initial, in the call and in the transcript; while it is none the initial shows. A photo is only cropped and resized */
+/* The three people (a0, a1, a2): their colours, and how their photos show. A photo is a round crop laid over the initial,
+   in the call and in the transcript; while it is none the initial shows. A story names its photos in its own :host.
+   A photo is only cropped and resized */
 :host{--photo-a0:none;--photo-a1:none;--photo-a2:none}
 .a0{background:#f1c9d1;--photo:var(--photo-a0)}.a1{background:#c9d6f2;--photo:var(--photo-a1)}.a2{--photo:var(--photo-a2)}
 .ln .av,.was .av{position:relative}.fc b:after,.ln .av:after,.was .av:after{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--photo) center/cover}
