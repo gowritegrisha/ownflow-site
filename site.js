@@ -13,19 +13,6 @@
   openQuestion();
 })();
 
-// /account turns a ring until billing.js draws a first screen. A billing.js that does not load would leave it turning
-// for ever, so that ends the wait too: the page stays with its header and footer.
-(function () {
-  var ring = document.querySelector("[data-loading-ring]");
-  if (!ring) return;
-  // A load error does not bubble, so it is caught on the way down. billing.js stands after this script.
-  document.addEventListener("error", function (event) {
-    if (!(event.target instanceof HTMLScriptElement) || event.target.getAttribute("src") !== "billing.js") return;
-    ring.hidden = true;
-    ring.closest("main").removeAttribute("aria-busy");
-  }, true);
-})();
-
 (function () {
   var menu = document.querySelector(".nav-menu");
   if (!menu) return;

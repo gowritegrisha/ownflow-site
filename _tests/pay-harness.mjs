@@ -171,6 +171,8 @@ function freshState() {
     /** "METHOD /route" → { status, code, message } or "down". */
     fail: {},
     delay: 0,
+    /** "METHOD /route" → ms, for a route that is late on its own. */
+    routeDelay: {},
     /** How late the sign-in library comes. */
     libraryDelay: 0,
     withdrawals: new Set(),
@@ -275,7 +277,8 @@ export async function setup({ salesOpen = true, words = null, banner = false, ca
           return;
         }
         const out = answer(srv.state, req.method, route, auth, body);
-        setTimeout(() => res.writeHead(out.status, { "content-type": "application/json" }).end(JSON.stringify(out.body)), srv.state.delay);
+        const late = srv.state.routeDelay[`${req.method} ${route}`] ?? srv.state.delay;
+        setTimeout(() => res.writeHead(out.status, { "content-type": "application/json" }).end(JSON.stringify(out.body)), late);
         return;
       }
       let file = path.join(root, decodeURIComponent(url.pathname).replace(/^\/+/, "") || "index.html");

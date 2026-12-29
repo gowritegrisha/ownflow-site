@@ -37,11 +37,14 @@ body.account {
 .account .lead { margin-top: 8px; color: #dce0f2; font-size: 17px; line-height: 1.35; letter-spacing: -.018em; text-wrap: balance; }
 .account .lead strong { display: block; color: #fff; font-weight: 550; }
 
-/* Until the first screen: a ring in the middle of main, shown after a second so that the usual load never flashes it.
-   It goes when either section shows. */
+/* While there is nothing to show, main is busy and a ring stands in its middle, shown after a second so that the usual
+   load never flashes it. */
 .account [data-loading-ring] { position: absolute; inset: 0; width: 28px; height: 28px; margin: auto; border: 3px solid #ffffff40; border-top-color: #fff; border-radius: 50%;
   visibility: hidden; animation: loading-ring-show 0s 1s forwards, loading-ring-turn 1s linear infinite; }
-.account main > section:not([hidden]) ~ [data-loading-ring] { display: none; }
+.account main:not([aria-busy]) > [data-loading-ring] { display: none; }
+/* A billing.js still cached from before the ring leaves main busy: what it draws hides the ring all the same. */
+.account main > [data-account-signed-out]:not([hidden]) ~ [data-loading-ring] { display: none; }
+.account main > [data-account-signed-in]:has([data-account-body]:not([hidden])) ~ [data-loading-ring] { display: none; }
 @keyframes loading-ring-show { to { visibility: visible; } }
 @keyframes loading-ring-turn { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) {

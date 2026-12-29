@@ -548,6 +548,10 @@ describe("/account as drawn", { skip }, () => {
   before(async () => {
     t = await setup();
     agent = await t.page.js("navigator.userAgent");
+    // With its cache on, Chrome makes a request wait for one to the same address that the server still holds, so a
+    // library held back in one test would hold it back in the next.
+    await t.page.send("Network.enable");
+    await t.page.send("Network.setCacheDisabled", { cacheDisabled: true });
   });
   after(async () => t?.close());
 
@@ -942,6 +946,7 @@ describe("/account as drawn", { skip }, () => {
       assert.equal(await t.page.js("document.querySelector('main').innerText.trim()"), "");
       assert.equal(await t.page.js("document.querySelector('[data-loading-ring]').getAttribute('aria-hidden')"), "true");
       assert.equal(await t.page.js("document.activeElement === document.body"), true);
+      assert.equal(await t.page.js("!!document.querySelector('[role=status] [data-account-loading][hidden]')"), true, "a status box, silent");
       const ring = await t.page.js(`(() => {
         const node = document.querySelector("[data-loading-ring]");
         const style = getComputedStyle(node);
@@ -975,18 +980,86 @@ describe("/account as drawn", { skip }, () => {
     assert.equal(await ringAt(1000), "shown");
   });
 
-  test("the first screen takes the ring away and main is busy no longer", async () => {
-    await signedOut();
-    assert.deepEqual([await ringState(), await busy()], ["gone", null], "signed out");
+  /** What a screen reader is told: the words of every status on the page. */
+  const said = () =>
+    t.page.js("[...document.querySelectorAll('[role=status]')].filter((n) => n.checkVisibility()).map((n) => n.innerText).filter(Boolean)");
+  /** Waits for the result, then reads the ring, main's busy state and whether the loading words are still said. */
+  async function result() {
+    assert.ok(await t.page.until("!document.querySelector('main').hasAttribute('aria-busy')", 10000), await t.text("main"));
+    return [await ringState(), await busy(), await t.visible("[data-account-loading]")];
+  }
+  const OVER = ["gone", null, false];
+  const sectionOpen = () => t.page.until("document.querySelector('[data-way=log_out]').checkVisibility()", 10000);
 
-    // Signed in, the first screen is "Loading your plan…", while admission is on its way. It is said once.
+  test("signed out, the first screen takes the ring away and main is busy no longer", async () => {
+    await signedOut();
+    assert.deepEqual([await ringState(), await busy(), await said()], ["gone", null, []]);
+  });
+
+  test("signed in, the ring waits on through Loading your plan, and its second is not counted again", async () => {
     await t.fresh({ width: 390, session: GOOGLE });
-    t.srv.state.delay = 5000;
+    t.srv.state.libraryDelay = 2000;
+    t.srv.state.routeDelay = { "POST /auth/admit": 4000 };
+    await t.page.send("Page.navigate", { url: `${t.base}/account` });
+    assert.ok(await t.page.until("location.pathname === '/account' && document.body?.hasAttribute('data-billing-ready')"), "billing.js runs");
+    assert.deepEqual(await said(), [], "nothing to say before the sign-in is read");
+    // The animation that counts the second, from the start of the page.
+    await t.page.js("window.__show = document.querySelector('[data-loading-ring]').getAnimations().find((a) => a.animationName === 'loading-ring-show')");
+    assert.ok(await sectionOpen(), "the signed-in section");
+    assert.notEqual(await ringState(), "gone");
+    assert.equal(await busy(), "true");
+    assert.equal(await t.page.js("document.querySelector('[data-loading-ring]').getAnimations().includes(window.__show)"), true, "the same second");
+    // The words: said from outside the busy main, and not to be seen.
+    assert.deepEqual(await said(), [word("account_loading")]);
+    assert.equal(await t.page.js("!!document.querySelector('[data-account-loading]').closest('main')"), false);
+    assert.deepEqual(await t.page.js("(() => { const box = document.querySelector('[data-account-loading]').parentElement.getBoundingClientRect(); return [box.width, box.height]; })()"), [1, 1]);
+    assert.equal(await t.page.js("document.querySelector('main').innerText.trim()"), "");
+    assert.deepEqual(await result(), OVER);
+    assert.equal(await h1(), word("account_title"));
+  });
+
+  test("sign-ups full: admission alone shows nothing, so the ring waits for the billing status", async () => {
+    await t.fresh({ width: 390, session: GOOGLE });
+    t.srv.state.fail["POST /auth/admit"] = { status: 409, code: "beta_full" };
+    t.srv.state.routeDelay = { "GET /billing/status": 4000 };
     await t.open("account");
-    assert.ok(await t.page.until("document.querySelector('[data-account-loading]').checkVisibility()"), await t.text("main"));
-    assert.deepEqual([await ringState(), await busy()], ["gone", null], "signed in");
-    const said = await t.page.js("[...document.querySelectorAll('[role=status]')].filter((n) => n.checkVisibility()).map((n) => n.innerText)");
-    assert.deepEqual(said, [word("account_loading")]);
+    for (let i = 0; i < 80 && !t.calls("/billing/status").length; i += 1) await t.page.wait(50);
+    assert.equal(t.calls("/billing/status").length, 1);
+    assert.notEqual(await ringState(), "gone");
+    assert.equal(await busy(), "true");
+    assert.deepEqual(await said(), [word("account_loading")]);
+    assert.deepEqual(await result(), OVER);
+    assert.equal(await h1(), word("signups_full"));
+  });
+
+  test("every admission outcome and error ends the wait: ring and busy go together", async () => {
+    for (const [name, fail] of [
+      ["no answer", { "POST /auth/admit": "down" }],
+      ["a server error", { "POST /auth/admit": { status: 500, code: "internal" } }],
+      ["disabled", { "POST /auth/admit": { status: 403, code: "account_disabled" } }],
+      ["not invited", { "POST /auth/admit": { status: 403, code: "beta_not_invited" } }],
+      ["an expired sign-in", { "POST /auth/admit": { status: 401, code: "unauthorized" } }],
+      ["no billing status", { "GET /billing/status": "down" }],
+      ["paused, no billing status", { "POST /auth/admit": { status: 403, code: "admission_paused" }, "GET /billing/status": "down" }],
+    ]) {
+      await t.fresh({ width: 390, session: GOOGLE });
+      Object.assign(t.srv.state.fail, fail);
+      await t.open("account");
+      assert.deepEqual(await result(), OVER, name);
+    }
+  });
+
+  test("a sign-in by code waits under the ring too, with a second of its own", async () => {
+    await codeStep();
+    t.srv.state.routeDelay = { "POST /auth/admit": 4000 };
+    await insert(CODE);
+    assert.ok(await sectionOpen(), "the signed-in section");
+    assert.equal(await busy(), "true");
+    assert.equal(await ringAt(999), "waiting");
+    assert.equal(await ringAt(1000), "shown");
+    assert.deepEqual(await said(), [word("account_loading")]);
+    assert.deepEqual(await result(), OVER);
+    assert.ok(await t.page.until("document.activeElement === document.querySelector('[data-account-heading]')"), "the heading");
   });
 
   test("a sign-in library that does not come ends the wait with its error", async () => {
@@ -1003,14 +1076,35 @@ describe("/account as drawn", { skip }, () => {
   });
 
   test("billing.js that does not come ends the wait: no ring that turns for ever", async () => {
-    await t.fresh({ width: 390, session: GOOGLE });
-    await t.page.send("Network.enable");
-    await t.page.send("Network.setBlockedURLs", { urls: ["*/billing.js"] });
-    try {
-      await t.page.open(`${t.base}/account`);
-      assert.deepEqual([await ringState(), await busy()], ["gone", null]);
-    } finally {
-      await t.page.send("Network.setBlockedURLs", { urls: [] });
+    // Alone, and with the site's other script lost on the same dropped connection.
+    for (const urls of [["*/billing.js"], ["*/billing.js", "*/site.js"]]) {
+      await t.fresh({ width: 390, session: GOOGLE });
+      await t.page.send("Network.setBlockedURLs", { urls });
+      try {
+        await t.page.open(`${t.base}/account`);
+        assert.deepEqual([await ringState(), await busy()], ["gone", null], urls.join(" and "));
+      } finally {
+        await t.page.send("Network.setBlockedURLs", { urls: [] });
+      }
+    }
+  });
+
+  test("billing.js that throws before it draws anything ends the wait too", async () => {
+    for (const [where, sabotage] of [
+      // As the file is read: without URL, its own first `new URL` throws. In the middle of its start: on the language.
+      ["as it is read", "window.URL = undefined;"],
+      ["while it starts", "Object.defineProperty(Navigator.prototype, 'language', { get() { throw new Error('no language'); } });"],
+    ]) {
+      await t.fresh({ width: 390, session: GOOGLE });
+      const { identifier } = await t.page.send("Page.addScriptToEvaluateOnNewDocument", { source: sabotage });
+      try {
+        await t.page.open(`${t.base}/account`);
+        assert.ok(t.page.problems.some((p) => p.includes("/billing.js:")), `${where}: billing.js did throw`);
+        assert.equal(await t.visible("[data-account-signed-out], [data-account-signed-in]"), false, `${where}: nothing drawn`);
+        assert.deepEqual([await ringState(), await busy()], ["gone", null], where);
+      } finally {
+        await t.page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+      }
     }
   });
 

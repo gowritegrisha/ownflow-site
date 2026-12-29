@@ -41,6 +41,14 @@ describe("the files", () => {
     }
   });
 
+  // /account ends its own wait with a script written into the page, which no lost download can take away.
+  test("account.html has one script of its own, and its policy names it by hash", () => {
+    const own = [...read("account.html").matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+    assert.equal(own.length, 1);
+    const hash = `'sha256-${crypto.createHash("sha256").update(own[0]).digest("base64")}'`;
+    assert.ok(policy("account.html")["script-src"].includes(hash), `script-src names ${hash}`);
+  });
+
   // buy.html and withdraw.html draw the analytics question with the style that analytics.js writes into the page.
   test("the pages that take analytics.js's own style allow exactly that style", () => {
     const style = read("analytics.js").split("const STYLE = `")[1].split("`;")[0];
