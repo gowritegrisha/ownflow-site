@@ -14,7 +14,7 @@
  *   "Allow". "Don't allow" is remembered and nothing loads.
  *   On the home and pricing pages a first visit's banner waits, in the page but
  *   invisible, until the section it must not cover is above the screen: the
- *   five jobs (#jobs) on the home page, the plans (#plans) on the pricing page.
+ *   two stories (#jobs) on the home page, the plans (#plans) on the pricing page.
  *   Tab or a screen reader reaches it at once, and it shows when it takes focus.
  *   On the pages of a purchase (data-billing-page, pricing apart) the banner
  *   does not float: it stands in the page after the content and before the
@@ -829,7 +829,7 @@
     if (banner) banner.classList.remove("analytics-banner-wait");
   }
 
-  // A first visit's banner shows only while this section of the page is above the screen: the five jobs on the home page,
+  // A first visit's banner shows only while this section of the page is above the screen: the two stories on the home page,
   // the plans and their prices on the pricing page. So it covers neither that section nor what stands over it, also for a
   // visitor who scrolls back up. A page opened at an anchor below the section asks at once. Nothing is counted or stored
   // while it waits, as before.
