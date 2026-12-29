@@ -32,8 +32,9 @@ new IntersectionObserver(([e])=>{if(!e.isIntersecting)api.halt()}).observe(box);
 rests.push(p=>{api.still(p);p&&api.rest()})}
 /* a phone has the story right under the first screen and the iPhone after it; wider windows have the iPhone after the agents */
 const order=()=>$(PH.matches?'#jobs':'#agents').after($('#iphone'));PH.addEventListener('change',order);order();
-/* the voice starts in the browser's first language, when it is one of the five; nothing plays */
-{const l=(navigator.language||'').slice(0,2).toLowerCase();if(l!=='en'&&V.N.includes(l))V.set(l,'browser')}
+/* the voice starts in the browser's first language, when it is one of the five, and on a phone in the first of the five
+   anywhere in the browser's list; nothing plays */
+{const l=(PH.matches?navigator.languages:[navigator.language]).map(x=>(x||'').slice(0,2).toLowerCase()).find(x=>V.N.includes(x));if(l&&l!=='en')V.set(l,'browser')}
 /* the two stories, and the addresses of the scenes that stood here before: each leads to its part */
 {/*@story-kit*/
 /*@story*/

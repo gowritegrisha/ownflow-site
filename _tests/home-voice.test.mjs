@@ -426,6 +426,22 @@ describe("the phone's hero", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROM
     assert.deepEqual(page.problems, []);
   });
 
+  // a phone takes the whole list: the first of the five voices anywhere in it
+  test("on a phone the voice is the first of the five in the browser's list of languages", async () => {
+    for (const [accept, l] of [["it-IT,es-ES", "es"], ["it-IT,pt-BR,de-DE,es-ES", "de"], ["uk-UA,ru", "ru"], ["it-IT,en-GB,es-ES", "en"], ["it-IT,pt-BR", "en"]]) {
+      await open({ accept });
+      assert.equal(await page.js("navigator.languages.join()"), accept);
+      assert.deepEqual(await page.js("[V.lang, document.querySelector('.hero .lm [aria-selected=true]').dataset.l]"), [l, l], accept);
+      assert.equal(await page.js("document.querySelector('#hb').getAttribute('aria-label')"), (WORDS[l] || WORDS.en).play, accept);
+    }
+    // and at the widest phone; past it the first language alone counts, as before
+    await open({ width: 600, height: 900, accept: "it-IT,es-ES" });
+    assert.equal(await page.js("V.lang"), "es");
+    await open({ width: 601, height: 900, accept: "it-IT,es-ES" });
+    assert.equal(await page.js("V.lang"), "en");
+    assert.deepEqual(page.problems, []);
+  });
+
   test("the browser's language picks the flag and the words; a choice only starts the silent line", async () => {
     for (const [accept, l, flag] of [["es-ES,es", "es", "🇪🇸"], ["fr-FR,fr", "fr", "🇫🇷"], ["de-DE,de", "de", "🇩🇪"], ["ru-RU,ru", "ru", "🇷🇺"], ["it-IT,it", "en", "🇺🇸"]]) {
       await open({ accept });
