@@ -107,5 +107,5 @@ Then open `http://127.0.0.1:8369/`. It serves the files as they are in the worki
 - A first visit's analytics banner shows only while `#jobs` is above the screen (see `analytics.js`), so it covers neither the hero nor a story. `_tests/home.test.mjs` starts without a stored choice to see it; the checker stores "denied" first.
 - The footer's only `<ul>` is the Legal list, because `analytics.js` adds its "Analytics" button to the first `ul` inside a footer `nav`.
 - No faces: the call and the transcript show initials (M, L and Y). Photos of the three go in at one place, `--photo-a0`, `--photo-a1` and `--photo-a2` in `story-kit.css`, which reaches the computer's call and both transcripts; the calendar, the tickets and the question keep initials. A photo is only cropped and resized, never generated or retouched.
-- No sign-up form: "Download for Mac" goes to `/download`, "Send myself the Mac link" opens a mail, "Log in" goes to `/account`.
+- No form on this page. From 601 px "Download for Mac" goes to `/download`. At 600 px and below the header says "Log in" (`/account`) instead of "Download", each download button says "Sign up free" (`/account#sign-up`), and the line under the first one leaves out "No account."
 - The description in the structured data, the home lines in `llms.txt` and `llms-full.txt`, and the page tags say only what the page says.
