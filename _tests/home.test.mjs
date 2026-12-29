@@ -747,6 +747,22 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     assert.deepEqual(page.problems, []);
   });
 
+  test("reduced motion switched on while the page is open takes both stages to their last pictures, and off plays them again", async () => {
+    await answered("/");
+    await toStage(0);
+    assert.ok(await page.until("window.__stages[0].t > 1", 8000), "stage 1 plays");
+    try {
+      await reducedMotion(true);
+      for (const n of [0, 1]) assert.ok(await page.until(`window.__stages[${n}].t === window.__stages[${n}].END`, 3000), `stage ${n + 1}: its last picture`);
+      await reducedMotion(false);
+      assert.ok(await page.until("window.__stages[0].t > 0.5 && window.__stages[0].t < 5", 8000), "and stage 1 starts over");
+    } finally {
+      await reducedMotion(false);
+      await page.send("Emulation.clearDeviceMetricsOverride");
+    }
+    assert.deepEqual(page.problems, []);
+  });
+
   test("Pause while the phone is showing itself takes it to the sent message", async () => {
     await answered("/");
     await page.js("document.querySelector('#phone').scrollIntoView({ block: 'center', behavior: 'instant' })");

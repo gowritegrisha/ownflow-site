@@ -82,7 +82,7 @@ new IntersectionObserver(l=>{seen=l[l.length-1].isIntersecting;if(!seen&&PH.matc
 const reset=()=>{held=false;failed=false;T=head();geo=null;named();button();extras();if(PH.matches)draw()};
 /* a change of language stops the sound and starts the silent line of the new one */
 V.on(()=>{disarm();release();draftOff(false);reset()});
-RM.addEventListener('change',()=>{disarm();draftOff(false);if(calm()){held=false;T=head()}button();extras();if(PH.matches)draw()});
+onCalm(()=>{disarm();draftOff(false);if(calm()){held=false;T=head()}button();extras();if(PH.matches)draw()});
 /* turned or resized across 600 px: each width has its own player */
 PH.addEventListener('change',()=>{disarm();draftOff(false);if(PH.matches){if(H.run){V.stop(H);H.run=null}reset()}else{release();for(const a of['aria-label','data-on','lang'])play.removeAttribute(a);named();H.show()}});
 addEventListener('resize',()=>{if(innerWidth!==width){width=innerWidth;disarm();geo=null;if(PH.matches)draw()}});

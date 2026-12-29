@@ -31,7 +31,7 @@ X.part=i=>{X.touched=false;X.mine=false;X.seek(calm()||paused?m.still[i]:S[i]+(i
 const size=()=>{const w=box.clientWidth;if(!w)return;all.classList.add('still');X.z=w/W0;X.H=box.clientHeight/X.z;all.style.setProperty('--z',X.z);all.style.setProperty('--H',X.H+'px');m.size?.();free()};
 let seen=false,last=0;new IntersectionObserver(l=>{const r=l[l.length-1];if(r.intersectionRatio>=.55)seen=true;else if(r.intersectionRatio<.2){seen=false;X.away?.()}},{threshold:[0,.2,.55]}).observe(box);
 const lap=n=>{const d=Math.min(.05,(n-last)/1000);last=n;X.busy=seen&&!X.touched&&X.t<END;const move=!calm()&&(!paused||X.mine);if(X.busy&&move&&!X.wait?.()&&!document.hidden){X.t+=d;run()}if(seen&&move)m.tick?.(n);requestAnimationFrame(lap)};
-new ResizeObserver(size).observe(box);size();const st=()=>X.seek(calm()?m.still[m.still.length-1]:0);st();RM.addEventListener('change',st);document.fonts?.ready.then(size);requestAnimationFrame(lap);X.END=END;
+new ResizeObserver(size).observe(box);size();const st=()=>X.seek(calm()?m.still[m.still.length-1]:0);st();onCalm(st);document.fonts?.ready.then(size);requestAnimationFrame(lap);X.END=END;
 /* Pause: a stage comes to rest on its last picture, unless somebody is using it */
 rests.push(p=>{if(p){X.away?.();X.mine=false;if(!X.touched)X.seek(END)}all.classList.toggle('still',p||calm())});return X};
 const levels=(a,on,n)=>a.forEach((e,i)=>e.style.height=(on?7+18*Math.abs(Math.sin(n/130+i*1.7)):7)+'px');

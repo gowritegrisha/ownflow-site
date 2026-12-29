@@ -470,6 +470,36 @@ describe("the phone's hero", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROM
     assert.deepEqual(page.problems, []);
   });
 
+  // Chrome drops the change event of a media query that is read every frame, so the page has to listen on another one
+  test("reduced motion switched while the page is open rests the line and the story, and switched back sets the line going", async () => {
+    const motion = (on) => page.send("Emulation.setEmulatedMedia", { features: on ? [{ name: "prefers-reduced-motion", value: "reduce" }] : [] });
+    const now = () => page.js("({ T: __hero.T, shown: __hero.shown, see: document.querySelector('#see').hidden, wave: document.querySelector('#wave').disabled, story: window.__story.t })");
+    const moves = async (what) => {
+      const a = await now();
+      await page.wait(400);
+      assert.ok((await now()).T > a.T, what);
+    };
+    await open();
+    try {
+      await moves("the line moves");
+      assert.deepEqual(await page.js("[document.querySelector('#see').hidden, document.querySelector('#wave').disabled, window.__story.t]"), [true, false, 0]);
+      await motion(true);
+      await until("!document.querySelector('#see').hidden", 3000, "See the demo appears");
+      const a = await now();
+      await page.wait(600);
+      assert.deepEqual(await now(), a, "nothing moves");
+      assert.match(a.shown, /Mira,$/, "the line is back at the greeting");
+      assert.deepEqual([a.see, a.wave, a.story], [false, true, 4.2], "the link, no tap on the line, and the story at You talk");
+      await motion(false);
+      await until("document.querySelector('#see').hidden", 3000, "the link goes again");
+      assert.deepEqual(await page.js("[document.querySelector('#wave').disabled, window.__story.t]"), [false, 0]);
+      await moves("and the line moves again");
+    } finally {
+      await motion(false);
+    }
+    assert.deepEqual(page.problems, []);
+  });
+
   // The words and bars of the still picture are judged by what is painted: the screen with it and without it
   const inked = async () => {
     const shot = async () => (await page.send("Page.captureScreenshot", { format: "png" })).data;

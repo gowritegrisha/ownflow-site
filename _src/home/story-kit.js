@@ -19,3 +19,6 @@ TICKETS=s=>`<div class="pn tks">${[['Set who can see what',av(1,'L')],['Keep the
 NQ='Plan, time and tickets are ready. Share with Mira and Leo?';
 /* reduced motion, ?still=1 and the page's Pause: the stories stand still */
 const RM=matchMedia('(prefers-reduced-motion:reduce)'),NOMOVE=new URLSearchParams(location.search).get('still')==='1',calm=()=>RM.matches||NOMOVE;
+/* Chrome drops the change event of a query whose answer is read every frame, on a page with any @media rule (seen in 159).
+   So what has to hear of a change listens on a query of its own, which nothing can read */
+const onCalm=(q=>f=>q.addEventListener('change',f))(matchMedia('(prefers-reduced-motion:reduce)'));

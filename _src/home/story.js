@@ -75,7 +75,7 @@ const draft=(text,lang)=>{part(0);held=true;dsay.textContent=text;dsay.lang=lang
 endDraft=()=>{held=false;all.classList.remove('draft');part(0)};
 new IntersectionObserver(l=>{const r=l[l.length-1];if(r.intersectionRatio>=.6)seen=true;else if(!r.isIntersecting)seen=false},{threshold:[0,.6]}).observe(box);
 const lap=n=>{const d=Math.min(.05,(n-last)/1000);last=n;if(seen&&!document.hidden&&!calm()&&!paused&&!touched&&!held&&t<END){t+=d;while(k<E.length&&E[k][0]<=t)E[k++][1]();bars();if(!page){const on=t>.8&&t<3.4;LV.forEach((e,i)=>e.style.height=(on?7+19*Math.abs(Math.sin(n/130+i*1.7)):6)+'px');$('.ck0').textContent='29:'+Math.floor(52+t)}}requestAnimationFrame(lap)};
-new ResizeObserver(()=>{if(box.clientWidth){all.classList.add('still');size();requestAnimationFrame(()=>requestAnimationFrame(()=>all.classList.toggle('still',calm()||paused)))}}).observe(box);size();seek(calm()?REST():0);RM.addEventListener('change',()=>seek(calm()?REST():0));PH.addEventListener('change',()=>calm()&&seek(REST()));document.fonts?.ready.then(()=>box.clientWidth&&size());requestAnimationFrame(lap);
+new ResizeObserver(()=>{if(box.clientWidth){all.classList.add('still');size();requestAnimationFrame(()=>requestAnimationFrame(()=>all.classList.toggle('still',calm()||paused)))}}).observe(box);size();seek(calm()?REST():0);onCalm(()=>seek(calm()?REST():0));PH.addEventListener('change',()=>calm()&&seek(REST()));document.fonts?.ready.then(()=>box.clientWidth&&size());requestAnimationFrame(lap);
 /* Pause: the story comes to rest on its last picture, unless somebody is using it */
 rests.push(p=>{if(p&&!touched)seek(END);all.classList.toggle('still',p||calm())});
 window.__story={seek,END,draft,get t(){return t}};
