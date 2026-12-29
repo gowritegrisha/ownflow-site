@@ -2,7 +2,7 @@
 <html lang="en" data-pages>
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js https://challenges.cloudflare.com; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://vppwhrhiegiqijxupxvn.supabase.co https://eu.i.posthog.com https://eu-assets.i.posthog.com; frame-src https://challenges.cloudflare.com; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js https://challenges.cloudflare.com 'sha256-BvA+AFONlF6NXQ6LCFSWR6s2Mv6G/wRCzKmuh09k2vw='; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://vppwhrhiegiqijxupxvn.supabase.co https://eu.i.posthog.com https://eu-assets.i.posthog.com; frame-src https://challenges.cloudflare.com; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Your Ownflow account</title>
   <meta name="description" content="Your Ownflow plan and billing.">
@@ -10,10 +10,21 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0a0f1f">
+  <!-- Written into the page, so that no lost download takes it away (the policy above allows this text by its hash).
+       Without it a billing.js that does not load, or throws as it is read, leaves main busy and the ring turning.
+       It stands above the stylesheets so that it waits for none of them and holds nothing else back. -->
+  <script>
+  addEventListener("error", function (event) {
+    // A script that did not load names itself; one that threw is named by the error.
+    var from = event.target && event.target.getAttribute ? event.target.getAttribute("src") : event.filename;
+    if (/(^|\/)billing\.js$/.test(from || "")) document.querySelector("main").removeAttribute("aria-busy");
+  }, true);
+  </script>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="pages.css">
   <link rel="stylesheet" href="billing/account.css">
+  <noscript><link rel="stylesheet" href="billing/account-noscript.css"></noscript>
 </head>
 <body class="account" data-billing-page="account">
   <!-- /account#sign-up opens "Create an account". -->
@@ -30,13 +41,17 @@
       <button type="button" class="way" data-way="log_out" data-action="sign_out" data-cta-id="account-sign_out" data-word="log_out" hidden>Log out</button>
     </div>
   </header>
-  <main id="content">
+  <!-- Outside main: without JavaScript main stays marked busy, and this sentence has to be read. -->
+  <noscript><p class="lead">This page needs JavaScript to sign in.</p></noscript>
+  <!-- Outside main too: what a screen reader is told while a signed-in person's account is on its way. The box is there
+       from the start, so that the words are announced when they come into it. -->
+  <div class="sr-only" role="status"><p data-account-loading data-word="account_loading" hidden>Loading your plan…</p></div>
+  <main id="content" aria-busy="true">
     <div class="billing-message" data-billing-message role="status" aria-live="polite" hidden></div>
     <section data-account-signed-out hidden>
       <div data-signin></div>
     </section>
     <section data-account-signed-in hidden>
-      <p class="lead" data-account-loading data-word="account_loading" role="status">Loading your plan…</p>
       <div data-account-body hidden>
         <h1 data-account-heading></h1>
         <p class="lead" data-account-lead></p>
@@ -53,7 +68,8 @@
         <div class="withdrawal" data-withdrawal-row></div>
       </div>
     </section>
-    <noscript><p class="lead">This page needs JavaScript to sign in.</p></noscript>
+    <!-- billing/account.css shows it while main is busy. -->
+    <div data-loading-ring aria-hidden="true"></div>
   </main>
   <footer class="site-footer">
     <nav aria-label="Footer">

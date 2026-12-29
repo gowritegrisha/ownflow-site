@@ -1348,8 +1348,15 @@
     }
 
     function draw() {
+      // A signed-in person waits until there is an account to show, or the word that there is none.
+      const waiting = !!state.session && (state.admission === null || (closed() && !state.status && !state.failed));
       show(signedOutBox, state.session === false);
       show(signedInBox, !!state.session);
+      // While there is nothing to show, main is busy, and billing/account.css turns the loading ring in it.
+      if (state.session === null || waiting) one("main").setAttribute("aria-busy", "true");
+      else one("main").removeAttribute("aria-busy");
+      // The same wait in words, for a screen reader. They stand outside main.
+      show(one("[data-account-loading]"), waiting);
       panel.draw();
       drawHeader();
       if (!state.session) {
@@ -1359,8 +1366,6 @@
         withdrawalBox.replaceChildren();
         return;
       }
-      const waiting = state.admission === null || (closed() && !state.status && !state.failed);
-      show(one("[data-account-loading]"), waiting);
       show(one("[data-account-body]"), !waiting);
       if (waiting) return;
       // Sign-ups closed to an account with nothing bought, or with no word on what it bought: the sentence, and the
@@ -2287,5 +2292,10 @@
     await setLanguage(pickLanguage());
     document.body.setAttribute("data-billing-ready", "");
     await boot();
-  })();
+  })().catch((error) => {
+    // A start that fails half way leaves nobody to end /account's wait for a first screen.
+    const main = one("main");
+    if (main) main.removeAttribute("aria-busy");
+    throw error;
+  });
 })();
