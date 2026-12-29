@@ -2,12 +2,11 @@
    and the three cards the sentence turns into */
 :host{--ink:#17181c;--on:#fff;--soft:#e4e2f2;--jade:#7ce0ad;--gold:#f6cf93;--sf:-apple-system,"SF Pro Text",system-ui,sans-serif;--go:cubic-bezier(.32,.72,0,1);--sp:cubic-bezier(.3,1.36,.5,1)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}button{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0;cursor:pointer;touch-action:manipulation}h1,p{margin:0}svg{display:block;flex:none}button:focus-visible{outline:3px solid #fff;outline-offset:2px}
-/* The three people (a0, a1, a2): their colours, and how their photos show. A photo is a round crop laid over the initial,
-   in the call and in the transcript; while it is none the initial shows. A story names its photos in its own :host.
-   A photo is only cropped and resized */
-:host{--photo-a0:none;--photo-a1:none;--photo-a2:none}
+/* The three people (a0, a1, a2): their colours and photographs. A photo is a round crop laid over the initial, so the
+   initial shows only if the file does not load. A photo is only cropped and resized */
+:host{--photo-a0:url(assets/home/photo-mira.webp);--photo-a1:url(assets/home/photo-leo.webp);--photo-a2:url(assets/home/photo-you.webp)}
 .a0{background:#f1c9d1;--photo:var(--photo-a0)}.a1{background:#c9d6f2;--photo:var(--photo-a1)}.a2{--photo:var(--photo-a2)}
-.ln .av,.was .av{position:relative}.fc b:after,.ln .av:after,.was .av:after{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--photo) center/cover}
+.av{position:relative}.fc b:after,.av:after{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--photo) center/cover}
 /* Liquid Glass: a clear body that bends the colours behind it, a bright rim like a lens, light from above */
 .gs{position:absolute;border-radius:var(--r,28px);box-shadow:0 1px 2px #0a0f2a2e,0 20px 40px -10px #0a0f2a8c}
 .gs>.b,.gs>.r{position:absolute;inset:0;border-radius:inherit;pointer-events:none}
