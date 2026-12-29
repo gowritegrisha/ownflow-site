@@ -699,11 +699,111 @@ describe("/account as drawn", { skip }, () => {
     assert.ok(await t.page.until("document.body.hasAttribute('data-billing-ready') && document.querySelector('[data-signin] h1')"));
   });
 
-  test("before the api takes browsers, the account shows and claims nothing", async () => {
-    await signedIn({ admit: "down" });
-    assert.equal(await h1(), word("account_title"));
-    assert.equal(await t.visible("[data-billing-message]"), false);
-    await t.sees(word("inc_dictation"));
+  /** What an account without admission must not show, and what stays for everybody. */
+  async function unadmitted(label) {
+    assert.equal(await h1(), word("account_title"), label);
+    assert.equal(await t.visible(".included"), false, label);
+    assert.equal(await t.visible(".mac-how"), false, label);
+    assert.equal(await t.visible("[data-cta-id=account-get_pro]"), false, label);
+    assert.equal(await t.visible("[data-cta-id=account-share_mac_link]"), true, label);
+    assert.equal(await t.visible("[data-action=portal]"), true, label);
+    assert.equal(await t.visible("[data-cta-id=account-withdraw]"), true, label);
+  }
+
+  test("an admission that gets no answer or fails says so, with no Free, sign-in line or Get Pro", async () => {
+    for (const [admit, key] of [["down", "err_network"], [{ status: 503, code: "unavailable" }, "err_fallback"],
+      [{ status: 500, code: "internal" }, "err_fallback"], [{ status: 404, code: "not_found" }, "err_fallback"]]) {
+      await signedIn({ admit });
+      await t.sees(word(key), "[data-billing-message]");
+      await unadmitted(JSON.stringify(admit));
+    }
+    // A plan that was bought or given stays.
+    await signedIn({ admit: "down", sub: PRO });
+    assert.equal(await t.text(".plan-name"), word("plan_pro"));
+    assert.equal(await t.visible("[data-action=portal]"), true);
+    await signedIn({ admit: "down", extra: { granted_plan_id: "pro" } });
+    await t.sees(word("account_given_pro"), "[data-plan-box]");
+  });
+
+  test("full or paused is said also when the billing status does not come", async () => {
+    for (const [admit, key] of [[{ status: 409, code: "beta_full" }, "signups_full"], [{ status: 403, code: "admission_paused" }, "signups_paused"]]) {
+      for (const status of ["down", { status: 500, code: "internal" }]) {
+        await t.fresh({ width: 390, session: GOOGLE });
+        t.srv.state.fail["POST /auth/admit"] = admit;
+        t.srv.state.fail["GET /billing/status"] = status;
+        await t.open("account");
+        await t.sees(word("account_load_failed"), "[data-plan-box]");
+        assert.equal(await h1(), word(key));
+        assert.equal(await t.text("[data-account-lead]"), word("mac_without_account"));
+        assert.equal(await t.visible(".mac-how"), false);
+        assert.equal(await t.visible("[data-cta-id=account-withdraw]"), true);
+      }
+    }
+    await t.fresh({ width: 390, session: GOOGLE });
+    t.srv.state.fail["POST /auth/admit"] = { status: 403, code: "beta_not_invited" };
+    t.srv.state.fail["GET /billing/status"] = "down";
+    await t.open("account");
+    await t.sees(word("account_load_failed"), "[data-plan-box]");
+    await t.sees(`${word("err_fallback")} support@ownflow.ai`, "[data-billing-message]");
+  });
+
+  /** Tab to "Skip to content" and press it, as a keyboard user does. */
+  async function skipToContent() {
+    await t.page.js("document.activeElement?.blur(); window.scrollTo(0, 0)");
+    await t.page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+    await t.tabTo(".skip");
+    await t.key("Enter");
+    assert.ok(await t.page.until("location.hash === '#content'"));
+    await t.page.wait(200);
+  }
+
+  test("Skip to content leaves the screen as it is, and Back from it too", async () => {
+    await signedOut("account#sign-up");
+    await skipToContent();
+    assert.equal(await h1(), word("sign_up_title"));
+    // Drawn again in the other language, it is still the same screen.
+    await t.click('[data-lang="es"]');
+    assert.ok(await t.page.until(`document.querySelector('h1').textContent === ${JSON.stringify(word("sign_up_title", {}, "es"))}`));
+    await t.page.js("history.back()");
+    assert.ok(await t.page.until("location.hash === '#sign-up'"));
+    assert.equal(await h1(), word("sign_up_title", {}, "es"));
+    await codeStep();
+    await skipToContent();
+    assert.equal(await h1(), word("code_title"));
+    assert.equal(await t.visible("#signin-code"), true);
+  });
+
+  test("a new code that cannot be sent says so, also after the old one expired", async () => {
+    for (const [error, key] of [["{ status: 429 }", "err_too_many_emails"], ['{ name: "AuthRetryableFetchError", status: 0 }', "err_network"]]) {
+      await codeStep();
+      await t.page.js("{ const real = Date.now; Date.now = () => real() + 3600001; }");
+      for (const digit of CODE) await insert(digit);
+      await t.click("[data-signin] button[type=submit]");
+      await t.sees(word("code_expired"));
+      await t.page.js(`window.__sb.otpError = ${error}`);
+      await t.click("[data-cta-id=account-resend_code]");
+      await t.sees(word(key), "#signin-error");
+      assert.equal(await t.text("[data-signin] .btn"), word("resend_code"));
+    }
+  });
+
+  test("the code screen names the address the code went to, whatever was typed meanwhile", async () => {
+    await signedOut();
+    await t.type("#signin-email", "name@example.com");
+    // Loads the library's stand-in, so that its answer can be held back.
+    await t.click("[data-signin] button[type=submit]");
+    assert.ok(await codeShown());
+    await t.click("[data-way=back]");
+    await t.page.js("window.__sb.otpDelay = 600");
+    await t.click("[data-signin] button[type=submit]");
+    await t.type("#signin-email", "other@example.com");
+    assert.ok(await codeShown());
+    assert.equal(await t.text("[data-signin] .lead strong"), "name@example.com");
+    await t.page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+    await t.page.js("document.querySelector('#signin-code').focus()");
+    await insert(CODE);
+    await t.sees("name@example.com", "[data-account-lead]");
+    assert.equal(await t.page.js("window.__sb.calls.find((c) => c[0] === 'verifyOtp')[1].email"), "name@example.com");
   });
 
   test("sign-ups full or paused: the sentence, the Mac without an account and billing, nothing to buy", async () => {
@@ -735,9 +835,6 @@ describe("/account as drawn", { skip }, () => {
     await t.sees(`${word("err_fallback")} support@ownflow.ai`, "[data-billing-message]");
     assert.equal(await t.visible("[data-mac]"), false);
     assert.equal(await t.visible(".included"), false);
-    await signedIn({ admit: { status: 503, code: "unavailable" } });
-    await t.sees(word("err_fallback"), "[data-billing-message]");
-    assert.equal(await t.visible(".included"), true);
     await t.fresh({ session: GOOGLE });
     t.srv.state.fail["POST /auth/admit"] = { status: 401, code: "unauthorized" };
     await t.open("account");

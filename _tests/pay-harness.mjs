@@ -57,6 +57,9 @@ window.supabase = {
         async signInWithOAuth(args) { window.__sb.calls.push(["signInWithOAuth", args]); return { data: {}, error: null }; },
         async signInWithOtp(args) {
           window.__sb.calls.push(["signInWithOtp", args]);
+          // A test may hold the answer back, or make this request fail.
+          if (window.__sb.otpDelay) await new Promise((done) => setTimeout(done, window.__sb.otpDelay));
+          if (window.__sb.otpError) return { data: {}, error: window.__sb.otpError };
           if (args.email.startsWith("limit@")) return { data: {}, error: { status: 429 } };
           // "stranger@" has no account. Asked to create none, Supabase Auth refuses it and sends nothing.
           const refused = args.email.startsWith("stranger@") && args.options.shouldCreateUser === false;

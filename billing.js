@@ -690,6 +690,13 @@
       }
     }
 
+    /** The code on screen ran out: what was said about it before no longer counts. */
+    function expireCode() {
+      if (state.step !== "code") return;
+      state.error = "";
+      draw();
+    }
+
     function fail(key) {
       state.error = key;
       draw();
@@ -723,13 +730,15 @@
           else fail(errorKey(result.error, "err_sign_in_failed"));
           return;
         }
+        // The address it went to, whatever was typed into the field while the request was away.
+        state.email = email;
         state.step = "code";
         state.error = "";
         state.code = "";
         state.sentAt = Date.now();
         clearTimeout(expiry);
         // The page says so by itself when the code runs out while it is open.
-        if (drawn) expiry = setTimeout(() => { if (state.step === "code") draw(); }, config.code_ttl_ms);
+        if (drawn) expiry = setTimeout(expireCode, config.code_ttl_ms);
         draw();
         if (!drawn) box.querySelector("input").focus();
         // Not the field: that would open the keyboard over the screen the person has not read yet.
@@ -853,7 +862,8 @@
 
     function drawCode() {
       const over = expired();
-      const problem = over ? "code_expired" : state.error;
+      // What the last press ran into comes first: a new code that could not be sent says so.
+      const problem = state.error || (over ? "code_expired" : "");
       const form = el("form", { class: "code-form", novalidate: "" });
       const input = el("input", {
         id: "signin-code", name: "signin-code", class: "code", type: "text", inputmode: "numeric", autocomplete: "one-time-code", spellcheck: "false",
@@ -879,7 +889,7 @@
       captchaBox = check;
       const send = () => {
         // The clock can run out while the person is in their mail.
-        if (expired()) draw();
+        if (expired()) expireCode();
         else verify(input.value, submit);
       };
       let digits = state.code.replace(/\D/g, "").length;
@@ -1110,9 +1120,11 @@
   //
   // admission is /auth/admit's answer, null while it is on its way:
   //   active    a member
-  //   unknown   no answer a browser can read, as before the api that takes browsers is deployed
+  //   lost      no answer that a browser can read
   //   error     the server said it could not tell
-  //   full, paused, disabled, refused   not a member
+  //   full, paused, disabled, refused   turned away
+  // Only an admitted account is shown what Free includes, how to sign in on the Mac and what to buy. Billing and a
+  // plan that was bought or given stay for everybody.
   const ADMISSION = {
     beta_full: "full",
     admission_paused: "paused",
@@ -1130,10 +1142,13 @@
     const signedInBox = one("[data-account-signed-in]");
     const planBox = one("[data-plan-box]");
     const withdrawalBox = one("[data-withdrawal-row]");
-    const creating = () => window.location.hash === "#sign-up";
+    // "Create an account" at #sign-up, "Welcome back" at the bare address. Any other anchor, "Skip to content" among
+    // them, leaves the screen as it is.
+    let signingUp = window.location.hash === "#sign-up";
+    const creating = () => signingUp;
 
-    // Not turned away: the account can use Ownflow, or the server hasn't said.
-    const member = () => ["active", "unknown", "error"].indexOf(state.admission) >= 0;
+    // The server has said so. A lost or failed answer is not a yes: the person may be one it would turn away.
+    const member = () => state.admission === "active";
     const closed = () => state.admission === "full" || state.admission === "paused";
     const hasPlan = (status) => !!(status && (status.subscription || status.granted_plan_id || status.withdrawal));
 
@@ -1192,7 +1207,7 @@
       }
 
       if (!sub) {
-        // An account that was turned away has no Free to show and nothing to buy, only its billing.
+        // Without admission there is no Free to show and nothing to buy, only billing.
         if (member()) {
           planBox.appendChild(planTitle(t("plan_free")));
           planBox.appendChild(included());
@@ -1348,8 +1363,9 @@
       show(one("[data-account-loading]"), waiting);
       show(one("[data-account-body]"), !waiting);
       if (waiting) return;
-      // Sign-ups closed to an account with nothing bought: the sentence, and the Mac, which needs no account.
-      const declined = closed() && !!state.status && !hasPlan(state.status);
+      // Sign-ups closed to an account with nothing bought, or with no word on what it bought: the sentence, and the
+      // Mac, which needs no account.
+      const declined = closed() && (state.status ? !hasPlan(state.status) : !!state.failed);
       one("[data-account-heading]").textContent = t(declined ? CLOSED_TITLES[state.admission] : "account_title");
       one("[data-account-lead]").textContent = declined ? t("mac_without_account") : emailOf(state.session);
       drawMac(declined);
@@ -1374,14 +1390,14 @@
       } catch (e) {
         if (e.code === "unauthorized") return "expired";
         if (Object.prototype.hasOwnProperty.call(ADMISSION, e.code)) return ADMISSION[e.code];
-        // Before the api takes browsers, the browser gets no answer it may read (or a 404): the account is shown.
-        return e.code === "network" || e.status === 404 ? "unknown" : "error";
+        return e.code === "network" ? "lost" : "error";
       }
     }
 
     /** What the page has to say about an admission that didn't go through. */
     function sayAdmission() {
       if (state.admission === "disabled") sayError(new BillingError("account_disabled"));
+      else if (state.admission === "lost") sayKey("err_network", "error");
       else if (state.admission === "error") sayKey("err_fallback", "error");
       else if (state.admission === "refused") {
         say(() => [t("err_fallback") + " ", el("a", { href: "mailto:" + SUPPORT_EMAIL, "data-cta-id": ctaId("support_email"), text: SUPPORT_EMAIL })], "error");
@@ -1410,6 +1426,8 @@
         }
         state.failed = e.code || "fallback";
         sayError(e);
+        // A refusal is not lost behind "we couldn't reach Ownflow".
+        if (state.admission === "refused" || state.admission === "disabled") sayAdmission();
       }
       draw();
     }
@@ -1468,6 +1486,10 @@
     one('[data-way="log_out"]').addEventListener("click", signOutAndReload);
     // "Sign up" and back again, without loading the page anew.
     window.addEventListener("hashchange", () => {
+      const hash = window.location.hash;
+      const next = hash === "#sign-up" || (hash !== "" && signingUp);
+      if (next === signingUp) return;
+      signingUp = next;
       if (state.session !== false) return;
       say(null);
       panel.back();
@@ -1485,6 +1507,7 @@
       if (!session) {
         if (back && storageGet(window.sessionStorage, SIGN_UP_KEY)) {
           window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search + "#sign-up");
+          signingUp = true;
         }
         signedOut();
       }
