@@ -613,15 +613,13 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
         await top();
         await page.wait(100);
         assert.equal((await state()).opacity, "0", `${size}: and for the hero`);
-        // on a phone the iPhone stands above the jobs, so a visit there waits; on a computer it is below them
-        const phoneWindow = width <= 600;
-        // #dictation is the iPhone's section where the phone's story is drawn: above the jobs on a phone, below them on a tablet
-        const tablet = !phoneWindow && width <= 1000;
-        for (const hash of ["#agents", "#price", "#close", ...(phoneWindow ? [] : ["#iphone"]), ...(tablet ? ["#dictation"] : [])]) {
+        // the iPhone's section is below the jobs at every width. #dictation leads into it where the phone's story is drawn
+        const narrow = width <= 1000;
+        for (const hash of ["#agents", "#price", "#close", "#iphone", ...(narrow ? ["#dictation"] : [])]) {
           await openFresh(hash);
           assert.ok(await shows(), `${size}: asked at once at ${hash}`);
         }
-        for (const hash of ["#jobs", ...PARTS.map(([job]) => `#${job}`).filter((h) => !(tablet && h === "#dictation")), ...(phoneWindow ? ["#iphone"] : [])]) {
+        for (const hash of ["#jobs", ...PARTS.map(([job]) => `#${job}`).filter((h) => !(narrow && h === "#dictation"))]) {
           await openFresh(hash);
           await page.wait(500);
           assert.equal((await state()).opacity, "0", `${size}: waits at ${hash}`);
@@ -1206,18 +1204,40 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
   const PHONE_SIZE = { width: 390, height: 844 };
   const sectionIds = () => page.js("[...document.querySelectorAll('main section')].map((s) => s.id)");
 
-  test("on a phone the iPhone comes first and the story after it, and a turned phone gets the wide order back", async () => {
+  const PHONE_ORDER = ["top", "jobs", "iphone", "agents", "price", "close"];
+  const WIDE_ORDER = ["top", "jobs", "agents", "iphone", "price", "close"];
+
+  test("on a phone the story stands right under the first screen and the iPhone after it, and above 600 px the order is as before", async () => {
+    for (const [width, height] of [[320, 568], [390, 699], [600, 900]]) {
+      await answered("/", { width, height });
+      const size = `${width}x${height}`;
+      assert.deepEqual(await sectionIds(), PHONE_ORDER, size);
+      const at = await page.js(`(() => { const top = (q) => Math.round(document.querySelector(q).getBoundingClientRect().top + scrollY), s = getComputedStyle(document.querySelector('#iphone'));
+        return { hero: document.querySelector('.hero').offsetHeight, story: top('.story'), iphone: top('#iphone'), jobsEnd: Math.round(document.querySelector('#jobs').getBoundingClientRect().bottom + scrollY), more: document.querySelector('.more').getAttribute('href'),
+          colour: s.backgroundColor, picture: s.backgroundImage, paper: getComputedStyle(document.querySelector('#jobs')).backgroundColor } })()`);
+      assert.equal(at.story, at.hero, `${size}: the story starts where the first screen ends`);
+      // the first screen is the window itself, except where 568 px cannot hold it
+      if (height >= 699) assert.equal(at.story, height, size);
+      assert.equal(at.iphone, at.jobsEnd, `${size}: the iPhone follows the story`);
+      assert.equal(at.more, "#jobs", size);
+      // no band of another colour between them
+      assert.deepEqual([at.colour, at.picture], [at.paper, "none"], `${size}: the iPhone stands on the story's paper`);
+    }
+    for (const [width, height] of [[601, 900], [768, 1024], [1440, 900]]) {
+      await answered("/", { width, height });
+      assert.deepEqual(await sectionIds(), WIDE_ORDER, `${width}x${height}`);
+      assert.equal(await page.js("document.querySelector('.more').getAttribute('href')"), "#jobs");
+    }
+    // a turned phone changes over, and back
     await answered("/", PHONE_SIZE);
-    assert.deepEqual(await sectionIds(), ["top", "iphone", "jobs", "agents", "price", "close"]);
-    assert.equal(await page.js("document.querySelector('.more').getAttribute('href')"), "#iphone");
-    // the button that starts a voice also stops it: no Pause and no Sound switch stands on a phone
-    assert.equal(await page.js("[...document.querySelectorAll('.stop, .snd')].filter((e) => e.offsetWidth).length"), 0);
     await page.send("Emulation.setDeviceMetricsOverride", { width: 844, height: 390, deviceScaleFactor: 1, mobile: true });
-    assert.ok(await page.until("document.querySelector('#jobs').previousElementSibling.id === 'top'", 4000), "turned");
-    assert.deepEqual(await sectionIds(), ["top", "jobs", "agents", "iphone", "price", "close"]);
-    assert.equal(await page.js("document.querySelector('.more').getAttribute('href')"), "#jobs");
+    assert.ok(await page.until("document.querySelector('#iphone').previousElementSibling.id === 'agents'", 4000), "turned");
+    assert.deepEqual(await sectionIds(), WIDE_ORDER);
+    // the button that starts a voice also stops it: no Pause and no Sound switch stands on a phone
     await page.send("Emulation.setDeviceMetricsOverride", { ...PHONE_SIZE, deviceScaleFactor: 1, mobile: true });
-    assert.ok(await page.until("document.querySelector('#iphone').previousElementSibling.id === 'top'", 4000), "turned back");
+    assert.ok(await page.until("document.querySelector('#iphone').previousElementSibling.id === 'jobs'", 4000), "turned back");
+    assert.deepEqual(await sectionIds(), PHONE_ORDER);
+    assert.equal(await page.js("[...document.querySelectorAll('.stop, .snd')].filter((e) => e.offsetWidth).length"), 0);
     await page.send("Emulation.clearDeviceMetricsOverride");
     assert.deepEqual(page.problems, []);
   });

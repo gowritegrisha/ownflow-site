@@ -56,7 +56,7 @@ function draftOff(named){if(!story.classList.contains('draft'))return;clearTimeo
 const beat=()=>{clearTimeout(beatT);beatT=setTimeout(()=>draftOff(true),2200)};
 /* the one move. disarm forgets it, also half way, and nothing ever scrolls back */
 function disarm(){if(player)player.armed=false;if(fly){cancelAnimationFrame(fly.raf);fly=null;land();draftOff(false)}}
-/* html.glide keeps what is only flown past from starting, for two frames more than the flight */
+/* html.glide is on for the flight and two frames more: no scroll anchoring and no smooth scrolling meanwhile */
 const land=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!fly)R.classList.remove('glide')}));
 function glide(){const from=scrollY,to=Math.min(R.scrollHeight-innerHeight,story.getBoundingClientRect().top+from);draftOn();if(Math.abs(to-from)<2){beat();return}
 glides++;R.classList.add('glide');const f=fly={last:from,t0:null},step=ts=>{if(fly!==f)return;if(Math.abs(scrollY-f.last)>2){disarm();return}if(f.t0===null)f.t0=ts;const q=Math.min(1,(ts-f.t0)/600);

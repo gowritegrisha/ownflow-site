@@ -15,6 +15,10 @@ import { CHROME, HAVE_CHROME, launchChrome } from "./chrome.mjs";
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const read = (name) => fs.readFileSync(path.join(ROOT, name), "utf8");
 const CONSENT = Number(read("analytics.js").match(/CONSENT_VERSION = (\d+)/)[1]);
+// when analytics.js counts a section: in the upper part of the window
+const SECTION_MARGIN = read("analytics.js").match(/rootMargin: "([^"]+)"/)[1];
+const WATCH_SECTIONS = `window.__counted = []; const __io = new IntersectionObserver((l) => l.forEach((e) => { if (e.isIntersecting) { __io.unobserve(e.target); __counted.push(e.target.id) } }), { rootMargin: '${SECTION_MARGIN}' });
+  document.querySelectorAll('section[data-section-view][id]').forEach((s) => __io.observe(s)); 0`;
 const SIZES = [[320, 568], [390, 699], [430, 780], [600, 900]];
 const LANGS = ["en", "es", "fr", "de", "ru"];
 const VOICES = JSON.parse(read("_src/home/voice.json"));
@@ -244,6 +248,7 @@ describe("the phone's hero", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROM
       await page.js(`window.__frames = []; window.__beat = {}; (function f() { __frames.push([performance.now(), scrollY, __hero.flying]); if (__frames.length < 1500) requestAnimationFrame(f) })();
         new MutationObserver(() => { const d = document.querySelector('.story').classList.contains('draft'); if (d && !__beat.on) __beat.on = performance.now(); if (!d && __beat.on && !__beat.off) __beat.off = performance.now() })
           .observe(document.querySelector('.story'), { attributes: true }); 0`);
+      await page.js(WATCH_SECTIONS);
       await fast();
       await glided();
       const size = `${width}x${height}`;
@@ -260,9 +265,25 @@ describe("the phone's hero", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROM
       assert.deepEqual([call.draft, call.named, call.line], [false, true, "Your iPhone writes down who said what."], size);
       assert.ok(call.t > 0.3, `${size}: the story starts: ${call.t}`);
       assert.equal(await y(), await storyTop(), `${size}: in the same place`);
-      // the keyboard above was only flown past: it has not used up the one time it shows itself
+      // the move ends on the story and reaches no other section; the iPhone, below, keeps the one time it shows itself
+      assert.deepEqual(await page.js("__counted"), ["top", "jobs"], size);
       assert.equal(await page.js("document.querySelector('#pnow').dataset.k"), "wait", size);
     }
+    assert.deepEqual(page.problems, []);
+  });
+
+  test("an ordinary scroll reaches the call with no draft, and the iPhone below still shows itself once", async () => {
+    await open();
+    await page.js(WATCH_SECTIONS);
+    // one screen of scrolling is enough: the story stands right under the first screen
+    await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: 195, y: 500, deltaX: 0, deltaY: 699 });
+    await until("window.__story.t > 0.5", 8000, "the story plays");
+    const call = await scene();
+    assert.deepEqual([call.draft, call.named, call.line], [false, false, "Your iPhone writes down who said what."]);
+    assert.deepEqual(await page.js("__counted"), ["top", "jobs"]);
+    await page.js("document.querySelector('#phone').scrollIntoView({ block: 'center', behavior: 'instant' })");
+    await until("document.querySelector('#pnow').dataset.k === 'demo'", 5000, "the keyboard shows itself");
+    assert.deepEqual(await page.js("__counted"), ["top", "jobs", "iphone"]);
     assert.deepEqual(page.problems, []);
   });
 

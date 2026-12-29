@@ -27,11 +27,11 @@ box.innerHTML='<div></div>';box.setAttribute('role','group');box.setAttribute('a
 const time=()=>{const a=V.el();return silent&&(!a||a.paused)?(performance.now()-silent)/1000:a?a.currentTime:0};
 const api=mountPhone(box.firstChild,{still:!moving,time,level:i=>V.lvl('phone_en',time()-(7-i)*.05)/9,step:n=>St.forEach((e,k)=>e.classList.toggle('on',k<n)),state(k){if(say.textContent!==TX[k])say.textContent=TX[k];now.dataset.k=k},
  play(){silent=0;const go=performance.now();V.play('phone_en',own).catch(()=>{});setTimeout(()=>{const a=V.el();if(a.paused||!a.currentTime)silent=go},1500)},stop(){silent=0;V.stop(own)},pause(b){const a=V.el();if(!a||a.dataset.k!=='phone_en')return;b?a.pause():a.currentTime&&a.paused&&a.play().catch(()=>{})}});
-now.style.setProperty('--t',api.length+'s');if(moving){const see=new IntersectionObserver(([e])=>{if(e.intersectionRatio>=(PH.matches?.42:.55)&&now.dataset.k==='wait'&&!R.classList.contains('glide')){see.disconnect();paused?api.rest():api.demo()}},{threshold:[.42,.55]});now.dataset.k='wait';say.textContent=TX.demo;see.observe(box)}
+now.style.setProperty('--t',api.length+'s');if(moving){const see=new IntersectionObserver(([e])=>{if(e.intersectionRatio>=(PH.matches?.42:.55)&&now.dataset.k==='wait'){see.disconnect();paused?api.rest():api.demo()}},{threshold:[.42,.55]});now.dataset.k='wait';say.textContent=TX.demo;see.observe(box)}
 new IntersectionObserver(([e])=>{if(!e.isIntersecting)api.halt()}).observe(box);
 rests.push(p=>{api.still(p);p&&api.rest()})}
-/* a phone has the iPhone right after the first screen; wider windows have it after the agents */
-const order=()=>{(PH.matches?hero:$('#agents')).after($('#iphone'));$('.more').href=PH.matches?'#iphone':'#jobs'};PH.addEventListener('change',order);order();
+/* a phone has the story right under the first screen and the iPhone after it; wider windows have the iPhone after the agents */
+const order=()=>$(PH.matches?'#jobs':'#agents').after($('#iphone'));PH.addEventListener('change',order);order();
 /* the voice starts in the browser's first language, when it is one of the five; nothing plays */
 {const l=(navigator.language||'').slice(0,2).toLowerCase();if(l!=='en'&&V.N.includes(l))V.set(l,'browser')}
 /* the two stories, and the addresses of the scenes that stood here before: each leads to its part */

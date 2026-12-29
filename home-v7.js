@@ -250,10 +250,10 @@ box.innerHTML='<div></div>';box.setAttribute('role','group');box.setAttribute('a
 const time=()=>{const a=V.el();return silent&&(!a||a.paused)?(performance.now()-silent)/1000:a?a.currentTime:0};
 const api=mountPhone(box.firstChild,{still:!moving,time,level:i=>V.lvl('phone_en',time()-(7-i)*.05)/9,step:n=>St.forEach((e,k)=>e.classList.toggle('on',k<n)),state(k){if(say.textContent!==TX[k])say.textContent=TX[k];now.dataset.k=k},
  play(){silent=0;const go=performance.now();V.play('phone_en',own).catch(()=>{});setTimeout(()=>{const a=V.el();if(a.paused||!a.currentTime)silent=go},1500)},stop(){silent=0;V.stop(own)},pause(b){const a=V.el();if(!a||a.dataset.k!=='phone_en')return;b?a.pause():a.currentTime&&a.paused&&a.play().catch(()=>{})}});
-now.style.setProperty('--t',api.length+'s');if(moving){const see=new IntersectionObserver(([e])=>{if(e.intersectionRatio>=(PH.matches?.42:.55)&&now.dataset.k==='wait'&&!R.classList.contains('glide')){see.disconnect();paused?api.rest():api.demo()}},{threshold:[.42,.55]});now.dataset.k='wait';say.textContent=TX.demo;see.observe(box)}
+now.style.setProperty('--t',api.length+'s');if(moving){const see=new IntersectionObserver(([e])=>{if(e.intersectionRatio>=(PH.matches?.42:.55)&&now.dataset.k==='wait'){see.disconnect();paused?api.rest():api.demo()}},{threshold:[.42,.55]});now.dataset.k='wait';say.textContent=TX.demo;see.observe(box)}
 new IntersectionObserver(([e])=>{if(!e.isIntersecting)api.halt()}).observe(box);
 rests.push(p=>{api.still(p);p&&api.rest()})}
-const order=()=>{(PH.matches?hero:$('#agents')).after($('#iphone'));$('.more').href=PH.matches?'#iphone':'#jobs'};PH.addEventListener('change',order);order();
+const order=()=>$(PH.matches?'#jobs':'#agents').after($('#iphone'));PH.addEventListener('change',order);order();
 {const l=(navigator.language||'').slice(0,2).toLowerCase();if(l!=='en'&&V.N.includes(l))V.set(l,'browser')}
 {/* What the two stories share, the phone's (story.js) and the computer's (stages.js): the icons, the sentence in three
    pieces and the three cards it turns into. build.py puts it in front of them, inside one block with them */
