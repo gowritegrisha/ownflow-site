@@ -28,6 +28,9 @@
  *   without it. /buy?plan=max sells Max or nothing, never Pro. Every
  *   /billing/status says "x-ownflow-plans: max", or the server calls a Max
  *   plan "pro".
+ * - code_sign_up_open says whether an emailed code may make a new account.
+ *   While it is false the code only signs in an account that exists, and a new
+ *   person signs up or buys with Google.
  * - Nothing here grants a plan. The webhook does, when Stripe confirms.
  *
  * Events, only after the visitor allowed analytics (analytics.js):
@@ -42,6 +45,9 @@
     sales_open: true,
     // Max, on top of sales_open. The server has its own switch for it too.
     max_open: true,
+    // New accounts by emailed code. Off until Mac 0.11.0 is out: the released Mac apps have codes switched off, so an
+    // account made with one has no way into them.
+    code_sign_up_open: false,
     supabase_url: "https://vppwhrhiegiqijxupxvn.supabase.co",
     supabase_publishable_key: "sb_publishable_vfFjoG0zXtejDeXUX7goxg_Z6NoHKa2",
     api_base: "https://vppwhrhiegiqijxupxvn.supabase.co/functions/v1/api/v1",
@@ -662,13 +668,15 @@
       noteBuyPlan();
       try {
         const client = await loadClient();
-        const options = { emailRedirectTo: returnUrl(), shouldCreateUser: true };
+        const options = { emailRedirectTo: returnUrl(), shouldCreateUser: config.code_sign_up_open };
         // Here too, after the wait: for a field never focused, and for a form drawn again while the library loaded.
         startCheck();
         if (captcha) options.captchaToken = await captcha.token();
         const result = await client.auth.signInWithOtp({ email: email, options: options });
         if (result.error) {
-          fail(result.error.status === 429 ? "err_too_many_emails" : "err_sign_in_failed");
+          // otp_disabled is Supabase's answer for an address with no account when it may create none.
+          if (result.error.code === "otp_disabled") fail("err_no_account");
+          else fail(result.error.status === 429 ? "err_too_many_emails" : "err_sign_in_failed");
           return;
         }
         state.step = "code";

@@ -57,7 +57,10 @@ window.supabase = {
         async signInWithOAuth(args) { window.__sb.calls.push(["signInWithOAuth", args]); return { data: {}, error: null }; },
         async signInWithOtp(args) {
           window.__sb.calls.push(["signInWithOtp", args]);
-          return { data: {}, error: args.email.startsWith("limit@") ? { status: 429 } : null };
+          if (args.email.startsWith("limit@")) return { data: {}, error: { status: 429 } };
+          // "stranger@" has no account. Asked to create none, Supabase Auth refuses it and sends nothing.
+          const refused = args.email.startsWith("stranger@") && args.options.shouldCreateUser === false;
+          return { data: {}, error: refused ? { status: 422, code: "otp_disabled" } : null };
         },
         async verifyOtp(args) {
           window.__sb.calls.push(["verifyOtp", args]);
@@ -117,7 +120,10 @@ export const switches = (salesOpen, maxOpen) => [
   [/max_open: (?:false|true),/g, `max_open: ${maxOpen},`],
 ];
 
-function copySite(dest, port, salesOpen, words, banner, captcha, maxOpen) {
+/** Sets the switch for new accounts by emailed code, whichever way the repository has it. */
+const codeSignUp = (code, open) => code.replace(/code_sign_up_open: (?:false|true),/, `code_sign_up_open: ${open},`);
+
+function copySite(dest, port, salesOpen, words, banner, captcha, maxOpen, codeSignUpOpen) {
   fs.cpSync(SITE, dest, {
     recursive: true,
     filter: (src) => {
@@ -142,7 +148,7 @@ function copySite(dest, port, salesOpen, words, banner, captcha, maxOpen) {
     [/turnstile_site_key: "",/g, `turnstile_site_key: "${captcha ? "test-site-key" : ""}",`],
     [/turnstile_src: "[^"]*",/g, `turnstile_src: "http://127.0.0.1:${port}/ts/api.js",`],
   ];
-  fs.writeFileSync(file, swapped(fs.readFileSync(file, "utf8"), swaps));
+  fs.writeFileSync(file, codeSignUp(swapped(fs.readFileSync(file, "utf8"), swaps), codeSignUpOpen));
   if (words) {
     for (const lang of ["en", "es"]) fs.writeFileSync(path.join(dest, `billing/words.${lang}.json`), JSON.stringify(words(lang, WORDS[lang])));
   }
@@ -228,7 +234,7 @@ function answer(state, method, route, auth, body) {
  * `banner` leaves the analytics question on, under a key of no project: nothing
  * loads unless a test presses "Allow", and what it then sends stays here.
  */
-export async function setup({ salesOpen = true, words = null, banner = false, captcha = false, maxOpen = false } = {}) {
+export async function setup({ salesOpen = true, words = null, banner = false, captcha = false, maxOpen = false, codeSignUpOpen = false } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ownflow-pay-site-"));
   const srv = { log: [], state: freshState() };
   const server = http.createServer((req, res) => {
@@ -278,7 +284,7 @@ export async function setup({ salesOpen = true, words = null, banner = false, ca
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = server.address().port;
-  copySite(root, port, salesOpen, words, banner, captcha, maxOpen);
+  copySite(root, port, salesOpen, words, banner, captcha, maxOpen, codeSignUpOpen);
   const base = `http://127.0.0.1:${port}`;
   const chrome = await launchChrome("ownflow-pay-chrome-");
   const page = chrome.page;
