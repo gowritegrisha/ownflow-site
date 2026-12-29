@@ -45,7 +45,7 @@ To roll back the home and pricing pages: `git revert` the commit that published 
 
 ```sh
 git revert <commit>
-git checkout <commit> -- home-v7.css home-v7.js pricing-v3.css pricing-v2.js assets/home/voice assets/home/photo-mira.webp assets/home/photo-leo.webp assets/home/photo-you.webp assets/pricing
+git checkout <commit> -- home-v7.css home-v7.js pricing-v3.css pricing-v2.js assets/home/voice assets/home/photo-mira.webp assets/home/photo-leo.webp assets/home/photo-you.webp 'assets/home/story-*.webp' assets/pricing
 git commit -m "Keep the new pages' files for cached visitors"
 ```
 
@@ -120,6 +120,7 @@ node --test _tests/billing.test.mjs
 node --test _tests/buy.test.mjs
 node --test _tests/withdraw.test.mjs
 node --test _tests/home.test.mjs
+node --test _tests/home-voice.test.mjs
 node --test _tests/pricing.test.mjs
 node --test _tests/max.test.mjs
 node --test _tests/sale-pages.test.mjs
