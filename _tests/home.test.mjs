@@ -354,6 +354,18 @@ describe("the home page's files", () => {
     assert.doesNotMatch(scene, /\bsent\b/);
   });
 
+  test("the words for a call and for sending, and the names on the call's card", () => {
+    const page = visible(html);
+    assert.ok(page.includes("on a call, it writes down your words and theirs. nobody new joins."));
+    assert.ok(page.includes("no. it prepares the email. you look at it and press send."));
+    const card = html.slice(html.indexOf('id="callcard"'), html.indexOf('id="callpill"'));
+    assert.deepEqual([...card.matchAll(/<small>([^<]*)<\/small><span>/g)].map((m) => m[1]), ["Them", "You", "Them"]);
+    assert.ok(card.includes(">Check the old links<"));
+    // the lines the script draws while the call plays carry the same two names
+    assert.doesNotMatch(js, /\['them','(?!Them')/);
+    assert.doesNotMatch(js, /Leo checks the old links/);
+  });
+
   // the line under each scene, one per scene and in their order
   const cues = () => [...html.matchAll(/<div class="cue" data-cue="(\w+)"[^>]*>([\s\S]*?)(?=<div class="cue"|<p class="vh")/g)].map((m) => [m[1], m[2]]);
 
