@@ -105,7 +105,8 @@ describe("on a phone", { skip }, () => {
     await phone(t, { session: SESSION });
     t.srv.state.delay = 2000;
     await t.open("account");
-    await t.sees(word("account_loading"));
+    // Said, not shown: the words stand outside main.
+    await t.sees(word("account_loading"), "body");
     assert.equal(await t.visible(sentence), false, "loading");
 
     await phone(t, { session: SESSION });

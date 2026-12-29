@@ -805,6 +805,7 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
 
   test("on a phone the buttons sign up, on a computer they download", async () => {
     const shown = () => page.js(`[...document.querySelectorAll('.btn')].filter((e) => e.offsetWidth).map((e) => [e.textContent.trim(), e.getAttribute('href')])`);
+    const fine = () => page.js(`document.querySelector(".hero .fine").innerText.trim()`);
     const pro = ["Compare plans", "pricing"];
     const signUp = ["Sign up free", "account#sign-up"];
     const download = ["Download for Mac", "download"];
@@ -812,11 +813,12 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
       await answered("/", { width, height: 844 });
       assert.deepEqual(await shown(), [["Log in", "account"], signUp, signUp, pro, signUp], `${width}`);
       // "No account." stands beside Download only: the button here asks for one
-      assert.equal(await page.js(`document.querySelector(".hero .fine").innerText.trim()`), "Dictation and calls are free on Mac and iPhone.", `${width}`);
+      assert.equal(await fine(), "Dictation and calls are free on Mac and iPhone.", `${width}`);
     }
     for (const width of [601, 1440]) {
       await answered("/", { width, height: 900 });
       assert.deepEqual(await shown(), [["Download", "download"], download, download, pro, download], `${width}`);
+      assert.equal(await fine(), "Dictation and calls are free on Mac and iPhone. No account.", `${width}`);
     }
     await page.send("Emulation.clearDeviceMetricsOverride");
   });
