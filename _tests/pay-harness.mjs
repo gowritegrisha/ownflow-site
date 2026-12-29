@@ -2,7 +2,7 @@
 // fake supabase-js, a pretend billing server and headless Chrome.
 //
 // The pretend server follows the voice-app api's /v1/billing routes (terms,
-// checkout, portal, status, withdraw, withdraw_form). The fields it adds to the
+// checkout, portal, status, withdraw, withdraw_form) and /v1/auth/admit. The fields it adds to the
 // status answer (prices, price, refund_until, withdrawal) are what the site
 // reads and the server does not send yet; without prices nothing is sold.
 
@@ -64,6 +64,8 @@ window.supabase = {
         },
         async verifyOtp(args) {
           window.__sb.calls.push(["verifyOtp", args]);
+          // "0000000000" stands for a connection that drops, as supabase-js reports one.
+          if (args.token === "0000000000") return { data: {}, error: { name: "AuthRetryableFetchError", status: 0 } };
           if (args.token !== "${CODE}") return { data: {}, error: { status: 403 } };
           signIn(args.email);
           return { data: {}, error: null };
@@ -185,6 +187,8 @@ function answer(state, method, route, auth, body) {
   if (!open && auth !== "Bearer stub-token") return error(401, "unauthorized");
   const ok = (value) => ({ status: 200, body: value });
   switch (`${method} ${route}`) {
+    case "POST /auth/admit":
+      return ok({ user_id: "u1", cohort: "beta", membership: "active" });
     case "GET /billing/status":
       return ok({
         subscription: state.sub,
