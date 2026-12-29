@@ -59,7 +59,7 @@ describe("on a phone", { skip }, () => {
     }
     const terms = await t.page.js(`(() => { const a = document.querySelector("[data-cta-id=account-footer_terms]"); return [new URL(a.href).pathname, new URL(a.href).hash]; })()`);
     assert.deepEqual(terms, ["/terms", "#es"]);
-    await fit(t, "account");
+    await t.fits("account");
   });
 
   // /account has its own screens (above); the site's header and signed-in line stay on /billing/done.
