@@ -594,6 +594,8 @@ async function strangers(t, lang) {
     return copy.map((n) => n.innerText || n.textContent).join(" ");
   })()`);
   const patterns = Object.values(WORDS[lang])
+    // "or" and "o", the divider on /account, would take those letters out of whatever else is left.
+    .filter((v) => v.length > 2)
     .sort((a, b) => b.length - a.length)
     .map((v) => new RegExp(v.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{(\w+)\}/g, "(?:\\d{1,2}(?: de)? \\p{L}+(?: de)? \\d{4}(?: \\d\\d:\\d\\d)?|\\d\\d:\\d\\d|[€$]?\\s?[\\d.,]+\\s?[€$]?|[\\w.+-]+@[\\w.-]+\\w|Pro|Max|" + WORDS[lang].withdraw_keep_link + ")?"), "gu"));
   for (const pattern of patterns) text = text.replace(pattern, " ");

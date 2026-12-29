@@ -218,13 +218,13 @@ describe("the analytics question covers no button or field", { skip }, () => {
   test("Tab reaches the box after the content and before the footer", async () => {
     await asked("account", null, 1280, 800);
     const order = [];
-    for (let i = 0; i < 40 && !order.includes("account-footer_pricing"); i += 1) {
+    for (let i = 0; i < 40 && !order.includes("account-footer_terms"); i += 1) {
       await t.key("Tab");
       order.push(await t.page.js("document.activeElement.getAttribute('data-cta-id') || document.activeElement.id"));
     }
     const at = (id) => order.indexOf(id);
     assert.ok(at("account-send_code") >= 0 && at("account-send_code") < at("account-banner_allow"), order.join(", "));
-    assert.ok(at("account-banner_deny") < at("account-footer_pricing"), order.join(", "));
+    assert.ok(at("account-banner_deny") < at("account-footer_terms"), order.join(", "));
   });
 
   // Answered at the end of the page, the box leaves less below than the window

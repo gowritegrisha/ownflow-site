@@ -28,6 +28,12 @@
  *   without it. /buy?plan=max sells Max or nothing, never Pro. Every
  *   /billing/status says "x-ownflow-plans: max", or the server calls a Max
  *   plan "pro".
+ * - code_sign_up_open says whether an emailed code may make a new account.
+ *   While it is false the code only signs in an account that exists, and a new
+ *   person signs up or buys with Google.
+ * - /account is drawn as its own screens: "Welcome back", "Create an account"
+ *   (at /account#sign-up), the code and "Your account". Before "Your account"
+ *   it asks /v1/auth/admit, which takes a place for a new person.
  * - Nothing here grants a plan. The webhook does, when Stripe confirms.
  *
  * Events, only after the visitor allowed analytics (analytics.js):
@@ -42,6 +48,14 @@
     sales_open: true,
     // Max, on top of sales_open. The server has its own switch for it too.
     max_open: true,
+    // New accounts by emailed code. Off until Mac 0.11.0 is out: the released Mac apps have codes switched off, so an
+    // account made with one has no way into them.
+    code_sign_up_open: false,
+    // The emailed code as the server sends it: its digits, and the longest it lives (mailer_otp_length and
+    // mailer_otp_exp in Auth). Supabase answers the same for a wrong and an expired code, so only this clock can say
+    // a code has expired.
+    code_length: 10,
+    code_ttl_ms: 60 * 60 * 1000,
     supabase_url: "https://vppwhrhiegiqijxupxvn.supabase.co",
     supabase_publishable_key: "sb_publishable_vfFjoG0zXtejDeXUX7goxg_Z6NoHKa2",
     api_base: "https://vppwhrhiegiqijxupxvn.supabase.co/functions/v1/api/v1",
@@ -89,6 +103,10 @@
   const CONFIRM_POLL_MS = 3000;
   const CONFIRM_WAIT_MS = 60000;
   const SUPPORT_EMAIL = "support@ownflow.ai";
+  const MAC_URL = "https://ownflow.ai/download";
+  const MAC_ADDRESS = "ownflow.ai/download";
+  // Set while a Google sign-in started on "Create an account" is away, so that a failed one comes back to it.
+  const SIGN_UP_KEY = "ownflow_sign_up";
   const LANGS = ["en", "es"];
   const CURRENCIES = ["eur", "usd"];
   const PLAN_NAMES = { pro: "plan_pro", max: "plan_max" };
@@ -185,8 +203,22 @@
     return node;
   }
 
+  /** The ring of the plan's heading on /account. */
+  const RING_MARK = '<svg width="37" height="37" viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M32 5a27 27 0 1 0 0 54a27 27 0 1 0 0-54M37.5 14.5a15 15 0 1 0 0 30a15 15 0 1 0 0-30"/></svg>';
+
+  /**
+   * Google refuses to sign people in inside other apps' browsers. Named apps, Android's web view ("; wv)") and iOS's,
+   * which leaves "Safari/" out.
+   */
+  function inAppBrowser() {
+    const ua = navigator.userAgent || "";
+    if (/FBAN|FBAV|FB_IAB|Instagram|LinkedInApp|\bLine\/|MicroMessenger|Snapchat|musical_ly|BytedanceWebview|TikTok|Twitter|Pinterest/i.test(ua)) return true;
+    if (/Android/.test(ua) && /; wv\)/.test(ua)) return true;
+    return /iPhone|iPad|iPod/.test(ua) && !/Safari\//.test(ua) && navigator.standalone !== true;
+  }
+
   /** Google's mark, on the sign-in button. */
-  const GOOGLE_MARK = '<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+  const GOOGLE_MARK ='<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
 
   const one = (selector) => document.querySelector(selector);
   const all = (selector) => Array.from(document.querySelectorAll(selector));
@@ -612,12 +644,17 @@
    * The sign-in block, the same on every page that has one: Google, or a code
    * sent by email. `onSession` runs once a typed code signed the person in; a
    * Google sign-in and the email's button come back through ?code= instead.
+   *
+   * /account passes `drawn`, and then the block draws its own screens, title
+   * and all: active() says whether it shows, creating() whether it is "Create
+   * an account", stepChanged() follows a redraw and leaving() a Google sign-in.
    */
-  function signInPanel(box, onSession) {
-    const state = { step: "start", email: "", error: "" };
+  function signInPanel(box, onSession, drawn) {
+    const state = { step: "start", email: "", error: "", code: "", sentAt: 0 };
     let captcha = null;
     // Where the check goes in the form now on screen; null when that form asks for no email.
     let captchaBox = null;
+    let expiry = null;
 
     // The check starts with the first use of the email field, as in the apps, so a visitor who signs in with Google
     // is not checked. Not before the box is shown: a widget in a hidden box would wait for nobody.
@@ -625,10 +662,20 @@
       if (captchaBox && !captcha) captcha = captchaIn(captchaBox);
     }
 
+    const expired = () => state.step === "code" && Date.now() - state.sentAt >= config.code_ttl_ms;
+
+    /** A lost connection or a broken server is no wrong address and no wrong code. */
+    function errorKey(error, fallback) {
+      if (error.status === 429) return "err_too_many_emails";
+      if (error.name === "AuthRetryableFetchError" || !error.status || error.status >= 500) return "err_network";
+      return fallback;
+    }
+
     async function google(button) {
       if (isBusy(button)) return;
       setBusy(button, true);
       noteBuyPlan();
+      if (drawn) drawn.leaving();
       try {
         const client = await loadClient();
         const result = await client.auth.signInWithOAuth({
@@ -643,6 +690,13 @@
       }
     }
 
+    /** The code on screen ran out: what was said about it before no longer counts. */
+    function expireCode() {
+      if (state.step !== "code") return;
+      state.error = "";
+      draw();
+    }
+
     function fail(key) {
       state.error = key;
       draw();
@@ -652,6 +706,7 @@
 
     async function sendCode(email, button) {
       if (isBusy(button)) return;
+      const again = state.step === "code";
       state.email = email;
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         fail("err_email_invalid");
@@ -660,21 +715,35 @@
       setBusy(button, true);
       button.textContent = t("sign_in_sending");
       noteBuyPlan();
+      // "We sent a code to…" from the time before is not said over this try.
+      if (again) say(null);
       try {
         const client = await loadClient();
-        const options = { emailRedirectTo: returnUrl(), shouldCreateUser: true };
+        const options = { emailRedirectTo: returnUrl(), shouldCreateUser: config.code_sign_up_open };
         // Here too, after the wait: for a field never focused, and for a form drawn again while the library loaded.
         startCheck();
         if (captcha) options.captchaToken = await captcha.token();
         const result = await client.auth.signInWithOtp({ email: email, options: options });
         if (result.error) {
-          fail(result.error.status === 429 ? "err_too_many_emails" : "err_sign_in_failed");
+          // otp_disabled is Supabase's answer for an address with no account when it may create none.
+          if (result.error.code === "otp_disabled") fail("err_no_account");
+          else fail(errorKey(result.error, "err_sign_in_failed"));
           return;
         }
+        // The address it went to, whatever was typed into the field while the request was away.
+        state.email = email;
         state.step = "code";
         state.error = "";
+        state.code = "";
+        state.sentAt = Date.now();
+        clearTimeout(expiry);
+        // The page says so by itself when the code runs out while it is open.
+        if (drawn) expiry = setTimeout(expireCode, config.code_ttl_ms);
         draw();
-        box.querySelector("input").focus();
+        if (!drawn) box.querySelector("input").focus();
+        // Not the field: that would open the keyboard over the screen the person has not read yet.
+        else if (again) say(() => [t("sign_in_code_sent", { email: state.email })]);
+        else focusOn(box.querySelector("h1"));
       } catch (e) {
         fail("err_sign_in_unavailable");
       }
@@ -687,17 +756,36 @@
         const client = await loadClient();
         const result = await client.auth.verifyOtp({ email: state.email, token: code.replace(/\s/g, ""), type: "email" });
         if (result.error) {
-          fail("err_code_wrong");
+          fail(errorKey(result.error, "err_code_wrong"));
           return;
         }
+        clearTimeout(expiry);
         state.step = "start";
         state.error = "";
+        state.code = "";
         draw();
         say(null);
         onSession(await currentSession());
       } catch (e) {
         fail("err_sign_in_unavailable");
       }
+    }
+
+    /** From the code back to the address, which stays filled in. */
+    function back() {
+      clearTimeout(expiry);
+      state.step = "start";
+      state.error = "";
+      state.code = "";
+      say(null);
+      draw();
+    }
+
+    function googleButton(cls, key) {
+      const button = el("button", { type: "button", class: cls, "data-action": "sign_in_google", "data-cta-id": ctaId("sign_in"), text: t(key) });
+      button.insertAdjacentHTML("afterbegin", GOOGLE_MARK);
+      button.addEventListener("click", () => google(button));
+      return button;
     }
 
     function field(id, labelKey, attrs) {
@@ -709,52 +797,149 @@
       return [el("label", { for: id, text: t(labelKey) }), input];
     }
 
+    const errorLine = (key) => (key ? [el("p", { class: "field-error", id: "signin-error", role: "alert", text: t(key) })] : []);
+    const checkBox = () => (config.turnstile_site_key ? el("div", { "data-captcha": "" }) : null);
+
+    /** The address and the button that asks for its code. */
+    function emailForm(labelKey, sendKey, sendClass, attrs) {
+      const form = el("form", { class: "pay-form", novalidate: "" });
+      const [label, input] = field("signin-email", labelKey, Object.assign({ type: "email", autocomplete: "email", value: state.email }, attrs));
+      const send = el("button", { type: "submit", class: sendClass, "data-cta-id": ctaId("send_code"), text: t(sendKey) });
+      const check = checkBox();
+      [label, input].concat(errorLine(state.error), check || [], [el("p", {}, [send])]).forEach((node) => form.appendChild(node));
+      captchaBox = check;
+      input.addEventListener("focus", startCheck);
+      input.addEventListener("input", () => { state.email = input.value; });
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        sendCode(input.value.trim(), send);
+      });
+      return form;
+    }
+
+    // ---- /buy and /withdraw: inside their card ----------------------------
+
+    function drawCard() {
+      if (state.step === "start") {
+        box.appendChild(el("p", {}, [googleButton("btn", "sign_in_google")]));
+        box.appendChild(emailForm("sign_in_email_label", "sign_in_send_code", "btn btn-secondary"));
+        return;
+      }
+      const form = el("form", { class: "pay-form", novalidate: "" });
+      form.appendChild(el("p", { role: "status", text: t("sign_in_code_sent", { email: state.email }) }));
+      const [label, input] = field("signin-code", "sign_in_code_label", { type: "text", inputmode: "numeric", autocomplete: "one-time-code" });
+      const submit = el("button", { type: "submit", class: "btn", "data-cta-id": ctaId("verify_code"), text: t("sign_in_code_submit") });
+      const other = el("button", { type: "button", class: "link-button", "data-cta-id": ctaId("other_email"), text: t("sign_in_other_email") });
+      other.addEventListener("click", () => {
+        back();
+        box.querySelector("#signin-email").focus();
+      });
+      [label, input].concat(errorLine(state.error), [el("p", { class: "pay-actions" }, [submit, other])]).forEach((node) => form.appendChild(node));
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        verify(input.value, submit);
+      });
+      box.appendChild(form);
+    }
+
+    // ---- /account: its own screens ----------------------------------------
+
+    function drawStart() {
+      const creating = drawn.creating();
+      box.append(
+        el("h1", { text: t(creating ? "sign_up_title" : "welcome_title") }),
+        el("p", { class: "lead", text: t(creating ? "sign_up_lead" : "welcome_lead") })
+      );
+      box.appendChild(inAppBrowser() ? el("p", { class: "in-app", text: t("in_app_browser") }) : googleButton("provider", "continue_google"));
+      // A new person has Google only while an emailed code creates no account. Without Google, the Mac needs none.
+      if (creating && !config.code_sign_up_open) {
+        box.appendChild(macLink());
+        return;
+      }
+      box.appendChild(el("p", { class: "or", text: t("or_divider") }));
+      box.appendChild(emailForm("email_label", "send_code", "btn", { placeholder: t("email_placeholder") }));
+    }
+
+    function drawCode() {
+      const over = expired();
+      // What the last press ran into comes first: a new code that could not be sent says so.
+      const problem = state.error || (over ? "code_expired" : "");
+      const form = el("form", { class: "code-form", novalidate: "" });
+      const input = el("input", {
+        id: "signin-code", name: "signin-code", class: "code", type: "text", inputmode: "numeric", autocomplete: "one-time-code", spellcheck: "false",
+      });
+      input.value = state.code;
+      if (problem) {
+        input.setAttribute("aria-invalid", "true");
+        input.setAttribute("aria-describedby", "signin-error");
+      }
+      const resend = el("button", { type: "button", class: over ? "btn" : "plain", "data-cta-id": ctaId("resend_code"), text: t("resend_code") });
+      resend.addEventListener("click", () => {
+        // The check for a resend starts with the press.
+        startCheck();
+        sendCode(state.email, resend);
+      });
+      const submit = el("button", { type: "submit", class: "btn", "data-cta-id": ctaId("verify_code"), text: t("code_continue") });
+      const change = el("button", { type: "button", class: "plain soft", "data-cta-id": ctaId("other_email"), text: t("change_email") });
+      change.addEventListener("click", () => {
+        back();
+        focusOn(box.querySelector("h1"));
+      });
+      const check = checkBox();
+      captchaBox = check;
+      const send = () => {
+        // The clock can run out while the person is in their mail.
+        if (expired()) expireCode();
+        else verify(input.value, submit);
+      };
+      let digits = state.code.replace(/\D/g, "").length;
+      input.addEventListener("paste", () => { digits = 0; });
+      input.addEventListener("input", () => {
+        const now = input.value.replace(/\D/g, "");
+        // A whole code at once, pasted or filled in, goes by itself. Typed digit by digit, it waits for Continue.
+        const whole = !over && now.length === config.code_length && digits < config.code_length - 1;
+        digits = now.length;
+        if (whole) input.value = now;
+        state.code = input.value;
+        if (whole) send();
+      });
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (over) resend.click();
+        else send();
+      });
+      [el("label", { for: "signin-code", class: "sr-only", text: t("sign_in_code_label") }), input]
+        .concat(errorLine(problem), check || [], over ? [resend] : [submit, resend], [change])
+        .forEach((node) => form.appendChild(node));
+      box.append(
+        el("h1", { text: t("code_title") }),
+        el("p", { class: "lead" }, [t("code_lead"), el("strong", { text: state.email })]),
+        form
+      );
+    }
+
     function draw() {
-      const typed = box.querySelector("input");
+      // /buy and /withdraw keep what was typed by reading the field; /account's fields report it as it is typed.
+      const typed = drawn ? null : box.querySelector("input");
       if (typed && typed.id === "signin-email" && state.step === "start") state.email = typed.value;
       if (captcha) captcha.remove();
       captcha = null;
       captchaBox = null;
       box.replaceChildren();
-      const form = el("form", { class: "pay-form", novalidate: "" });
-      const error = state.error ? [el("p", { class: "field-error", id: "signin-error", role: "alert", text: t(state.error) })] : [];
-      if (state.step === "start") {
-        const googleButton = el("button", { type: "button", class: "btn", "data-action": "sign_in_google", "data-cta-id": ctaId("sign_in"), text: t("sign_in_google") });
-        googleButton.insertAdjacentHTML("afterbegin", GOOGLE_MARK);
-        googleButton.addEventListener("click", () => google(googleButton));
-        box.appendChild(el("p", {}, [googleButton]));
-        const [label, input] = field("signin-email", "sign_in_email_label", { type: "email", autocomplete: "email", value: state.email });
-        const send = el("button", { type: "submit", class: "btn btn-secondary", "data-cta-id": ctaId("send_code"), text: t("sign_in_send_code") });
-        const check = config.turnstile_site_key ? el("div", { "data-captcha": "" }) : null;
-        [label, input].concat(error, check || [], [el("p", {}, [send])]).forEach((node) => form.appendChild(node));
-        captchaBox = check;
-        input.addEventListener("focus", startCheck);
-        form.addEventListener("submit", (event) => {
-          event.preventDefault();
-          sendCode(input.value.trim(), send);
-        });
-      } else {
-        form.appendChild(el("p", { role: "status", text: t("sign_in_code_sent", { email: state.email }) }));
-        const [label, input] = field("signin-code", "sign_in_code_label", { type: "text", inputmode: "numeric", autocomplete: "one-time-code" });
-        const submit = el("button", { type: "submit", class: "btn", "data-cta-id": ctaId("verify_code"), text: t("sign_in_code_submit") });
-        const other = el("button", { type: "button", class: "link-button", "data-cta-id": ctaId("other_email"), text: t("sign_in_other_email") });
-        other.addEventListener("click", () => {
-          state.step = "start";
-          state.error = "";
-          draw();
-          box.querySelector("#signin-email").focus();
-        });
-        [label, input].concat(error, [el("p", { class: "pay-actions" }, [submit, other])]).forEach((node) => form.appendChild(node));
-        form.addEventListener("submit", (event) => {
-          event.preventDefault();
-          verify(input.value, submit);
-        });
+      if (!drawn) drawCard();
+      else if (drawn.active()) {
+        if (state.step === "start") drawStart();
+        else drawCode();
+        drawn.stepChanged();
       }
-      box.appendChild(form);
     }
 
-    renderers.push(draw);
+    // /account draws it as part of its own redraw.
+    if (!drawn) renderers.push(draw);
     return {
+      draw: draw,
+      back: back,
+      step: () => state.step,
       reset() {
         state.step = "start";
         state.error = "";
@@ -763,6 +948,46 @@
         draw();
       },
     };
+  }
+
+  // ---- the Mac link ---------------------------------------------------------
+
+  /**
+   * "Share Mac link" on a phone, "Download" on a computer. `address` is the
+   * address on the screen; without one, this shows its own when it has to.
+   */
+  function macLink(address) {
+    const own = address ? null : el("p", { class: "mac-address", text: MAC_ADDRESS });
+    if (own) own.hidden = true;
+    const share = el("button", { type: "button", class: "btn phn", "data-cta-id": ctaId("share_mac_link"), text: t("share_mac_link") });
+    const download = el("a", { class: "btn mac", href: "download", "data-cta-id": ctaId("download"), text: t("header_download") });
+    const note = el("p", { class: "mac-status", role: "status" });
+    share.addEventListener("click", () => shareMacLink(note, address || own));
+    return el("div", { class: "mac-link" }, [share, download, note].concat(own || []));
+  }
+
+  async function shareMacLink(note, address) {
+    note.textContent = "";
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ url: MAC_URL });
+        return;
+      } catch (e) {
+        // Closed by the person: nothing to say, and nothing to copy behind their back.
+        if (e && e.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(MAC_URL);
+      note.textContent = t("link_copied");
+    } catch (e) {
+      // No share sheet and no clipboard: the address itself, marked, to copy by hand.
+      address.hidden = false;
+      const range = document.createRange();
+      range.selectNodeContents(address);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+    }
   }
 
   // ---- billing routes ------------------------------------------------------
@@ -889,21 +1114,64 @@
 
   // ---- /account ------------------------------------------------------------
 
-  // The plan, Manage billing (Stripe's portal: card, invoices, cancel), a
-  // cancel that is coming, and withdrawing.
+  // Signed out: "Welcome back", or "Create an account" at /account#sign-up, and the code. Signed in: the account
+  // drawn for Free, and for Pro, Max and given plans what billing has: Manage billing (Stripe's portal: card,
+  // invoices, cancel), a cancel that is coming, and withdrawing.
+  //
+  // admission is /auth/admit's answer, null while it is on its way:
+  //   active    a member
+  //   lost      no answer that a browser can read
+  //   error     the server said it could not tell
+  //   full, paused, disabled, refused   turned away
+  // Only an admitted account is shown what Free includes, how to sign in on the Mac and what to buy. Billing and a
+  // plan that was bought or given stay for everybody.
+  const ADMISSION = {
+    beta_full: "full",
+    admission_paused: "paused",
+    account_disabled: "disabled",
+    beta_not_invited: "refused",
+    email_not_confirmed: "refused",
+    conflict: "refused",
+  };
+  const CLOSED_TITLES = { full: "signups_full", paused: "signups_paused" };
+
   function accountPage() {
-    const state = { session: null, status: null, failed: false };
+    // session: null until it is known, false when signed out. failed: the code of a status that didn't come.
+    const state = { session: null, admission: null, status: null, failed: "" };
+    const signedOutBox = one("[data-account-signed-out]");
+    const signedInBox = one("[data-account-signed-in]");
     const planBox = one("[data-plan-box]");
     const withdrawalBox = one("[data-withdrawal-row]");
+    // "Create an account" at #sign-up, "Welcome back" at the bare address. Any other anchor, "Skip to content" among
+    // them, leaves the screen as it is.
+    let signingUp = window.location.hash === "#sign-up";
+    const creating = () => signingUp;
+
+    // The server has said so. A lost or failed answer is not a yes: the person may be one it would turn away.
+    const member = () => state.admission === "active";
+    const closed = () => state.admission === "full" || state.admission === "paused";
+    const hasPlan = (status) => !!(status && (status.subscription || status.granted_plan_id || status.withdrawal));
 
     function line(text, cls) {
       return el("p", cls ? { class: cls, text: text } : { text: text });
     }
 
+    function planTitle(name) {
+      const title = el("p", { class: "plan-name", text: name });
+      title.insertAdjacentHTML("afterbegin", RING_MARK);
+      return title;
+    }
+
+    /** What Free includes, where a balance would be. */
+    function included() {
+      const rows = [["inc_dictation", "inc_unlimited"], ["inc_calls", "inc_unlimited"], ["inc_notes", "inc_notes_value"], ["inc_rewrites", "inc_rewrites_value"]];
+      return el("dl", { class: "included" }, rows.map(([name, value]) => el("div", {}, [el("dt", { text: t(name) }), el("dd", { text: t(value) })])));
+    }
+
     function manageButton(secondary) {
       const button = el("button", {
         type: "button",
-        class: secondary ? "btn btn-secondary" : "btn",
+        class: secondary ? "btn o" : "btn",
         "data-action": "portal",
         "data-cta-id": "account-manage_billing",
         text: t("manage_billing"),
@@ -932,31 +1200,36 @@
       const given = sub ? "" : status.granted_plan_id;
       // A given plan is named as it is, with nothing to buy, whether or not Max is offered.
       if (given) {
-        planBox.appendChild(el("p", { class: "plan-name", text: planName(given) }));
+        planBox.appendChild(planTitle(planName(given)));
         if (planKey(given) === "plan_pro") planBox.appendChild(line(t("account_given_pro")));
         planBox.appendChild(el("p", {}, [el("a", { href: "pricing", "data-cta-id": ctaId("see_plans"), text: t("see_what_plans_have") })]));
         return;
       }
 
       if (!sub) {
-        planBox.appendChild(el("p", { class: "plan-name", text: t("plan_free") }));
-        planBox.appendChild(line(t("account_free_line")));
-        planBox.appendChild(
-          el("p", {}, [
-            t("pro_includes") + " ",
-            el("a", { href: "pricing", "data-cta-id": ctaId("see_plans"), text: t("see_plans") }),
-          ])
-        );
-        if (config.sales_open) {
-          actions.appendChild(el("a", { class: "btn", href: "buy", "data-cta-id": ctaId("get_pro"), text: t("get_pro") }));
-          if (maxHere && status.max_prices.some((p) => formatPrice(p))) {
-            actions.appendChild(el("a", { class: "btn btn-secondary", href: "buy?plan=max", "data-cta-id": ctaId("get_max"), text: t("get_max") }));
+        // Without admission there is no Free to show and nothing to buy, only billing.
+        if (member()) {
+          planBox.appendChild(planTitle(t("plan_free")));
+          planBox.appendChild(included());
+          if (config.sales_open) {
+            actions.appendChild(el("a", { class: "btn", href: "buy", "data-cta-id": ctaId("get_pro"), text: t("get_pro") }));
+            if (maxHere && status.max_prices.some((p) => formatPrice(p))) {
+              actions.appendChild(el("a", { class: "btn o", href: "buy?plan=max", "data-cta-id": ctaId("get_max"), text: t("get_max") }));
+            }
+          } else {
+            planBox.appendChild(line(t("payments_closed"), "plan-closed"));
           }
-        } else {
-          planBox.appendChild(line(t("payments_closed"), "plan-closed"));
         }
         actions.appendChild(manageButton(true));
         planBox.appendChild(actions);
+        if (member()) {
+          planBox.appendChild(
+            el("p", { class: "fine" }, [
+              t("pro_includes") + " ",
+              el("a", { href: "pricing", "data-cta-id": ctaId("see_plans"), text: t("see_plans") }),
+            ])
+          );
+        }
         planBox.appendChild(line(t("account_past_invoices"), "fine"));
         if (status.stale) planBox.appendChild(line(t("account_stale"), "fine"));
         return;
@@ -967,7 +1240,7 @@
       const priceText = price ? t("price_month", { price: price }) + ". " : "";
       const periodEnd = formatDate(sub.current_period_end);
       const trialEnd = formatDate(sub.trial_end);
-      planBox.appendChild(el("p", { class: "plan-name", text: name }));
+      planBox.appendChild(planTitle(name));
 
       if (sub.status === "trialing") {
         planBox.appendChild(
@@ -1008,7 +1281,7 @@
       if (invoice) {
         planBox.appendChild(line(t("account_open_invoice")));
         actions.appendChild(
-          el("a", { class: "btn btn-secondary", href: invoice, rel: "noopener", "data-cta-id": ctaId("pay_invoice"), "data-cta-private": "", text: t("account_pay_invoice") })
+          el("a", { class: "btn o", href: invoice, rel: "noopener", "data-cta-id": ctaId("pay_invoice"), "data-cta-private": "", text: t("account_pay_invoice") })
         );
       }
 
@@ -1027,7 +1300,7 @@
       const status = state.status || {};
       const withdrawal = status.withdrawal || null;
       const until = status.subscription ? formatDate(openRefundDay(status.refund_until)) : "";
-      const link = el("a", { class: "btn btn-secondary", href: "withdraw", "data-cta-id": ctaId("withdraw"), text: t("withdraw_here") });
+      const link = el("a", { class: "btn o", href: "withdraw", "data-cta-id": ctaId("withdraw"), text: t("withdraw_here") });
       // Asked for or sent back comes first: the server may still send the date.
       if (withdrawal && withdrawal.state === "requested") {
         withdrawalBox.appendChild(line(t("account_withdrawal_requested", { date: formatDate(withdrawal.received_at) })));
@@ -1051,11 +1324,51 @@
       withdrawalBox.appendChild(el("p", {}, [link]));
     }
 
+    /** The Mac to install on, and how to sign in there. */
+    function drawMac(declined) {
+      const box = one("[data-mac]");
+      // Nobody is sent to a Mac with a sign-in the server turned down.
+      show(box, state.admission !== "disabled" && state.admission !== "refused" && state.failed !== "account_disabled");
+      const user = state.session.user || {};
+      const meta = user.app_metadata || {};
+      const google = [meta.provider].concat(meta.providers || []).indexOf("google") >= 0;
+      const how = one("[data-mac-how]");
+      how.textContent = google ? t("mac_sign_in_google") : t("mac_sign_in_email", { email: emailOf(state.session) });
+      show(how, !declined && member());
+      one("[data-mac-share]").replaceChildren(macLink(one("[data-mac-address]")));
+    }
+
+    function drawHeader() {
+      const out = state.session === false;
+      const code = out && panel.step() === "code";
+      show(one('[data-way="back"]'), code);
+      show(one('[data-way="sign_up"]'), out && !code && !creating());
+      show(one('[data-way="log_in"]'), out && !code && creating());
+      show(one('[data-way="log_out"]'), !!state.session);
+    }
+
     function draw() {
-      drawWho(state.session, signOutAndReload);
-      show(one("[data-account-signed-out]"), state.session === false);
-      show(one("[data-account-signed-in]"), !!state.session);
-      if (!state.session) return;
+      show(signedOutBox, state.session === false);
+      show(signedInBox, !!state.session);
+      panel.draw();
+      drawHeader();
+      if (!state.session) {
+        // Nothing of an account stays in the page, hidden or not.
+        one("[data-mac-share]").replaceChildren();
+        planBox.replaceChildren();
+        withdrawalBox.replaceChildren();
+        return;
+      }
+      const waiting = state.admission === null || (closed() && !state.status && !state.failed);
+      show(one("[data-account-loading]"), waiting);
+      show(one("[data-account-body]"), !waiting);
+      if (waiting) return;
+      // Sign-ups closed to an account with nothing bought, or with no word on what it bought: the sentence, and the
+      // Mac, which needs no account.
+      const declined = closed() && (state.status ? !hasPlan(state.status) : !!state.failed);
+      one("[data-account-heading]").textContent = t(declined ? CLOSED_TITLES[state.admission] : "account_title");
+      one("[data-account-lead]").textContent = declined ? t("mac_without_account") : emailOf(state.session);
+      drawMac(declined);
       drawPlan();
       // "Manage billing opens Stripe…" is about the button, so it comes and goes with it.
       show(one("[data-portal-line]"), !!planBox.querySelector('[data-action="portal"]'));
@@ -1064,22 +1377,57 @@
 
     function signedOut() {
       state.session = false;
+      state.admission = null;
       state.status = null;
+      state.failed = "";
       draw();
     }
 
+    async function admit() {
+      try {
+        await api("POST", "/auth/admit", {});
+        return "active";
+      } catch (e) {
+        if (e.code === "unauthorized") return "expired";
+        if (Object.prototype.hasOwnProperty.call(ADMISSION, e.code)) return ADMISSION[e.code];
+        return e.code === "network" ? "lost" : "error";
+      }
+    }
+
+    /** What the page has to say about an admission that didn't go through. */
+    function sayAdmission() {
+      if (state.admission === "disabled") sayError(new BillingError("account_disabled"));
+      else if (state.admission === "lost") sayKey("err_network", "error");
+      else if (state.admission === "error") sayKey("err_fallback", "error");
+      else if (state.admission === "refused") {
+        say(() => [t("err_fallback") + " ", el("a", { href: "mailto:" + SUPPORT_EMAIL, "data-cta-id": ctaId("support_email"), text: SUPPORT_EMAIL })], "error");
+      } else if (closed() && hasPlan(state.status)) {
+        const key = CLOSED_TITLES[state.admission];
+        say(() => [t(key) + " " + t("mac_without_account")]);
+      }
+    }
+
+    async function expire() {
+      await dropSession();
+      signedOut();
+      sayKey("err_unauthorized", "error");
+    }
+
     async function refresh() {
-      state.failed = false;
+      state.failed = "";
       try {
         state.status = await api("GET", "/billing/status", null, false, PLANS_HEADERS);
+        sayAdmission();
       } catch (e) {
         if (await handleAuthError(e)) {
           signedOut();
           sayKey("err_unauthorized", "error");
           return;
         }
-        state.failed = true;
+        state.failed = e.code || "fallback";
         sayError(e);
+        // A refusal is not lost behind "we couldn't reach Ownflow".
+        if (state.admission === "refused" || state.admission === "disabled") sayAdmission();
       }
       draw();
     }
@@ -1103,17 +1451,68 @@
 
     async function signedIn(session) {
       state.session = session;
+      state.admission = null;
+      state.status = null;
+      draw();
+      const admission = await admit();
+      if (admission === "expired") {
+        await expire();
+        return;
+      }
+      state.admission = admission;
+      sayAdmission();
       draw();
       await refresh();
     }
 
-    signInPanel(one("[data-signin]"), signedIn);
+    // A typed code signs in without a new page, so the heading takes the focus, as after a load.
+    async function signedInByCode(session) {
+      await signedIn(session);
+      focusOn(one("[data-account-heading]"));
+    }
+
+    const panel = signInPanel(one("[data-signin]"), signedInByCode, {
+      active: () => state.session === false,
+      creating: creating,
+      stepChanged: () => drawHeader(),
+      leaving: () => storageSet(window.sessionStorage, SIGN_UP_KEY, creating() ? "1" : null),
+    });
     renderers.push(draw);
 
+    one('[data-way="back"]').addEventListener("click", () => {
+      panel.back();
+      focusOn(one("[data-signin] h1"));
+    });
+    one('[data-way="log_out"]').addEventListener("click", signOutAndReload);
+    // "Sign up" and back again, without loading the page anew.
+    window.addEventListener("hashchange", () => {
+      const hash = window.location.hash;
+      const next = hash === "#sign-up" || (hash !== "" && signingUp);
+      if (next === signingUp) return;
+      signingUp = next;
+      if (state.session !== false) return;
+      say(null);
+      panel.back();
+      drawHeader();
+      focusOn(one("[data-signin] h1"));
+    });
+    // The footer's language menu names the language in use.
+    renderers.push(() => {
+      one("[data-lang-current]").textContent = lang.toUpperCase();
+    });
+
     return async function boot() {
+      const back = landing.code || landing.error;
       const session = await startingSession();
-      if (!session) signedOut();
-      else await signedIn(session);
+      if (!session) {
+        if (back && storageGet(window.sessionStorage, SIGN_UP_KEY)) {
+          window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search + "#sign-up");
+          signingUp = true;
+        }
+        signedOut();
+      }
+      storageSet(window.sessionStorage, SIGN_UP_KEY, null);
+      if (session) await signedIn(session);
     };
   }
 
@@ -1874,6 +2273,11 @@
     const target = event.target instanceof Element ? event.target.closest('[data-action="language"]') : null;
     if (!target) return;
     const which = target.getAttribute("data-lang");
+    const menu = target.closest("details");
+    if (menu) {
+      menu.open = false;
+      menu.querySelector("summary").focus();
+    }
     storageSet(window.localStorage, LANG_KEY, which);
     setLanguage(which);
   });
