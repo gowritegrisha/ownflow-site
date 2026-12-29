@@ -1141,6 +1141,8 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
 
   // a story plays by itself once, stops at its end and waits there: it never answers for the visitor
   test("each story plays to its end by itself and waits for the visitor", async () => {
+    // the page before may have asked for its last recording only just now: leave it, so that its requests are all in
+    await page.open("about:blank");
     requests.length = 0;
     await answered("/");
     const asks = (n) => inStage(n, "r.querySelector('.nt p').textContent + ' | ' + r.querySelector('.nt').classList.contains('sm')");
