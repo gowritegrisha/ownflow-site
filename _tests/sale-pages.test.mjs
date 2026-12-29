@@ -168,6 +168,31 @@ describe("the emailed code with a site key set", { skip }, () => {
     assert.deepEqual((await sent()).at(-1), "captcha-after");
   });
 
+  test("a change of language while the sign-in library loads still sends an answer", async () => {
+    await t.fresh();
+    t.srv.state.libraryDelay = 1500;
+    await t.open("account");
+    await touch();
+    await ask("name@example.com");
+    await t.click("[data-action=language][data-lang=es]");
+    assert.ok(await t.page.until("document.documentElement.lang === 'es'"), "the form is drawn again in Spanish");
+    assert.equal(await t.page.js("window.__sb?.calls.length ?? 0"), 0, "before the library came");
+    assert.ok(await t.page.until("document.querySelector('#signin-code')"));
+    const answers = await sent();
+    assert.equal(answers.length, 1);
+    assert.match(String(answers[0]), /^captcha-answer-\d+$/);
+  });
+
+  test("a code asked for without focus on the email field carries an answer", async () => {
+    await t.fresh();
+    await t.open("account");
+    // as a browser's autofill leaves it: filled and sent, never focused
+    await t.page.js("document.querySelector('#signin-email').value = 'name@example.com'; document.querySelector('[data-signin] form').requestSubmit()");
+    assert.ok(await t.page.until("document.querySelector('#signin-code')"));
+    assert.equal(await t.page.js("window.__ts.rendered.length"), 1, "one widget");
+    assert.deepEqual(await sent(), ["captcha-answer-1"]);
+  });
+
   test("each request carries a fresh CAPTCHA answer", async () => {
     await t.fresh();
     await t.open("account");

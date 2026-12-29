@@ -616,6 +616,14 @@
   function signInPanel(box, onSession) {
     const state = { step: "start", email: "", error: "" };
     let captcha = null;
+    // Where the check goes in the form now on screen; null when that form asks for no email.
+    let captchaBox = null;
+
+    // The check starts with the first use of the email field, as in the apps, so a visitor who signs in with Google
+    // is not checked. Not before the box is shown: a widget in a hidden box would wait for nobody.
+    function startCheck() {
+      if (captchaBox && !captcha) captcha = captchaIn(captchaBox);
+    }
 
     async function google(button) {
       if (isBusy(button)) return;
@@ -655,6 +663,8 @@
       try {
         const client = await loadClient();
         const options = { emailRedirectTo: returnUrl(), shouldCreateUser: true };
+        // Here too, after the wait: for a field never focused, and for a form drawn again while the library loaded.
+        startCheck();
         if (captcha) options.captchaToken = await captcha.token();
         const result = await client.auth.signInWithOtp({ email: email, options: options });
         if (result.error) {
@@ -704,6 +714,7 @@
       if (typed && typed.id === "signin-email" && state.step === "start") state.email = typed.value;
       if (captcha) captcha.remove();
       captcha = null;
+      captchaBox = null;
       box.replaceChildren();
       const form = el("form", { class: "pay-form", novalidate: "" });
       const error = state.error ? [el("p", { class: "field-error", id: "signin-error", role: "alert", text: t(state.error) })] : [];
@@ -716,15 +727,10 @@
         const send = el("button", { type: "submit", class: "btn btn-secondary", "data-cta-id": ctaId("send_code"), text: t("sign_in_send_code") });
         const check = config.turnstile_site_key ? el("div", { "data-captcha": "" }) : null;
         [label, input].concat(error, check || [], [el("p", {}, [send])]).forEach((node) => form.appendChild(node));
-        // The check starts with the first use of the field, as in the apps, so a visitor who signs in with Google is
-        // not checked. Not before the box is shown: a widget in a hidden box would wait for nobody.
-        const startCheck = () => {
-          if (check && !captcha) captcha = captchaIn(check);
-        };
+        captchaBox = check;
         input.addEventListener("focus", startCheck);
         form.addEventListener("submit", (event) => {
           event.preventDefault();
-          startCheck();
           sendCode(input.value.trim(), send);
         });
       } else {
