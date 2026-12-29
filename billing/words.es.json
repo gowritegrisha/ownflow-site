@@ -66,6 +66,7 @@
   "err_email_invalid": "Eso no parece una dirección de correo.",
   "err_code_wrong": "El código no es correcto o ha caducado. Revísalo o pide otro.",
   "err_too_many_emails": "Demasiados códigos por ahora. Espera unos minutos o inicia sesión con Google.",
+  "err_no_account": "Si aún no tienes una cuenta de Ownflow, regístrate con Google.",
   "done_confirming": "Confirmando tu pago",
   "done_waiting": "Estamos esperando a que Stripe lo confirme. Tarda unos segundos.",
   "done_on": "{plan} está activo",
