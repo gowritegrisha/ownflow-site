@@ -30,7 +30,6 @@ const SOURCES = fs
   .map((name) => `_src/home/${name}`);
 const SITE = "https://ownflow.ai/";
 const RELEASES = "https://github.com/gowritegrisha/ownflow-releases/releases/latest";
-const MAIL = "mailto:?subject=Ownflow%20for%20Mac&body=https%3A%2F%2Fownflow.ai%2Fdownload";
 const SECTIONS = ["top", "jobs", "agents", "iphone", "price", "close"];
 const JOBS = ["dictation", "rewrite", "meetings", "ask", "done"];
 // every link, button and summary of the page, in the order it has in the markup
@@ -40,9 +39,9 @@ const CTA_IDS = [
   "header_price",
   "header_log_in",
   "header_download",
-  "header_send_link",
+  "header_phone_log_in",
   "hero_download",
-  "hero_send_link",
+  "hero_sign_up",
   "hero_more",
   "hero_pause",
   "jobs_dictation",
@@ -52,14 +51,14 @@ const CTA_IDS = [
   "jobs_done",
   "connect_ai_link",
   "plan_free_download",
-  "plan_free_send_link",
+  "plan_free_sign_up",
   "plan_compare",
   "faq_sends_alone",
   "faq_recordings",
   "faq_consent",
   "faq_languages",
   "close_download",
-  "close_send_link",
+  "close_sign_up",
   "close_pause",
   "pricing_link",
   "footer_support",
@@ -254,14 +253,13 @@ describe("the home page's files", () => {
     );
   });
 
-  test("the ways in and out: download, the Mac link by mail, Log in, Pricing, Pro, your AI, legal", () => {
+  test("the ways in and out: download, sign-up, Log in, Pricing, Pro, your AI, legal", () => {
     assert.deepEqual(linksSaying("Download"), ["download"]);
     assert.deepEqual(linksSaying("Download for Mac"), ["download", "download", "download"]);
-    assert.deepEqual(linksSaying("Log in"), ["account", "account"]);
+    assert.deepEqual(linksSaying("Log in"), ["account", "account", "account"]);
     assert.deepEqual(linksSaying("Compare plans"), ["pricing"]);
-    assert.deepEqual(linksSaying("Get the link"), [MAIL]);
-    // "Send myself the Mac link" opens a mail with the download page's address, and collects nothing
-    assert.deepEqual(linksSaying("Send myself the Mac link"), [MAIL, MAIL, MAIL]);
+    // the phone's three buttons open "Create an account"; the page itself collects nothing
+    assert.deepEqual(linksSaying("Sign up free"), ["account#sign-up", "account#sign-up", "account#sign-up"]);
     for (const [label, target] of [
       ["Changelog", RELEASES],
       ["Pricing", "pricing"],
@@ -402,7 +400,7 @@ describe("the home page's files", () => {
 
   test("under the button, in Free and on recordings: what is free, and where the audio goes", () => {
     const free = "Writes down what you say. Dictation and calls, on your Mac and iPhone, without an account.";
-    assert.ok(html.includes('<p class="fine">Dictation and calls are free on Mac and iPhone. No account.</p>'), "under the button");
+    assert.ok(html.includes('<p class="fine">Dictation and calls are free on Mac and iPhone.<span class="mac"> No account.</span></p>'), "under the button");
     assert.ok(html.includes(`<h3>Free</h3><p>${free}</p>`), "Free");
     const [app] = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
     // the structured data is about the Mac app, and names no iPhone
@@ -841,18 +839,22 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     });
   });
 
-  test("on a phone the buttons send the Mac link by mail, on a computer they download", async () => {
+  test("on a phone the buttons sign up, on a computer they download", async () => {
     const shown = () => page.js(`[...document.querySelectorAll('.btn')].filter((e) => e.offsetWidth).map((e) => [e.textContent.trim(), e.getAttribute('href')])`);
+    const fine = () => page.js(`document.querySelector(".hero .fine").innerText.trim()`);
     const pro = ["Compare plans", "pricing"];
-    const link = ["Send myself the Mac link", MAIL];
+    const signUp = ["Sign up free", "account#sign-up"];
     const download = ["Download for Mac", "download"];
     for (const width of [390, 600]) {
       await answered("/", { width, height: 844 });
-      assert.deepEqual(await shown(), [["Get the link", MAIL], link, link, pro, link], `${width}`);
+      assert.deepEqual(await shown(), [["Log in", "account"], signUp, signUp, pro, signUp], `${width}`);
+      // "No account." stands beside Download only: the button here asks for one
+      assert.equal(await fine(), "Dictation and calls are free on Mac and iPhone.", `${width}`);
     }
     for (const width of [601, 1440]) {
       await answered("/", { width, height: 900 });
       assert.deepEqual(await shown(), [["Download", "download"], download, download, pro, download], `${width}`);
+      assert.equal(await fine(), "Dictation and calls are free on Mac and iPhone. No account.", `${width}`);
     }
     await page.send("Emulation.clearDeviceMetricsOverride");
   });

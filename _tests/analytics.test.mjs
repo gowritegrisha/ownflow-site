@@ -1741,11 +1741,11 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
       assert.match(await page.js(`${BANNER}.textContent`), /Change it later under Analytics\./);
       // The sentence names the footer's button.
       assert.equal(await page.js(`${FOOTER_BUTTON}.textContent`), "Analytics");
-      // On a phone the hero offers "Send myself the Mac link" in place of Download for Mac, which is hidden there. The home
+      // On a phone the hero offers "Sign up free" in place of Download for Mac, which is hidden there. The home
       // page shows the banner only once the five jobs are above the screen, so the hero's button is never under it: not on
       // the first screen, and not after the visitor has been further down and come back.
       const hero = () => page.js(`(() => {
-        const button = [...document.querySelectorAll('[data-cta-id=home-hero_download], [data-cta-id=home-hero_send_link]')]
+        const button = [...document.querySelectorAll('[data-cta-id=home-hero_download], [data-cta-id=home-hero_sign_up]')]
           .find((el) => el.offsetWidth);
         const r = button.getBoundingClientRect();
         return { opacity: getComputedStyle(${BANNER}).opacity, free: [r.top + 3, r.top + r.height / 2, r.bottom - 3]
