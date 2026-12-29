@@ -493,7 +493,7 @@ function draftOff(named){if(!story.classList.contains('draft'))return;clearTimeo
 const beat=()=>{clearTimeout(beatT);beatT=setTimeout(()=>draftOff(true),2200)};
 function disarm(){if(player)player.armed=false;if(fly){cancelAnimationFrame(fly.raf);fly=null;land();draftOff(false)}}
 const land=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!fly)R.classList.remove('glide')}));
-function glide(){const from=scrollY,to=Math.min(R.scrollHeight-innerHeight,story.getBoundingClientRect().top+from);draftOn();if(Math.abs(to-from)<2){beat();return}
+function glide(){const from=scrollY,to=Math.min(R.scrollHeight-innerHeight,Math.ceil(story.getBoundingClientRect().top+from));draftOn();if(Math.abs(to-from)<2){beat();return}
 glides++;R.classList.add('glide');const f=fly={last:from,t0:null},step=ts=>{if(fly!==f)return;if(Math.abs(scrollY-f.last)>2){disarm();return}if(f.t0===null)f.t0=ts;const q=Math.min(1,(ts-f.t0)/600);
 scrollTo({top:from+(to-from)*(q<.5?4*q*q*q:1-(2-2*q)**3/2),behavior:'instant'});f.last=scrollY;if(q<1)f.raf=requestAnimationFrame(step);else{fly=null;land();beat()}};f.raf=requestAnimationFrame(step)}
 

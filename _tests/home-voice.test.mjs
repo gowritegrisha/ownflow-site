@@ -272,6 +272,20 @@ describe("the phone's hero", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROM
     assert.deepEqual(page.problems, []);
   });
 
+  // the first screen is taller than a short window and can end between two pixels; a scroll stops on a whole one
+  test("the move leaves none of the first screen above the story", async () => {
+    await open({ init: "addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('beforeend', '<style>.hero{min-height:700.3px!important}</style>'))" });
+    assert.equal(await page.js("document.querySelector('.hero').getBoundingClientRect().height.toFixed(1)"), "700.3");
+    await until("__hero.tau >= 2 && __hero.tau < 2.5", 15000);
+    await press();
+    await heard();
+    await fast();
+    await glided();
+    const top = await page.js("document.querySelector('.story').getBoundingClientRect().top");
+    assert.ok(top <= 0 && top > -1.5, `the story starts at ${top} px of the window`);
+    assert.deepEqual(page.problems, []);
+  });
+
   test("an ordinary scroll reaches the call with no draft, and the iPhone below still shows itself once", async () => {
     await open();
     await page.js(WATCH_SECTIONS);
