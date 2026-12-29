@@ -273,20 +273,37 @@ describe("the analytics question covers no button or field", { skip }, () => {
     }
   });
   /** What the box should say in `lang`; `now` is the line of a box asked again. */
-  // /account and /billing/done are in the split shape, with "More"; /buy and /withdraw say it all at once.
-  const expected = (lang, now = "", split = false) => {
+  // Every page asks in two layers: the question and what is sent, then the rest under "More". The words are the same.
+  const expected = (lang, now = "") => {
     const { text, privacy, more, allow, deny, footer, region } = WORDS[lang];
-    return { footer, footerLang: lang, lang, region, privacy, text, now, more: split ? more : null, allow, deny };
+    return { footer, footerLang: lang, lang, region, privacy, text, now, more, allow, deny };
   };
 
   /** The page's words arrive after its scripts run, so the box is waited for. */
   async function says(lang, now, label) {
     await t.page.until(`document.querySelector("[data-analytics-banner]")?.lang === ${JSON.stringify(lang)}`);
     const { href, ...said } = await t.page.js(SAID);
-    const split = await t.page.js("document.documentElement.hasAttribute('data-pages')");
-    assert.deepEqual(said, expected(lang, now, split), label);
+    assert.deepEqual(said, expected(lang, now), label);
     assert.match(href, /privacy#site-analytics$/, label);
   }
+
+  // Both pages style their own questions and answers with bare details and summary rules.
+  test("on /index and /pricing, the page's own fold styles stay out of the box", async () => {
+    for (const name of ["index.html", "pricing.html"]) {
+      await t.fresh();
+      await t.page.open(`${t.base}/${name}`);
+      assert.ok(await t.page.until("document.querySelector('[data-analytics-banner] summary')"), name);
+      const look = await t.page.js(`(() => {
+        const box = document.querySelector("[data-analytics-banner]"), fold = getComputedStyle(box.querySelector("details"));
+        box.querySelector("details").open = true;
+        // What "More" opens reads like what stands above it: the same ink, the same full width.
+        const above = getComputedStyle(box.querySelector(":scope > p")), under = getComputedStyle(box.querySelector("details p"));
+        return [fold.borderTopWidth, fold.borderBottomWidth, getComputedStyle(box.querySelector("summary")).fontSize, getComputedStyle(box).fontSize,
+          under.color === above.color, under.paddingLeft, under.paddingRight];
+      })()`);
+      assert.deepEqual(look, ["0px", "0px", look[3], look[3], true, "0px", "0px"], name);
+    }
+  });
 
   test("in Spanish, the box and the footer's button say the accepted words", async () => {
     for (const [name, session] of PAGES) {

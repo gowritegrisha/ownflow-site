@@ -3,21 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Connect your AI to Ownflow: Claude Desktop, Claude Code, Cursor</title>
-  <meta name="description" content="Let Claude Desktop, Claude Code or Cursor read your Ownflow meetings through a local, read-only server. You choose what they see, and every read is logged.">
+  <title>Connect your AI to Ownflow: Claude, ChatGPT, Cursor</title>
+  <meta name="description" content="Let Claude Desktop, ChatGPT desktop, Claude Code or Cursor read your Ownflow meetings through a local, read-only server. You choose what they see, and every read is logged.">
   <link rel="canonical" href="https://ownflow.ai/connect-ai">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Ownflow">
-  <meta property="og:title" content="Connect your AI to Ownflow: Claude Desktop, Claude Code, Cursor">
-  <meta property="og:description" content="Let Claude Desktop, Claude Code or Cursor read your Ownflow meetings through a local, read-only server. You choose what they see, and every read is logged.">
+  <meta property="og:title" content="Connect your AI to Ownflow: Claude, ChatGPT, Cursor">
+  <meta property="og:description" content="Let Claude Desktop, ChatGPT desktop, Claude Code or Cursor read your Ownflow meetings through a local, read-only server. You choose what they see, and every read is logged.">
   <meta property="og:url" content="https://ownflow.ai/connect-ai">
   <meta property="og:image" content="https://ownflow.ai/og-word.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Ownflow. Just say the word">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Connect your AI to Ownflow: Claude Desktop, Claude Code, Cursor">
-  <meta name="twitter:description" content="Let Claude Desktop, Claude Code or Cursor read your Ownflow meetings through a local, read-only server. You choose what they see, and every read is logged.">
+  <meta name="twitter:title" content="Connect your AI to Ownflow: Claude, ChatGPT, Cursor">
+  <meta name="twitter:description" content="Let Claude Desktop, ChatGPT desktop, Claude Code or Cursor read your Ownflow meetings through a local, read-only server. You choose what they see, and every read is logged.">
   <meta name="twitter:image" content="https://ownflow.ai/og-word.png">
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#0a0f1f">
@@ -41,14 +41,14 @@
     </div></div>
     <div class="paper"><div class="w">
     <div class="intro"><div class="txt">
-    <p>Ownflow runs a small server on your Mac. Claude Desktop, Claude Code and Cursor can use it to read your meetings, so you can ask them about yesterday's call without copy and paste.</p>
+    <p>Ownflow runs a small server on your Mac. Claude Desktop, ChatGPT desktop, Claude Code and Cursor can use it to read your meetings, so you can ask them about yesterday's call without copy and paste.</p>
     <p>Try questions like these:</p>
     <ul>
       <li>What did I promise in yesterday's call with Anna?</li>
       <li>Which calls mentioned the lease?</li>
       <li>Turn yesterday's call into tickets.</li>
     </ul>
-    <p class="fine">Agents read the meetings in your Ownflow account, so this needs a Google sign-in. They can't read calls you keep on your Mac.</p>
+    <p class="fine">Agents read the meetings in your Ownflow account, so you need to sign in. They can't read calls you keep on your Mac.</p>
     </div></div>
 
     <section class="row">
@@ -98,10 +98,10 @@
       <li><strong>Off until you turn it on</strong>Until then, no agent can read anything.</li>
       <li><strong>Local only</strong>An agent starts Ownflow's own program on your Mac, and that program talks to the app over a private channel on the same Mac. Ownflow opens no network port.</li>
       <li><strong>You choose about the other people's words</strong>When you turn it on, Ownflow asks whether agents may read what the other people said. Neither answer is preselected. You can change it later.</li>
-      <li><strong>Every read is logged</strong>The log in Ownflow shows when it happened, which client asked, which tool it used and which meetings it read. It holds no content, and it is kept for 30 days on your Mac.</li>
-      <li><strong>Revoke a client any time</strong>Remove one client and its next request is refused, while your other clients keep working. Turn the feature off and every client is refused.</li>
+      <li><strong>Every read is logged</strong>The log in Ownflow shows when it happened, which app asked, which tool it used and which meetings it read. It holds no content, and it is kept for 30 days on your Mac.</li>
+      <li><strong>Remove an app any time</strong>Remove one app and its next request is refused, while your other apps keep working. Turn the switch off and every app is refused.</li>
       <li><strong>Your content is marked as data</strong>Everything an agent reads is wrapped as your content, and the server tells agents not to follow instructions found inside it.</li>
-      <li><strong>Agents are separate companies</strong>What an agent reads goes to its company, under your account with them, for example Anthropic for Claude, or Cursor and the model it uses. Connect only agents you trust with your meetings.</li>
+      <li><strong>Agents are separate companies</strong>What an agent reads goes to its company, under your account with them, for example Anthropic for Claude, OpenAI for ChatGPT, or Cursor and the model it uses. Connect only agents you trust with your meetings.</li>
     </ul>
     </div>
     </section>
@@ -110,12 +110,12 @@
     <h2 id="setup">Set it up</h2>
     <div class="txt">
     <ol>
-      <li>Open Ownflow, go to <strong>Settings → Agents</strong> and turn on Ownflow for agents. Sign in with Google first if you haven't.</li>
+      <li>Open Ownflow, go to <strong>Settings → Connected apps</strong> and turn on <strong>Let apps read Ownflow</strong>. Sign in first if you haven't.</li>
       <li>Choose whether agents may read the other people's words.</li>
-      <li>Add a client. Ownflow shows a ready snippet with your client id and the path to the app. Copy it.</li>
-      <li>Paste it into your client, as shown below.</li>
+      <li>Choose <strong>Add an app</strong> and pick yours: Claude Desktop, ChatGPT desktop, Cursor or Other. For Claude Code, pick Other. Ownflow shows a ready snippet with your client id and the path to the app. Copy it.</li>
+      <li>Paste it into your app, as shown below.</li>
     </ol>
-    <p>Ownflow never edits another app's settings. You paste the snippet yourself. In the examples below, <code>&lt;ownflow_binary&gt;</code> and <code>&lt;id&gt;</code> stand for the path and the client id. Copy the real snippet from Settings → Agents instead of typing them.</p>
+    <p>Ownflow never edits another app's settings. You paste the snippet yourself. In the examples below, <code>&lt;ownflow_binary&gt;</code> and <code>&lt;id&gt;</code> stand for the path and the client id. Copy the real snippet from Ownflow instead of typing them.</p>
 
     <h3 id="claude-desktop">Claude Desktop</h3>
     <p>Open <code>~/Library/Application Support/Claude/claude_desktop_config.json</code>. Add Ownflow under <code>mcpServers</code>, save the file and restart Claude Desktop.</p>
@@ -128,13 +128,16 @@
   }
 }</code></pre>
 
+    <h3 id="chatgpt">ChatGPT desktop</h3>
+    <p>In the ChatGPT desktop app, open Settings → MCP servers → Add server. Enter a name, choose STDIO, enter the command and the arguments Ownflow shows, save, then choose Restart. Only the modes that run local servers can use it.</p>
+
     <h3 id="claude-code">Claude Code</h3>
     <p>Run this in a terminal. Add <code>--scope user</code> before the name to use Ownflow in every project.</p>
     <pre><code>claude mcp add ownflow -- &lt;ownflow_binary&gt; --mcp --client &lt;id&gt;</code></pre>
     <p>Run <code>claude mcp list</code> to check that Ownflow is there.</p>
 
     <h3 id="cursor">Cursor</h3>
-    <p>Open <code>~/.cursor/mcp.json</code> and add the same entry as for Claude Desktop. Save the file. If Ownflow doesn't show up in Cursor's MCP settings, restart Cursor.</p>
+    <p>Open <code>~/.cursor/mcp.json</code> and add the same entry as for Claude Desktop. Save the file. Then open Customize in the sidebar and switch ownflow on in the MCP list.</p>
     <pre><code>{
   &quot;mcpServers&quot;: {
     &quot;ownflow&quot;: {
@@ -151,9 +154,9 @@
     <div class="txt">
     <ul>
       <li><strong>"Ownflow is not running."</strong> Ownflow tries to start itself and waits up to 10 seconds. If it still fails, open Ownflow and try again.</li>
-      <li><strong>"Ownflow for agents is off."</strong> Turn it on in Settings → Agents.</li>
-      <li><strong>"This connection was removed."</strong> Add the client again in Settings → Agents and paste the new snippet.</li>
-      <li><strong>"Sign in to Ownflow to share meetings."</strong> Sign in with Google in Ownflow.</li>
+      <li><strong>"Ownflow for agents is off."</strong> Turn on Let apps read Ownflow in Settings → Connected apps.</li>
+      <li><strong>"This connection was removed."</strong> Add the app again in Settings → Connected apps and paste the new snippet.</li>
+      <li><strong>"Sign in to Ownflow to share meetings."</strong> Open Ownflow and sign in.</li>
     </ul>
     </div>
     </section>

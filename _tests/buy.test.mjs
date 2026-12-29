@@ -110,7 +110,46 @@ describe("buy, sales open", { skip }, () => {
     await t.fresh();
     await t.open("buy");
     await t.sees(word("buy_signed_out_lead"));
-    assert.equal(await t.page.js("getComputedStyle(document.querySelector('[data-buy-view=signed_out] .get')).marginTop"), "0px");
+    assert.equal(await t.page.js("getComputedStyle(document.querySelector('[data-buy-view=signed_out] .price')).marginTop"), "0px");
+  });
+
+  for (const [language, lang, price] of [["en-GB", "en", "€18"], ["es-ES", "es", "18 €"]]) {
+    test(`signed out, ${lang}: the price and Tax included come first, with nothing asked of the server`, async () => {
+      await t.fresh({ language });
+      await t.open("buy");
+      await t.sees(word("buy_signed_out_lead", {}, lang));
+      assert.equal((await t.text("[data-buy-view=signed_out] .price")).replace(/\s+/g, " "), `${price} ${word("buy_price_month", {}, lang)}`.replace(/\s+/g, " "));
+      assert.equal(await t.text("[data-buy-view=signed_out] .vat"), word("tax_eur", {}, lang));
+      assert.equal(await t.page.js("document.querySelector('[data-buy-view=signed_out]').firstElementChild.className"), "price");
+      assert.deepEqual(t.calls(), []);
+    });
+  }
+
+  test("the price written for a signed-out visitor is the pricing page's", () => {
+    const read = (name) => fs.readFileSync(path.join(SITE, name), "utf8");
+    const [, pro, max] = read("buy.html").match(/data-pro="(\d+)" data-max="(\d+)"/);
+    const listed = [...read("pricing.html").matchAll(/<p class="pr"><small data-u>€<\/small>(\d+)/g)].map((m) => Number(m[1]) * 100);
+    assert.deepEqual([0, Number(pro), Number(max)], listed.slice(0, 3));
+    // The figure typed inside the span, which stands until the script writes its own, is the same one.
+    assert.equal(Number(read("buy.html").match(/data-buy-list-price [^>]*>€(\d+)</)[1]) * 100, Number(pro));
+  });
+
+  test("who it sells to, before sign-in and above the box, in both languages", async () => {
+    // Each state has its own line: it has to be the one on screen, and stand above what a buyer does next.
+    const stands = (view, next) => t.page.js(`(() => {
+      const line = document.querySelector("[data-buy-view=${view}] [data-word=buy_where]");
+      return line.checkVisibility() && line.getBoundingClientRect().bottom <= document.querySelector("${next}").getBoundingClientRect().top;
+    })()`);
+    for (const [language, lang] of [["en-GB", "en"], ["es-ES", "es"]]) {
+      await t.fresh({ language });
+      await t.open("buy");
+      await t.sees(word("buy_signed_out_lead", {}, lang));
+      assert.equal(await t.text("[data-buy-view=signed_out] [data-word=buy_where]"), word("buy_where", {}, lang));
+      assert.equal(await stands("signed_out", "[data-signin]"), true, `${lang} signed out`);
+      await ready({ language });
+      assert.equal(await t.text("[data-buy-view=ready] [data-word=buy_where]"), word("buy_where", {}, lang));
+      assert.equal(await stands("ready", ".agree"), true, `${lang} signed in`);
+    }
   });
 
   test("email: a wrong address, too many emails, a wrong code, then in", async () => {
@@ -201,12 +240,14 @@ describe("buy, sales open", { skip }, () => {
       "Ownflow Pro", "€18 a month", "Tax included",
       "6 hours of cloud calls a month, notes for every call, and Rewrite on your Mac.",
       "Renews every month. Cancel any time. Withdraw within 14 days and get it all back.",
+      "For people in the EU and the US.",
       "Start Pro now. I agree to the terms.", "Continue to payment", "For name@example.com Change",
     ],
     "es-ES": [
       "Ownflow Pro", "18 € al mes", "Impuestos incluidos",
       "6 horas de llamadas en la nube al mes, notas de cada llamada y Rewrite en tu Mac.",
       "Se renueva cada mes. Cancela cuando quieras. Desiste en un plazo de 14 días y recupera todo.",
+      "Para personas de la UE y de Estados Unidos.",
       "Quiero Pro ya. Acepto las condiciones.", "Continuar al pago", "Para name@example.com Cambiar",
     ],
   };
