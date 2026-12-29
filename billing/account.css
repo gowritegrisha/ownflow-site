@@ -29,13 +29,24 @@ body.account {
 .account .site-header .way { justify-content: flex-end; min-width: 44px; min-height: 44px; font-size: 16px; font-weight: 550; letter-spacing: -.018em; }
 
 /* the column */
-.account main { flex: 1; width: min(320px, 100% - 40px); margin-inline: auto; padding-bottom: 40px; text-align: center; overflow-wrap: anywhere; }
+.account main { position: relative; flex: 1; width: min(320px, 100% - 40px); margin-inline: auto; padding-bottom: 40px; text-align: center; overflow-wrap: anywhere; }
 .account main h1 { margin-top: 32px; font-size: min(37px, 9.5vw); font-weight: 600; letter-spacing: -.043em; line-height: 1.05; }
 .account [data-signin] h1 { margin-top: 40px; }
 .account main h1:focus { outline: none; }
 .account main h1:focus-visible { outline: 3px solid #f6cf93; }
 .account .lead { margin-top: 8px; color: #dce0f2; font-size: 17px; line-height: 1.35; letter-spacing: -.018em; text-wrap: balance; }
 .account .lead strong { display: block; color: #fff; font-weight: 550; }
+
+/* Until the first screen: a ring in the middle of main, shown after a second so that the usual load never flashes it.
+   It goes when either section shows. */
+.account [data-loading-ring] { position: absolute; inset: 0; width: 28px; height: 28px; margin: auto; border: 3px solid #ffffff40; border-top-color: #fff; border-radius: 50%;
+  visibility: hidden; animation: loading-ring-show 0s 1s forwards, loading-ring-turn 1s linear infinite; }
+.account main > section:not([hidden]) ~ [data-loading-ring] { display: none; }
+@keyframes loading-ring-show { to { visibility: visible; } }
+@keyframes loading-ring-turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) {
+  .account [data-loading-ring] { animation: loading-ring-show 0s 1s forwards; }
+}
 
 /* one white button, one outlined */
 .account main .btn { display: flex; width: 100%; min-height: 52px; padding: 8px 20px; border-radius: 26px; background: #fff; color: #12151f; font-size: 17px; letter-spacing: -.018em; }
@@ -126,4 +137,5 @@ body.account {
 }
 @media (forced-colors: active) {
   .account .page::after { display: none; }
+  .account [data-loading-ring] { border-color: GrayText; border-top-color: CanvasText; }
 }

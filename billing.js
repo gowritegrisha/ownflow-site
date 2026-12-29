@@ -1350,6 +1350,8 @@
     function draw() {
       show(signedOutBox, state.session === false);
       show(signedInBox, !!state.session);
+      // With the first section on screen the wait is over, and the loading ring goes with it (billing/account.css).
+      if (state.session !== null) one("main").removeAttribute("aria-busy");
       panel.draw();
       drawHeader();
       if (!state.session) {

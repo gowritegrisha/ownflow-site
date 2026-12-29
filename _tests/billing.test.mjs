@@ -906,6 +906,130 @@ describe("/account as drawn", { skip }, () => {
     }
   });
 
+  /** The loading ring now: "absent" from the page, "gone" (not drawn), "waiting" (not shown yet) or "shown". */
+  const ringState = () =>
+    t.page.js(`(() => {
+      const ring = document.querySelector("[data-loading-ring]");
+      if (!ring) return "absent";
+      if (!ring.getClientRects().length) return "gone";
+      return getComputedStyle(ring).visibility === "visible" ? "shown" : "waiting";
+    })()`);
+  const busy = () => t.page.js("document.querySelector('main').getAttribute('aria-busy')");
+  /** Puts the ring's animations `ms` after their start, so that no test waits for a real second. */
+  async function ringAt(ms) {
+    await t.page.js(`document.querySelector("[data-loading-ring]")?.getAnimations().forEach((a) => { a.pause(); a.currentTime = ${ms}; })`);
+    return ringState();
+  }
+
+  /** /account with nothing drawn yet: a stored sign-in, and the library that reads it held back. */
+  async function stillLoading({ reduceMotion = false, ...options } = {}) {
+    await t.fresh({ width: 390, session: GOOGLE, ...options });
+    if (reduceMotion) await t.page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    t.srv.state.libraryDelay = 20000;
+    // Not t.open: it waits for the page's load, which waits for the library.
+    await t.page.send("Page.navigate", { url: `${t.base}/account` });
+    assert.ok(await t.page.until("location.pathname === '/account' && document.body?.hasAttribute('data-billing-ready')"), "billing.js runs");
+  }
+
+  test("while nothing is drawn, a ring stands between header and footer, shown only after one second", async () => {
+    for (const [width, language] of [[320, "en-GB"], [390, "es-ES"], [1440, "en-GB"]]) {
+      await stillLoading({ width, language });
+      assert.equal(await busy(), "true");
+      assert.equal(await ringAt(0), "waiting");
+      assert.equal(await ringAt(999), "waiting", "the usual load is over before this");
+      assert.equal(await ringAt(1000), "shown");
+      // The graphic alone: no words, nothing for VoiceOver, and the focus stays where it was.
+      assert.equal(await t.page.js("document.querySelector('main').innerText.trim()"), "");
+      assert.equal(await t.page.js("document.querySelector('[data-loading-ring]').getAttribute('aria-hidden')"), "true");
+      assert.equal(await t.page.js("document.activeElement === document.body"), true);
+      const ring = await t.page.js(`(() => {
+        const node = document.querySelector("[data-loading-ring]");
+        const style = getComputedStyle(node);
+        const box = node.getBoundingClientRect();
+        const header = document.querySelector(".site-header").getBoundingClientRect();
+        const footer = document.querySelector(".site-footer").getBoundingClientRect();
+        return {
+          size: [node.offsetWidth, node.offsetHeight, style.borderRadius, style.borderTopWidth, style.borderLeftWidth],
+          arc: style.borderTopColor,
+          track: [style.borderRightColor, style.borderBottomColor, style.borderLeftColor],
+          off: [(box.left + box.right) / 2 - document.documentElement.clientWidth / 2, (box.top + box.bottom) / 2 - (header.bottom + footer.top) / 2],
+        };
+      })()`);
+      assert.deepEqual(ring.size, [28, 28, "50%", "3px", "3px"]);
+      assert.equal(ring.arc, "rgb(255, 255, 255)");
+      assert.deepEqual(ring.track, Array(3).fill("rgba(255, 255, 255, 0.25)"));
+      assert.ok(ring.off.every((px) => Math.abs(px) <= 1), `${width}: off centre by ${ring.off}`);
+      await t.fits(`the ring at ${width}`);
+    }
+  });
+
+  test("the ring turns once a second, and stands still with Reduce Motion", async () => {
+    const turns = () =>
+      t.page.js(`document.querySelector("[data-loading-ring]")?.getAnimations()
+        .map((a) => a.effect.getTiming()).filter((time) => time.iterations === Infinity).map((time) => [time.duration, time.easing])`);
+    await stillLoading();
+    assert.deepEqual(await turns(), [[1000, "linear"]]);
+    await stillLoading({ reduceMotion: true });
+    assert.deepEqual(await turns(), []);
+    assert.equal(await ringAt(999), "waiting");
+    assert.equal(await ringAt(1000), "shown");
+  });
+
+  test("the first screen takes the ring away and main is busy no longer", async () => {
+    await signedOut();
+    assert.deepEqual([await ringState(), await busy()], ["gone", null], "signed out");
+
+    // Signed in, the first screen is "Loading your plan…", while admission is on its way. It is said once.
+    await t.fresh({ width: 390, session: GOOGLE });
+    t.srv.state.delay = 5000;
+    await t.open("account");
+    assert.ok(await t.page.until("document.querySelector('[data-account-loading]').checkVisibility()"), await t.text("main"));
+    assert.deepEqual([await ringState(), await busy()], ["gone", null], "signed in");
+    const said = await t.page.js("[...document.querySelectorAll('[role=status]')].filter((n) => n.checkVisibility()).map((n) => n.innerText)");
+    assert.deepEqual(said, [word("account_loading")]);
+  });
+
+  test("a sign-in library that does not come ends the wait with its error", async () => {
+    await t.fresh({ width: 390, session: GOOGLE });
+    await t.page.send("Network.enable");
+    await t.page.send("Network.setBlockedURLs", { urls: ["*/sb/supabase.js"] });
+    try {
+      await t.open("account");
+      await t.sees(word("err_sign_in_unavailable"), "[data-billing-message]");
+      assert.deepEqual([await ringState(), await busy()], ["gone", null]);
+    } finally {
+      await t.page.send("Network.setBlockedURLs", { urls: [] });
+    }
+  });
+
+  test("billing.js that does not come ends the wait: no ring that turns for ever", async () => {
+    await t.fresh({ width: 390, session: GOOGLE });
+    await t.page.send("Network.enable");
+    await t.page.send("Network.setBlockedURLs", { urls: ["*/billing.js"] });
+    try {
+      await t.page.open(`${t.base}/account`);
+      assert.deepEqual([await ringState(), await busy()], ["gone", null]);
+    } finally {
+      await t.page.send("Network.setBlockedURLs", { urls: [] });
+    }
+  });
+
+  test("without JavaScript: the sentence, outside the busy main, and no ring", async () => {
+    await t.fresh({ width: 390 });
+    await t.page.send("Emulation.setScriptExecutionDisabled", { value: true });
+    try {
+      await t.page.open(`${t.base}/account`);
+      assert.equal(await ringState(), "gone");
+      assert.equal(await t.text("noscript p"), "This page needs JavaScript to sign in.");
+      assert.equal(await t.page.js("document.querySelector('main').innerText.trim()"), "", "nothing to read is marked busy");
+      // In the column, as before: centred, at most 320 px wide.
+      const [left, wide, align] = await t.page.js(`(() => { const p = document.querySelector("noscript p"); const box = p.getBoundingClientRect(); return [box.left, box.width, getComputedStyle(p).textAlign]; })()`);
+      assert.deepEqual([left, wide, align], [35, 320, "center"]);
+    } finally {
+      await t.page.send("Emulation.setScriptExecutionDisabled", { value: false });
+    }
+  });
+
   test("ten digits fit at 320 px, and nothing sticks out on any screen", async () => {
     for (const [language] of [["en-GB"], ["es-ES"]]) {
       await t.fresh({ width: 320, language });
