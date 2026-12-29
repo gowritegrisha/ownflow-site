@@ -6,7 +6,7 @@ const DOTS=ic('<g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.
 SIG='<svg width="19" height="13" viewBox="0 0 19 13" fill="currentColor"><rect y="8.500" width="3.400" height="4.500" rx="1"/><rect x="5.200" y="6" width="3.400" height="7" rx="1"/><rect x="10.400" y="3" width="3.400" height="10" rx="1"/><rect x="15.600" width="3.400" height="13" rx="1"/></svg><svg width="18" height="13" viewBox="0 0 18 13" fill="none" stroke="currentColor" stroke-width="2.200"><path d="M1 4.600a11.500 11.500 0 0 1 16 0M4 7.800a7.200 7.200 0 0 1 10 0"/><circle cx="9" cy="11" r="1" fill="currentColor" stroke-width="1"/></svg><svg width="28" height="14" viewBox="0 0 28 14"><rect x=".6" y=".6" width="24" height="12.800" rx="4" fill="none" stroke="currentColor" opacity=".5" stroke-width="1.100"/><rect x="2.300" y="2.300" width="18" height="9.400" rx="2.500" fill="currentColor"/></svg>',
 job=(i,icon,body)=>`<div class="gs job j${i}">${G0}<div class="c"><div class="hd"><span class="ic" aria-hidden="true">${icon}</span><b>${cap(K[i])}</b><span class="sp" aria-hidden="true"><i class="ld"></i><i class="ck">${CHK(17)}</i></span></div>${body}</div></div>`;
 const root=box.firstElementChild.attachShadow({mode:'open'});
-root.innerHTML=`<style>${KIT_CSS}${STORY_CSS}</style><div class="all" data-p="0"><div class="sky"></div><div class="cam"><div class="ph">${[-16,-13,-10,-7,-4].map(z=>`<i style="transform:translateZ(${z}px)"></i>`).join('')}<u style="left:-3px;top:190px;height:62px"></u><u style="left:-3px;top:268px;height:62px"></u><u style="right:-3px;top:220px;height:98px"></u><div class="fr"><div class="scr"><div class="sb" aria-hidden="true"><b>9:41</b><i></i><span>${SIG}</span></div><div class="hi"></div>
+root.innerHTML=`<style>${KIT_CSS}${STORY_CSS}</style><div class="all" data-p="0"><div class="sky"></div><div class="cam"><div class="ph">${[-16,-13,-10,-7,-4].map(z=>`<i style="transform:translateZ(${z}px)"></i>`).join('')}<u style="left:-3px;top:190px;height:62px"></u><u style="left:-3px;top:268px;height:62px"></u><u style="right:-3px;top:220px;height:98px"></u><div class="fr"><div class="scr"><div class="sb" aria-hidden="true"><b>9:41</b><i></i><span>${SIG}</span></div><div class="hi"></div><div class="dpg"><b>New message</b><p>To ${av(0,'M')} <span>Mira</span></p></div>
 <section class="pg" aria-label="The meeting, being written down"><div class="nav"><span class="rd" aria-hidden="true">${ic('<path d="m5 9 7 7 7-7"/>')}</span><span>${ic('<rect x="7" y="2.500" width="10" height="19" rx="2.500"/><path d="M3 9v6M21 9v6"/>',20)}With others</span><span class="rd" aria-hidden="true">${DOTS}</span></div><h1>Catch-up</h1><p class="mt">Everyone said yes</p>
 <div class="was">${[[0,'M','Mira','When can the first five teams try the folders?'],[1,'L','Leo','Soon. I can take the technical part.']].map(x=>`<div>${av(x[0],x[1])}<span><b>${x[2]}</b>${x[3]}</span></div>`).join('')}</div>
 <div class="foot"><div class="bar"><span class="rd" aria-hidden="true">${ic('<path d="M6 6l12 12M18 6 6 18"/>',24)}</span><span class="m">${ecl('#ff6b3d',28)}<span class="ck0">29:52</span><span class="lv" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></span><button type="button" class="go fin1" aria-label="Finish the meeting">${CHK(26)}</button></div></div></section>
@@ -17,9 +17,13 @@ ${job(1,own('#1a73e8',23),HOUR())}
 ${job(2,own('#5e6ad2',23),TICKETS(17))}
 <div class="gs nt" role="group" aria-label="A question from your assistant">${G0}<div class="c"><div class="nh" aria-live="polite"><span class="ai" aria-hidden="true">${ecl('',28)}</span><span><b><span>Biscuit</span><i>now</i></b><p></p></span><span class="avs" aria-hidden="true">${av(0,'M')}${av(1,'L')}</span></div><div class="bs"><button type="button">Share</button><button type="button">Look first</button></div></div></div>
 <div class="gs tabs" role="group" aria-label="What is ready">${G0}<div class="c">${[DOC(22),own('#1a73e8',22),own('#5e6ad2',22)].map((x,i)=>`<button type="button" aria-label="${cap(K[i])}"><span class="ic">${x}</span></button>`).join('')}</div></div>
+<div class="gs dsay">${G0}<div class="c"><small>Draft to Mira</small><p></p></div></div>
 <span class="chip" aria-hidden="true"></span><div class="who" aria-hidden="true"><svg width="20" height="22" viewBox="0 0 20 22"><path d="M2 2l15.500 7.500-6.700 2.300L7.500 19z" fill="#17181c" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg><span>Biscuit</span></div><div class="tch"></div></div>`;
-const $=q=>root.querySelector(q),$$=q=>[...root.querySelectorAll(q)],all=$('.all'),ph=$('.ph'),pg=$$('.pg'),J=$$('.job'),kk=$$('.k'),say=$('.say'),nt=$('.nt'),chip=$('.chip'),who=$('.who'),tch=$('.tch'),slot=$('.slot'),L=[...document.querySelectorAll('.tell li')],B=[...document.querySelectorAll('.tell button')],LV=$$('.lv i');
-const S=[0,4.7,14.1],END=15.4;let t=0,k=0,quick=false,seen=false,last=0,page=0,touched=false,G={},cur=-1,deck=false,order=[0,1,2];
+const $=q=>root.querySelector(q),$$=q=>[...root.querySelectorAll(q)],all=$('.all'),dsay=$('.dsay p'),ph=$('.ph'),pg=$$('.pg'),J=$$('.job'),kk=$$('.k'),say=$('.say'),nt=$('.nt'),chip=$('.chip'),who=$('.who'),tch=$('.tch'),slot=$('.slot'),L=[...document.querySelectorAll('.tell li')],B=[...document.querySelectorAll('.tell button')],LV=$$('.lv i');
+const S=[0,4.7,14.1],END=15.4,
+/* where the story stands when nothing may move: finished, and on a phone at "You talk", which the hero's link opens */
+REST=()=>PH.matches?4.2:END;
+let t=0,k=0,held=false,quick=false,seen=false,last=0,page=0,touched=false,G={},cur=-1,deck=false,order=[0,1,2];
 const word=s=>nt.querySelector('p').textContent=s,ask=()=>{word(NQ);return $('.nh').offsetHeight};
 const V=(n,v)=>all.style.setProperty(n,v);
 /* where everything stands */
@@ -66,11 +70,14 @@ $('.fin1').onclick=()=>{if(page)return;if(calm()||paused)return seek(13.8);seek(
 /* a part, from its bar, its title's address or a link of the pages before this one */
 const part=i=>{touched=false;seek(calm()||paused?[4.2,13.8,END][i]:S[i]+(i?.01:0))};
 B.forEach((l,i)=>l.onclick=()=>part(i));
+/* the draft a phone's hero leaves here: what was just said, unsent. The story waits behind it */
+const draft=(text,lang)=>{part(0);held=true;dsay.textContent=text;dsay.lang=lang;all.classList.add('draft')},
+endDraft=()=>{held=false;all.classList.remove('draft');part(0)};
 new IntersectionObserver(l=>{const r=l[l.length-1];if(r.intersectionRatio>=.6)seen=true;else if(!r.isIntersecting)seen=false},{threshold:[0,.6]}).observe(box);
-const lap=n=>{const d=Math.min(.05,(n-last)/1000);last=n;if(seen&&!document.hidden&&!calm()&&!paused&&!touched&&t<END){t+=d;while(k<E.length&&E[k][0]<=t)E[k++][1]();bars();if(!page){const on=t>.8&&t<3.4;LV.forEach((e,i)=>e.style.height=(on?7+19*Math.abs(Math.sin(n/130+i*1.7)):6)+'px');$('.ck0').textContent='29:'+Math.floor(52+t)}}requestAnimationFrame(lap)};
-new ResizeObserver(()=>{if(box.clientWidth){all.classList.add('still');size();requestAnimationFrame(()=>requestAnimationFrame(()=>all.classList.toggle('still',calm()||paused)))}}).observe(box);size();seek(calm()?END:0);RM.addEventListener('change',()=>seek(calm()?END:0));document.fonts?.ready.then(()=>box.clientWidth&&size());requestAnimationFrame(lap);
+const lap=n=>{const d=Math.min(.05,(n-last)/1000);last=n;if(seen&&!document.hidden&&!calm()&&!paused&&!touched&&!held&&t<END){t+=d;while(k<E.length&&E[k][0]<=t)E[k++][1]();bars();if(!page){const on=t>.8&&t<3.4;LV.forEach((e,i)=>e.style.height=(on?7+19*Math.abs(Math.sin(n/130+i*1.7)):6)+'px');$('.ck0').textContent='29:'+Math.floor(52+t)}}requestAnimationFrame(lap)};
+new ResizeObserver(()=>{if(box.clientWidth){all.classList.add('still');size();requestAnimationFrame(()=>requestAnimationFrame(()=>all.classList.toggle('still',calm()||paused)))}}).observe(box);size();seek(calm()?REST():0);RM.addEventListener('change',()=>seek(calm()?REST():0));PH.addEventListener('change',()=>calm()&&seek(REST()));document.fonts?.ready.then(()=>box.clientWidth&&size());requestAnimationFrame(lap);
 /* Pause: the story comes to rest on its last picture, unless somebody is using it */
 rests.push(p=>{if(p&&!touched)seek(END);all.classList.toggle('still',p||calm())});
-window.__story={seek,END,get t(){return t}};
-return{part};
+window.__story={seek,END,draft,get t(){return t}};
+return{part,draft,endDraft};
 })();

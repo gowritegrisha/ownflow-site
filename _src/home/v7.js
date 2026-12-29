@@ -9,10 +9,10 @@ R.classList.add('try');
 /* close: the voice in squares */
 function squares(t){const[x,w,h]=fit(bars),p=w<600?7:9;for(let a=0;a<w;a+=p){const u=a/w,e=Math.pow(Math.sin(u*Math.PI*5+.6),2)*.7+.3,v=Math.abs(Math.sin(a*.021+t*.9)*Math.sin(a*.0083-t*.5)),n=Math.round(e*v*h/p*.95);for(let k=0;k<n;k++){x.fillStyle=`rgba(246,207,147,${.8*(1-k/n)+.08})`;x.fillRect(a,h-(k+1)*p,p-2,p-2)}}}
 /* a still page stands where the first sentence of the chosen language is out */
-const draw=()=>{if(!moving&&!(H.run&&PH.matches))clock=H.per()+V.D[H.k].w.find(w=>/[.?!]$/.test(w[0]))[2]+.08;ribbon(clock);squares(turn)};document.fonts.ready.then(()=>{tw=null;draw()});addEventListener('resize',()=>{if(paused||PH.matches)draw()});
+const draw=()=>{if(!moving)clock=H.per()+V.D[H.k].w.find(w=>/[.?!]$/.test(w[0]))[2]+.08;ribbon(clock);squares(turn)};document.fonts.ready.then(()=>{tw=null;draw()});addEventListener('resize',()=>{if(paused||PH.matches)draw()});
 const io=new IntersectionObserver(l=>l.forEach(e=>{if(e.isIntersecting){seen.add(e.target);if(e.target===bars)left=5}else seen.delete(e.target)}));io.observe(hero);io.observe(bars);
 /* a still page draws nothing here, but its voice still ends, and stops off screen */
-requestAnimationFrame(function f(n){const d=Math.min(.05,(n-last)/1000);last=n;if(!seen.has(hero)&&H.run){V.stop(H);H.lost()}if(!moving){if(H.run){H.tick(d);PH.matches&&ribbon(clock)}}else if((!paused||H.run)&&seen.size){if(seen.has(hero)&&(H.run||!PH.matches||clock<H.lim+1.2)){H.tick(d);ribbon(clock)}if(seen.has(bars)&&!paused&&(!PH.matches||left>0)){turn+=PH.matches?d*Math.min(1,left):d;left-=d;squares(turn)}}requestAnimationFrame(f)});
+requestAnimationFrame(function f(n){const d=Math.min(.05,(n-last)/1000);last=n;if(!seen.has(hero)&&H.run){V.stop(H);H.lost()}if(!moving){if(H.run)H.tick(d)}else if((!paused||H.run)&&seen.size){if(seen.has(hero)&&!PH.matches){H.tick(d);ribbon(clock)}if(seen.has(bars)&&!paused&&(!PH.matches||left>0)){turn+=PH.matches?d*Math.min(1,left):d;left-=d;squares(turn)}}requestAnimationFrame(f)});
 /* Pause stops every motion. The phone and the two stories add here how each comes to rest on its last frame */
 const rests=[];
 $$('.hold').forEach(b=>b.onclick=()=>{if(H.run){V.stop(H);H.lost()}paused=!paused;R.classList.toggle('hold',paused);$$('button.hold').forEach(e=>{e.setAttribute('aria-label',paused?'Play the animation':'Pause the animation');e.querySelector('path').setAttribute('d',paused?PLAY:PAUSE)});rests.forEach(f=>f(paused))});
@@ -27,7 +27,7 @@ box.innerHTML='<div></div>';box.setAttribute('role','group');box.setAttribute('a
 const time=()=>{const a=V.el();return silent&&(!a||a.paused)?(performance.now()-silent)/1000:a?a.currentTime:0};
 const api=mountPhone(box.firstChild,{still:!moving,time,level:i=>V.lvl('phone_en',time()-(7-i)*.05)/9,step:n=>St.forEach((e,k)=>e.classList.toggle('on',k<n)),state(k){if(say.textContent!==TX[k])say.textContent=TX[k];now.dataset.k=k},
  play(){silent=0;const go=performance.now();V.play('phone_en',own).catch(()=>{});setTimeout(()=>{const a=V.el();if(a.paused||!a.currentTime)silent=go},1500)},stop(){silent=0;V.stop(own)},pause(b){const a=V.el();if(!a||a.dataset.k!=='phone_en')return;b?a.pause():a.currentTime&&a.paused&&a.play().catch(()=>{})}});
-now.style.setProperty('--t',api.length+'s');if(moving){const see=new IntersectionObserver(([e])=>{if(e.intersectionRatio>=(PH.matches?.42:.55)&&now.dataset.k==='wait'){see.disconnect();paused?api.rest():api.demo()}},{threshold:[.42,.55]});now.dataset.k='wait';say.textContent=TX.demo;see.observe(box)}
+now.style.setProperty('--t',api.length+'s');if(moving){const see=new IntersectionObserver(([e])=>{if(e.intersectionRatio>=(PH.matches?.42:.55)&&now.dataset.k==='wait'&&!R.classList.contains('glide')){see.disconnect();paused?api.rest():api.demo()}},{threshold:[.42,.55]});now.dataset.k='wait';say.textContent=TX.demo;see.observe(box)}
 new IntersectionObserver(([e])=>{if(!e.isIntersecting)api.halt()}).observe(box);
 rests.push(p=>{api.still(p);p&&api.rest()})}
 /* a phone has the iPhone right after the first screen; wider windows have it after the agents */
@@ -38,6 +38,7 @@ const order=()=>{(PH.matches?hero:$('#agents')).after($('#iphone'));$('.more').h
 {/*@story-kit*/
 /*@story*/
 /*@stages*/
+/*@hero-phone*/
 const WIDE=matchMedia('(min-width:1001px)'),PART={meetings:[0,0],ready:[0,1],done:[0,2],dictation:[1,0],rewrite:[1,1],ask:[1,2]};
 /* the address's anchor moves to where its part is drawn at this width, so the browser's own jump lands there */
 const anchor=()=>{for(const id in PART){const n=PART[id][0];(WIDE.matches?$('#mac'+(n+1)):n===0?$('#story'):id==='dictation'?$('#iphone'):$('.also')).prepend($('#'+id))}};

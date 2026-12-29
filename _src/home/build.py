@@ -6,6 +6,7 @@
 # Older versions (home.css, home.js, home-v4.*, home-v5.*, home-v6.*, pricing-v2.css) stay in the repo root as they are: a
 # visitor's cached page may still ask for them, and they make a quick rollback. Nothing builds them any more.
 import json
+import math
 import os
 import re
 import sys
@@ -76,8 +77,33 @@ def tight(take):
     return out
 
 
+def still_wave():
+    # A phone's line as a picture, for the first paint and for a page without the script: the loop's last words and first
+    # two on the left, the loudness of the coming sound as bars on the right. It is 600 wide and never scales: a narrower
+    # screen crops both outer ends, so the pill in the middle (178 wide) always covers the same place.
+    take, half, mid = VOICES['en_hero'], 89, 66
+
+    def y(x):
+        return mid + 15 * math.sin(x / 390 * 5.2) * min(1, abs(x) / (390 * 0.3))
+
+    words = [w[0] for w in take['w']]
+    phrase = ' '.join(words[-3:]) + '\u2003' + ' '.join(words[:2])
+    path = 'M' + ' L'.join('%d %.1f' % (x, y(x)) for x in range(-300, -half + 1, 6)) + ' L%d %.1f' % (-half, y(-half))
+    bars = ''
+    for i in range((300 - half) // 6):
+        x = half + i * 6
+        tall = 4 + (take['lv'][(12 + i * 2) % len(take['lv'])] / 9) ** 1.25 * 28
+        fade = min(1, (300 - x) / 24)
+        bars += '<rect x="%d" y="%.1f" width="3.4" height="%.1f" rx="1.2"%s/>' % (x, y(x + 1.7) - tall / 2, tall, '' if fade == 1 else ' opacity="%.2f"' % fade)
+    return ('<svg class="sv" viewBox="-300 0 600 132" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'
+            '<path id="p-still" d="%s" fill="none"/><text dominant-baseline="middle"><textPath href="#p-still" startOffset="100%%" text-anchor="end">%s</textPath></text>%s</svg>'
+            % (path, phrase, bars))
+
+
 # <!--@name--> in the page takes name.html
-page = re.sub(r'<!--@([\w-]+)-->', lambda m: read(m.group(1) + '.html').rstrip('\n'), read('landing-v7.src.html'))
+page = read('landing-v7.src.html')
+assert page.count('<!--@still-wave-->') == 1
+page = re.sub(r'<!--@([\w-]+)-->', lambda m: read(m.group(1) + '.html').rstrip('\n'), page.replace('<!--@still-wave-->', still_wave()))
 page = icons(page)
 
 
@@ -87,7 +113,7 @@ def part(name):
 
 # the script: v7.js with each /*@name*/ replaced by that file. The libraries go in as they are
 script = icons(read('v7.js'))
-for name in ('voice', 'phone', 'story-kit', 'story', 'stages'):
+for name in ('voice', 'phone', 'story-kit', 'story', 'stages', 'hero-phone'):
     assert script.count('/*@%s*/' % name) == 1, name
     script = script.replace('/*@%s*/' % name, part(name + '.js'))
 assert script.count('/*@phone-lib*/') == 1

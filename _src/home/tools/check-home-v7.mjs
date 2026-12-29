@@ -185,12 +185,13 @@ for (const [name, options, hash] of [['reduced motion', { reducedMotion: 'reduce
     await page.locator(wide ? '#mac1 .mst' : '.stg').scrollIntoViewIfNeeded();
     const first = await t();
     await page.waitForTimeout(2000);
-    ok(`${name} ${size[0]}: still`, (await t()) === first && first > 15, `${first}, then ${await t()}`);
+    // a wide window's story stands finished, a phone's at "You talk"
+    ok(`${name} ${size[0]}: still`, (await t()) === first && (wide ? first > 15 : first === 4.2), `${first}, then ${await t()}`);
     ok(`${name} ${size[0]}: nothing runs`, (await running(page)) === 0);
     await page.screenshot({ path: path.join(outDir, `${size[0]}x${size[1]}-${name.replace(/\W+/g, '-')}.png`) });
-    await (wide ? page.locator('#mac1 ol a') : page.locator('.tell button')).nth(0).click();
+    await (wide ? page.locator('#mac1 ol a').nth(0) : page.locator('.tell button').nth(2)).click();
     await settle(page);
-    ok(`${name} ${size[0]}: a title switches the picture`, (await t()) < first);
+    ok(`${name} ${size[0]}: a title switches the picture`, wide ? (await t()) < first : (await t()) > first);
     await context.close();
   }
 }

@@ -192,7 +192,7 @@ describe("the home page's files", () => {
     const shown = html.replace(/<template\b[\s\S]*?<\/template>/g, "");
     const controls = [...shown.matchAll(/<(a|button|summary)\b((?:"[^"]*"|'[^']*'|[^<>"'])*)>/g)].map((m) => m[2]);
     const tried = controls.filter((attrs) => /\sdata-try\b/.test(attrs));
-    assert.equal(tried.length, 6, "the language button, Hear it, the three bars of the phone's story and the iPhone's sound switch");
+    assert.equal(tried.length, 9, "the language button, Hear it, a phone's line, its link to the story and its drawn pill, the three bars of the phone's story and the iPhone's sound switch");
     for (const attrs of tried) assert.doesNotMatch(attrs, /data-cta-id/, attrs);
     assert.deepEqual(controls.filter((attrs) => !/\sdata-try\b/.test(attrs)).map((attrs) => attrs.match(/data-cta-id="([^"]*)"/)?.[1]), CTA_IDS);
     for (const [, template] of html.matchAll(/<template\b[^>]*>([\s\S]*?)<\/template>/g)) assert.match(template, /<div class="st" inert>/);
@@ -226,14 +226,12 @@ describe("the home page's files", () => {
     }
   });
 
-  // On a phone the first screen rests on the words that start before 2 s (voice.js, H.lim). In every take that has to be
-  // the first sentence, whole: a new recording that breaks this leaves half a sentence on the first screen
-  test("in every hero take the words that start before 2 s are the first sentence", () => {
-    for (const [name, take] of Object.entries(JSON.parse(read("_src/home/voice.json")))) {
-      if (!name.endsWith("_hero")) continue;
-      const sentence = take.w.findIndex(([word]) => /[.?!]$/.test(word)) + 1;
-      assert.equal(take.w.filter(([, start]) => start < 2).length, sentence, name);
-    }
+  // A phone's hero shows its line before the script runs: the loop's last words on the left of the pill, the first two
+  // of the sentence among them
+  test("the still line of a phone's hero is made of the English take's own words", () => {
+    const words = JSON.parse(read("_src/home/voice.json")).en_hero.w.map(([word]) => word);
+    const still = html.match(/<textPath href="#p-still"[^>]*>([^<]*)<\/textPath>/)[1];
+    assert.equal(still, `${words.slice(-3).join(" ")}\u2003${words.slice(0, 2).join(" ")}`);
   });
 
   test("the six funnel ids keep the order and the targets of the earlier pages", () => {
@@ -369,6 +367,10 @@ describe("the home page's files", () => {
       [["en", "true", "English"], ["es", "false", "Español"], ["fr", "false", "Français"], ["de", "false", "Deutsch"], ["ru", "false", "Русский"]]);
     assert.match(hero, /<button type="button" class="hb" id="hb" data-try>[\s\S]*?<span>Hear it<\/span><\/button>/);
     assert.match(hero, /<a class="more" href="#jobs" data-cta-id="home-hero_more">See what it does/);
+    // a phone's drawn pill, shown without the script, and the line with its two sentences
+    assert.equal(hero.match(/class="still-pill"/g).length, 1);
+    assert.match(hero, /<a class="still-pill" href="#story" data-try aria-label="See the demo">/);
+    assert.match(hero, /<span id="fail" hidden>Audio unavailable\. <\/span><a href="#story" id="see" data-try hidden>See the demo<\/a>/);
     assert.doesNotMatch(hero, /class="snd"|role="group" aria-label="Hear it in"/);
   });
 
@@ -437,6 +439,17 @@ describe("the home page's files", () => {
 
   test("the sitemap carries the date of this page", () => {
     assert.match(read("sitemap.xml"), /<loc>https:\/\/ownflow\.ai\/<\/loc>\s*<lastmod>2026-12-29<\/lastmod>/);
+  });
+
+  // a WebP file is a list of chunks: these hold the picture and nothing about it, no profile, camera or place
+  test("the photographs and the story's pictures carry no metadata", () => {
+    const pictures = fs.readdirSync(path.join(ROOT, "assets/home")).filter((n) => /^(photo|story)-.*\.webp$/.test(n));
+    assert.equal(pictures.length, 7);
+    for (const name of pictures) {
+      const b = fs.readFileSync(path.join(ROOT, "assets/home", name)), chunks = [];
+      for (let i = 12; i + 8 <= b.length; i += 8 + b.readUInt32LE(i + 4) + (b.readUInt32LE(i + 4) & 1)) chunks.push(b.toString("latin1", i, i + 4));
+      assert.deepEqual(chunks, ["VP8 "], name);
+    }
   });
 
   test("the three files weigh 70,000 bytes or less, gzipped", () => {
@@ -862,7 +875,7 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     await page.send("Emulation.clearDeviceMetricsOverride");
   });
 
-  test("the pill is whole, on the screen and clear of the line above it, and on a phone it keeps its place", async () => {
+  test("the pill is whole, on the screen and clear of the line above it, on a phone on the first screen", async () => {
     const pill = () =>
       page.js(`(() => { const box = (s) => document.querySelector(s).getBoundingClientRect(), m = box('.hero .pill'), line = box('.hero .fine'), hero = box('.hero');
         return { whole: m.bottom <= hero.bottom && m.left >= 0 && m.right <= innerWidth, clear: m.top > line.bottom, middle: m.top + m.height / 2 - hero.top, hero: hero.height } })()`);
@@ -871,12 +884,12 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
       const { whole, clear } = await pill();
       assert.deepEqual({ whole, clear }, { whole: true, clear: true }, `${width}x${height}`);
     }
-    // on a phone it stands in the column under the small print, over the words the voice says
+    // on a phone it stands in the column under the small print
     for (const [width, height] of [[320, 640], [390, 844], [600, 900]]) {
       await answered("/", { width, height });
       const { whole, clear } = await pill();
       assert.deepEqual({ whole, clear }, { whole: true, clear: true }, `${width}x${height}`);
-      assert.ok(await page.js("document.querySelector('.cap').getBoundingClientRect().top > document.querySelector('.hero .pill').getBoundingClientRect().bottom"), `${width}x${height}: the words stand under the pill`);
+      assert.ok(await page.js("document.querySelector('.hero .pill').getBoundingClientRect().bottom <= innerHeight"), `${width}x${height}: on the first screen`);
     }
     await page.send("Emulation.clearDeviceMetricsOverride");
   });
@@ -886,12 +899,12 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     const low = [];
     for (const [width, height] of [[320, 568], [375, 667], [390, 844], [393, 852], [430, 932], [440, 956], [1280, 720], [1536, 730], [1920, 861], [1440, 900]]) {
       await answered("/", { width, height });
-      // on a phone the first sentence has fallen out of the wave by itself
-      if (width <= 600) assert.ok(await page.until("document.querySelectorAll('.cap .in').length === 6", 10000), `${width}: the first sentence`);
       await page.wait(200);
-      const boxes = await page.js(`[...document.querySelectorAll('.hero h1, .hero .sub, .hero .fine, .cap .in')].map((e) => { const r = document.createRange(); r.selectNodeContents(e);
+      const boxes = await page.js(`[...document.querySelectorAll('.hero h1, .hero .sub, .hero .fine')].map((e) => { const r = document.createRange(); r.selectNodeContents(e);
         return [e.className || e.tagName, [...r.getClientRects()].map((b) => [b.left, b.top, b.width, b.height].map(Math.round)).filter((b) => b[2] > 1 && b[3] > 1)] })`);
-      await page.js("document.querySelectorAll('.hero h1, .hero h1 *, .hero .sub, .hero .fine, .cap, .cap i').forEach((e) => { e.style.color = 'transparent'; e.style.textShadow = 'none' })");
+      // a phone's words are drawn on the band the pill lies on: the sky behind the whole band has to carry them
+      if (width <= 600) boxes.push(["band", [await page.js("(() => { const b = document.querySelector('.hero .flow').getBoundingClientRect(); return [b.left, b.top, b.width, Math.min(b.height, innerHeight - b.top)].map(Math.round) })()")]]);
+      await page.js("document.querySelectorAll('.hero h1, .hero h1 *, .hero .sub, .hero .fine').forEach((e) => { e.style.color = 'transparent'; e.style.textShadow = 'none' }); if (innerWidth <= 600) document.querySelector('.hero .flow').style.visibility = 'hidden'");
       await page.wait(100);
       const { data } = await page.send("Page.captureScreenshot", { format: "png" });
       // white against the lightest pixel behind each
@@ -982,7 +995,8 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     await page.send("Emulation.clearDeviceMetricsOverride");
   });
 
-  // Without JavaScript the words stand alone. With reduced motion and ?still=1 each story is its finished picture
+  // Without JavaScript the words stand alone. With reduced motion and ?still=1 each story of a wide window is its
+  // finished picture, and a phone's its first part
   test("without JavaScript the words are there; with ?still=1 and reduced motion the stories stand finished", async () => {
     await page.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     await clear();
@@ -1013,7 +1027,8 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
       await answered("/", { width: 390, height: 844 });
       await toStory();
       await page.wait(800);
-      assert.deepEqual([await page.js("window.__story.t === window.__story.END"), await phonePart(), await running()], [true, 2, 0]);
+      // a phone's story stands at "You talk", which the hero's "See the demo" opens
+      assert.deepEqual([await page.js("window.__story.t"), await phonePart(), await running()], [4.2, 0, 0]);
     } finally {
       await reducedMotion(false);
     }
@@ -1090,7 +1105,7 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
   });
 
   test("Hear it and Stop never change the width of the pill, in any language", async () => {
-    for (const [width, height] of [[1440, 900], [390, 844], [320, 640]]) {
+    for (const [width, height] of [[1440, 900], [1280, 720], [768, 1024]]) {
       await answered("/", { width, height });
       const box = () => page.js("(() => { const r = document.querySelector('.hero .pill').getBoundingClientRect(), b = document.querySelector('#hb'); return [r.width, r.height, b.textContent.trim()] })()");
       const [w, h] = await box();
@@ -1170,8 +1185,6 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
 
   const PHONE_SIZE = { width: 390, height: 844 };
   const sectionIds = () => page.js("[...document.querySelectorAll('main section')].map((s) => s.id)");
-  const wordsOut = () => page.js("document.querySelectorAll('.cap .in').length");
-  const pillTop = () => page.js("Math.round((document.querySelector('.hero .pill').getBoundingClientRect().top + scrollY) * 10) / 10");
 
   test("on a phone the iPhone comes first and the story after it, and a turned phone gets the wide order back", async () => {
     await answered("/", PHONE_SIZE);
@@ -1196,49 +1209,6 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
       assert.ok(Math.abs(at.hero - height) <= 1 && at.more <= height && at.over <= 0, `${width}x${height}: ${JSON.stringify(at)}`);
     }
     await page.send("Emulation.clearDeviceMetricsOverride");
-  });
-
-  test("on a phone the wave falls into the first sentence by itself, and one button starts and stops the voice", async () => {
-    await answered("/", PHONE_SIZE);
-    requests.length = 0;
-    assert.equal(await wordsOut(), 0, "it starts as a wave");
-    const top = await pillTop();
-    assert.ok(await page.until("document.querySelectorAll('.cap .in').length === 6", 10000), "the first sentence has fallen");
-    await page.wait(600);
-    assert.equal(await wordsOut(), 6, "and the rest stays a wave");
-    assert.deepEqual(sounds().filter((url) => /_hero/.test(url)), [], "without sound");
-    await press("#hb");
-    assert.ok(await page.until("document.querySelectorAll('.cap .in').length < 6", 2000), "the words gather back");
-    assert.ok(await page.until("document.querySelectorAll('.cap .in').length > 8", 10000), "and come again as they are heard");
-    await press("#hb");
-    await page.wait(1500);
-    const said = await wordsOut();
-    await page.wait(800);
-    assert.equal(await wordsOut(), said, "after Stop the rest stays a wave");
-    assert.ok(said < await page.js("document.querySelectorAll('.cap i').length"), "not all of it");
-    assert.equal(await page.js("document.querySelector('#hb').textContent.trim()"), "Hear it");
-    assert.equal(await pillTop(), top, "the pill has not moved");
-    await page.send("Emulation.clearDeviceMetricsOverride");
-    assert.deepEqual(page.problems, []);
-  });
-
-  test("with reduced motion on a phone the words come one by one while the voice plays", async () => {
-    try {
-      await reducedMotion(true);
-      await answered("/", PHONE_SIZE);
-      assert.equal(await wordsOut(), 6, "at rest, the first sentence");
-      await press("#hb");
-      await page.wait(900);
-      const early = await wordsOut();
-      await page.wait(2200);
-      const later = await wordsOut();
-      const all = await page.js("document.querySelectorAll('.cap i').length");
-      assert.ok(early < later && later < all, `${early}, then ${later}, of ${all}`);
-    } finally {
-      await reducedMotion(false);
-    }
-    await page.send("Emulation.clearDeviceMetricsOverride");
-    assert.deepEqual(page.problems, []);
   });
 
   // the story starts when 60% of its window is in view and goes on until the window has left the screen
