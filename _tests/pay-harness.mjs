@@ -80,9 +80,10 @@ window.supabase = {
 
 // Answers at once, a new answer for every widget.
 const FAKE_TURNSTILE = `
-window.__ts = { rendered: [], removed: [] };
+window.__ts = { rendered: [], removed: [], options: [] };
 window.turnstile = {
   render(node, options) {
+    window.__ts.options.push(options);
     const id = window.__ts.rendered.push(options.sitekey);
     setTimeout(() => options.callback("captcha-answer-" + id), 50);
     return id;

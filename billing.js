@@ -557,19 +557,25 @@
   }
 
   /**
-   * One widget in `node`. `token()` resolves with the answer, or rejects when
-   * none comes. An answer is good for one request.
+   * One widget in `node`. `token()` resolves with the newest answer, or rejects
+   * when none comes. An answer is good for one request and for a few minutes;
+   * the widget renews it, so the newest one is kept.
    */
   function captchaIn(node) {
     let widget = null;
     let gone = false;
-    let settle;
-    let refuse;
-    const answer = new Promise((resolve, reject) => {
-      settle = resolve;
-      refuse = reject;
-    });
-    answer.catch(() => {});
+    let newest = "";
+    let failed = null;
+    let waiting = [];
+    const settle = (answer) => {
+      newest = answer;
+      failed = null;
+      waiting.splice(0).forEach((next) => next.resolve(answer));
+    };
+    const refuse = (error) => {
+      failed = error;
+      waiting.splice(0).forEach((next) => next.reject(error));
+    };
     loadTurnstile().then((turnstile) => {
       if (gone) return;
       widget = turnstile.render(node, {
@@ -578,6 +584,9 @@
         language: lang,
         "response-field": false,
         callback: settle,
+        "expired-callback": () => {
+          newest = "";
+        },
         "error-callback": () => {
           refuse(new BillingError("sign_in_unavailable"));
           return true;
@@ -585,7 +594,12 @@
       });
     }, refuse);
     return {
-      token: () => Promise.race([answer, wait(REQUEST_TIMEOUT_MS).then(() => Promise.reject(new BillingError("sign_in_unavailable")))]),
+      token() {
+        if (newest) return Promise.resolve(newest);
+        if (failed) return Promise.reject(failed);
+        const next = new Promise((resolve, reject) => waiting.push({ resolve: resolve, reject: reject }));
+        return Promise.race([next, wait(REQUEST_TIMEOUT_MS).then(() => Promise.reject(new BillingError("sign_in_unavailable")))]);
+      },
       remove() {
         gone = true;
         if (widget !== null) window.turnstile.remove(widget);
@@ -602,6 +616,14 @@
   function signInPanel(box, onSession) {
     const state = { step: "start", email: "", error: "" };
     let captcha = null;
+    // Where the check goes in the form now on screen; null when that form asks for no email.
+    let captchaBox = null;
+
+    // The check starts with the first use of the email field, as in the apps, so a visitor who signs in with Google
+    // is not checked. Not before the box is shown: a widget in a hidden box would wait for nobody.
+    function startCheck() {
+      if (captchaBox && !captcha) captcha = captchaIn(captchaBox);
+    }
 
     async function google(button) {
       if (isBusy(button)) return;
@@ -641,6 +663,8 @@
       try {
         const client = await loadClient();
         const options = { emailRedirectTo: returnUrl(), shouldCreateUser: true };
+        // Here too, after the wait: for a field never focused, and for a form drawn again while the library loaded.
+        startCheck();
         if (captcha) options.captchaToken = await captcha.token();
         const result = await client.auth.signInWithOtp({ email: email, options: options });
         if (result.error) {
@@ -690,6 +714,7 @@
       if (typed && typed.id === "signin-email" && state.step === "start") state.email = typed.value;
       if (captcha) captcha.remove();
       captcha = null;
+      captchaBox = null;
       box.replaceChildren();
       const form = el("form", { class: "pay-form", novalidate: "" });
       const error = state.error ? [el("p", { class: "field-error", id: "signin-error", role: "alert", text: t(state.error) })] : [];
@@ -702,8 +727,8 @@
         const send = el("button", { type: "submit", class: "btn btn-secondary", "data-cta-id": ctaId("send_code"), text: t("sign_in_send_code") });
         const check = config.turnstile_site_key ? el("div", { "data-captcha": "" }) : null;
         [label, input].concat(error, check || [], [el("p", {}, [send])]).forEach((node) => form.appendChild(node));
-        // Not before the box is shown: a widget in a hidden box would wait for nobody.
-        if (check) captcha = captchaIn(check);
+        captchaBox = check;
+        input.addEventListener("focus", startCheck);
         form.addEventListener("submit", (event) => {
           event.preventDefault();
           sendCode(input.value.trim(), send);
