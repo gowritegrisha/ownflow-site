@@ -283,7 +283,8 @@ describe("the phone's hero", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROM
   const KINDS = {
     "a tap elsewhere": () => tap(".hero h1"),
     wheel: () => page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: 60, y: 300, deltaX: 0, deltaY: 60 }),
-    "a scroll": () => page.js("window.scrollBy({ top: 40, behavior: 'instant' })"),
+    // with no behaviour named it takes the page's own smooth scrolling, as a scroll with no touch or key can
+    "a scroll": () => page.js("window.scrollBy(0, 40)"),
     "a key": () => page.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Shift", code: "ShiftLeft", windowsVirtualKeyCode: 16 }),
     blur: () => page.js("dispatchEvent(new Event('blur'))"),
     "a hidden tab": () => page.js(HIDDEN),

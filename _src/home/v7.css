@@ -84,7 +84,8 @@ html:not(.st):not(.boot) .story .still{display:block;margin:12px auto 0}html:not
 .orb{height:400px;margin-top:30px}.mind{padding:90px 0 80px;background:linear-gradient(var(--paper),#e6c4ca 24%,#94628c 52%,#39407c 76%,var(--night))}
 .jobs{background:var(--paper)}
 }
-html.glide{overflow-anchor:none}
+/* in flight every scroll is instant, so that one from outside is seen at once and ends it */
+html.glide{overflow-anchor:none;scroll-behavior:auto}
 /* after the hero's draft the story says where it is */
 .story .earlier{position:absolute;left:0;right:0;top:12px;text-align:center;font-size:15px;font-weight:600;color:var(--soft);visibility:hidden;opacity:0;transition:opacity .4s,visibility 0s .4s}.story.earlier-on .earlier{visibility:visible;opacity:1;transition-delay:0s}.story.draft .tell i u{visibility:hidden}
 /* ==== the two stories: one sentence on a phone or a tablet (story.js), two stages from 1001 px (stages.js) ==== */

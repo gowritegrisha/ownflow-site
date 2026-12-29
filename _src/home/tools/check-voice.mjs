@@ -180,7 +180,7 @@ for (const [l, place] of [['en', .9], ['en', 4.4], ['en', 'late'], ['es', 2], ['
 const KINDS = {
   'a tap': page => page.touchscreen.tap(8, 300),
   'a key': page => page.keyboard.press('Shift'),
-  'a scroll': page => page.evaluate(() => scrollBy({ top: 40, behavior: 'instant' })),
+  'a scroll': page => page.evaluate(() => scrollBy(0, 40)),
 };
 for (const [kind, act] of Object.entries(KINDS)) {
   for (const when of ['while it plays', 'during the glide']) {
