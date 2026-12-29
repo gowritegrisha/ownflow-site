@@ -25,7 +25,7 @@ Ownflow's speech models cover about 100 languages. Add names, products and jargo
 Ownflow records the call from your Mac. Nothing joins that call, so nobody sees a guest, and you tell the people on it that you're recording. Calls need no account. For AI notes, sign in.
 
 - With Calendar on, a card offers to record a minute before a call starts. Nothing starts until you click, and Ownflow never changes your calendar.
-- During the call, a small card shows the last lines and who said them. Ask it what to say next, for a recap or for follow-up questions. The answer stays on the card and is never pasted or sent.
+- During the call, a small card shows the last lines, your words and theirs. Ask it what to say next, for a recap or for follow-up questions. The answer stays on the card and is never pasted or sent.
 - After the call, your typed notes and the transcript become meeting notes, written in the language of the call.
 
 [How meeting notes work](https://ownflow.ai/meetings)
