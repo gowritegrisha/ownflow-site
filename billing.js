@@ -34,8 +34,8 @@
  * - /account is drawn as its own screens: "Welcome back", "Create an account"
  *   (at /account#sign-up), the code and "Your account". Before "Your account"
  *   it asks /v1/auth/admit, which takes a place for a new person. Signed out it
- *   names no Mac and offers no file; signed in it gives a computer the download
- *   and a phone the Mac's address.
+ *   offers no Mac file; signed in it gives a computer the download and a phone
+ *   the Mac's address.
  * - testflight_open is the iPhone beta's own switch. While it is false, or
  *   testflight_url is empty, no page mentions TestFlight.
  * - Nothing here grants a plan. The webhook does, when Stripe confirms.

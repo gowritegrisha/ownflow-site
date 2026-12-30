@@ -614,6 +614,14 @@ describe("/account as drawn", { skip }, () => {
     assert.deepEqual(t.calls(), []);
   });
 
+  // A value the browser can't read drops the whole declaration, and the page falls back to one flat colour.
+  test("the sky is drawn, on a phone and on a computer", async () => {
+    for (const width of [390, 1440]) {
+      await signedOut("account", { width });
+      assert.match(await t.page.js("getComputedStyle(document.body).backgroundImage"), /^radial-gradient\(.*linear-gradient\(/, `${width}`);
+    }
+  });
+
   /** Signed out, the page offers no Mac file and names no Mac. */
   async function nothingForTheMac() {
     assert.equal(await t.visible("[data-mac], [data-cta-id=account-download], [data-cta-id=account-copy_mac_link]"), false);

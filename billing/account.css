@@ -7,7 +7,7 @@
 body.account {
   color: #fff;
   background:
-    radial-gradient(min(1100px, 130%) 250px at 100% calc(100% + 60px), #dba9b4b3 0, #a9708f80 42%, #6f528b00 100%),
+    radial-gradient(130% 250px at 100% calc(100% + 60px), #dba9b4b3 0, #a9708f80 42%, #6f528b00 100%),
     linear-gradient(#0a0f1f 0, #111a3d 26%, #2a3170 56%, #463f7e 80%, #644b82 100%) #0a0f1f;
 }
 @media (min-width: 720px) {
