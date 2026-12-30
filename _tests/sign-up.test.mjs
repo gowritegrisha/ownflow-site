@@ -1,6 +1,6 @@
-// Until Mac 0.11.0 is out, the emailed code signs in only an account that exists: the released Mac apps have codes
-// switched off, so an account made with a code on the website has no way into them. /account, /buy and /withdraw
-// share one sign-in, so the cases run on all three.
+// Until Mac 0.12.0 is out, the emailed code signs in only an account that exists: the released Mac apps, 0.11.0
+// included, have codes switched off, so an account made with a code on the website has no way into them. /account,
+// /buy and /withdraw share one sign-in, so the cases run on all three.
 //
 //   node --test _tests/sign-up.test.mjs
 //
@@ -93,7 +93,7 @@ describe("the emailed code, while it creates no account", { skip }, () => {
   });
 });
 
-describe("the emailed code, with the switch turned for Mac 0.11.0", { skip }, () => {
+describe("the emailed code, with the switch turned for Mac 0.12.0", { skip }, () => {
   let t;
   before(async () => (t = await setup({ codeSignUpOpen: true })));
   after(async () => t?.close());
@@ -114,10 +114,10 @@ describe("the emailed code, with the switch turned for Mac 0.11.0", { skip }, ()
   }
 });
 
-test("billing.js holds the switch once, and it is off while the Mac download is older than 0.11.0", () => {
+test("billing.js holds the switch once, and it is off while the Mac download is older than 0.12.0", () => {
   const read = (name) => fs.readFileSync(path.join(SITE, name), "utf8");
   const found = read("billing.js").match(/code_sign_up_open: (?:false|true),/g) || [];
   assert.equal(found.length, 1, "code_sign_up_open in billing.js");
   const [, major, minor] = read("download.html").match(/\bOwnflow (\d+)\.(\d+)\.\d+/).map(Number);
-  if (major === 0 && minor < 11) assert.equal(found[0], "code_sign_up_open: false,");
+  if (major === 0 && minor < 12) assert.equal(found[0], "code_sign_up_open: false,");
 });

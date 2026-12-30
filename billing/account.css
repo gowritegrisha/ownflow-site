@@ -1,10 +1,21 @@
 /* /account as drawn: one column on the night sky, on top of pages.css. The sizes are those of the drawings at 390 px. */
 
+/* The letters of the Google button's two labels only; fonts/GOOGLESANS-SOURCE.md. */
+@font-face { font-family: "Google Sans"; src: url(../fonts/google-sans-button.woff2) format("woff2"); font-weight: 500; font-display: swap; }
+
+/* The sky: night at the top, violet under the form, a soft sweep of rose low on the right. */
 body.account {
   color: #fff;
   background:
-    radial-gradient(72% 28.8% at 100% 125%, #efd9d6 0, #d8abb7 32%, #a9708fb3 62%, #6f528b00 100%),
-    linear-gradient(#0a0f1f 0, #111a3d 28%, #2f3575 59%, #514581 80%, #765384 100%) #0a0f1f;
+    radial-gradient(130% 250px at 100% calc(100% + 60px), #dba9b4b3 0, #a9708f80 42%, #6f528b00 100%),
+    linear-gradient(#0a0f1f 0, #111a3d 26%, #2a3170 56%, #463f7e 80%, #644b82 100%) #0a0f1f;
+}
+@media (min-width: 720px) {
+  body.account {
+    background:
+      radial-gradient(58% 460px at 100% calc(100% + 90px), #dba9b4a6 0, #a9708f73 40%, #6f528b00 100%),
+      linear-gradient(#0a0f1f 0, #111a3d 26%, #2a3170 56%, #463f7e 80%, #644b82 100%) #0a0f1f;
+  }
 }
 .account .page {
   position: relative;
@@ -23,18 +34,30 @@ body.account {
   pointer-events: none;
 }
 
-/* header: the lockup and one link */
+/* header: the lockup, then the language, and Log out beside it once signed in */
 .account .site-header { position: static; padding-top: 10px; }
-.account .site-header .w { width: min(1312px, 100% - clamp(40px, 6vw, 128px)); }
-.account .site-header .way { justify-content: flex-end; min-width: 44px; min-height: 44px; font-size: 16px; font-weight: 550; letter-spacing: -.018em; }
+.account .site-header .w { flex-wrap: wrap; justify-content: flex-end; gap: 0 18px; width: min(1312px, 100% - clamp(40px, 6vw, 128px)); }
+.account .site-header .way, .account .lang-menu summary { display: flex; align-items: center; justify-content: flex-end; min-width: 44px; min-height: 44px; font-size: 16px; font-weight: 550; letter-spacing: -.018em; }
+.account .lang-menu { position: relative; }
+.account .lang-menu summary { gap: 6px; }
+.account .lang-menu [data-lang-switch] { position: absolute; z-index: 5; right: 0; top: 100%; display: grid; min-width: 150px; padding: 6px; border-radius: 16px; background: #17181c; box-shadow: inset 0 0 0 1px #ffffff29, 0 20px 50px -14px #000000b3; }
+.account .lang-menu [data-lang] { min-height: 44px; padding: 0 14px; border-radius: 11px; text-align: left; }
+.account .lang-menu [aria-pressed=true] { background: #ffffff1f; font-weight: 600; }
+/* "Cerrar sesión" and the language stay on one row at 320 px. */
+@media (max-width: 360px) {
+  .account .site-header .w { gap: 0 4px; }
+  .account .site-header .way, .account .lang-menu summary { font-size: 15px; }
+}
 
-/* the column */
-.account main { position: relative; flex: 1; width: min(320px, 100% - 40px); margin-inline: auto; padding-bottom: 40px; text-align: center; overflow-wrap: anywhere; }
-.account main h1 { margin-top: 32px; font-size: min(37px, 9.5vw); font-weight: 600; letter-spacing: -.043em; line-height: 1.05; }
-.account [data-signin] h1 { margin-top: 40px; }
+/* the column, in the middle of the free height; "Your account" starts at the top */
+.account main { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: center; width: 100%; padding: 24px 0; text-align: center; overflow-wrap: anywhere; }
+.account main.long { justify-content: flex-start; padding-top: 34px; }
+.account .col { width: min(340px, 100% - 40px); margin-inline: auto; }
+@media (min-width: 720px) { .account .col { width: 380px; } }
+.account main h1 { font-size: clamp(32px, 9.6vw, 39px); font-weight: 600; letter-spacing: -.043em; line-height: 1.05; }
 .account main h1:focus { outline: none; }
 .account main h1:focus-visible { outline: 3px solid #f6cf93; }
-.account .lead { margin-top: 8px; color: #dce0f2; font-size: 17px; line-height: 1.35; letter-spacing: -.018em; text-wrap: balance; }
+.account .lead { margin-top: 9px; color: #dce0f2; font-size: 17px; line-height: 1.35; letter-spacing: -.018em; text-wrap: balance; }
 .account .lead strong { display: block; color: #fff; font-weight: 550; }
 
 /* While there is nothing to show, main is busy and a ring stands in its middle, shown after a second so that the usual
@@ -54,20 +77,34 @@ body.account {
 /* one white button, one outlined */
 .account main .btn { display: flex; width: 100%; min-height: 52px; padding: 8px 20px; border-radius: 26px; background: #fff; color: #12151f; font-size: 17px; letter-spacing: -.018em; }
 .account main .btn.o { background: none; color: #fff; box-shadow: inset 0 0 0 1.5px #ffffff8c; }
-.account main .phn { display: none; }
 
-/* Google's button: 40 px to see, 48 px to press */
-.account .provider { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 48px; margin-top: 46px; padding: 0 12px;
+/* Google's light button: its G, Google Sans Medium 14/20, #1f1f1f on white, a line of 1 px in #747775. 40 px to see,
+   48 px to press. */
+.account .providers { display: grid; gap: 4px; margin-top: 24px; }
+.account .provider { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 12px;
   border: solid transparent; border-width: 4px 0; border-radius: 20px / 24px; background: #fff padding-box; box-shadow: inset 0 0 0 1px #747775; color: #1f1f1f;
-  font: 500 14px/20px "Google Sans", Roboto, -apple-system, system-ui, sans-serif; }
+  font: 500 14px/20px "Google Sans", Roboto, -apple-system, system-ui, sans-serif; letter-spacing: 0; }
+.account .provider img { flex: none; }
 .account .provider[aria-disabled] { opacity: .55; }
-.account .in-app { margin-top: 46px; font-size: 17px; line-height: 1.4; text-wrap: balance; }
+.account .in-app { margin-top: 24px; font-size: 17px; line-height: 1.4; text-wrap: balance; }
 
-.account .or { display: flex; align-items: center; gap: 18px; margin-top: 18px; color: #dce0f2; font-size: 14px; line-height: 20px; }
+.account .or { display: flex; align-items: center; gap: 18px; margin-top: 12px; color: #dce0f2; font-size: 14px; line-height: 20px; }
 .account .or::before, .account .or::after { content: ""; flex: 1; height: 1px; background: #ffffff3b; }
 
+/* one line under the form to the other way in */
+.account .switch { margin-top: 10px; color: #dce0f2; font-size: 15px; line-height: 1.4; letter-spacing: -.012em; text-wrap: balance; }
+.account .switch a { display: inline-block; min-width: 44px; padding-block: 12px; color: #fff; font-weight: 550; text-underline-offset: 4px; }
+
+/* No Google account? */
+.account .help { margin-top: 8px; font-size: 15px; line-height: 1.45; }
+.account .help summary { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 6px; color: #fff; }
+.account .help summary span { text-decoration: underline; text-decoration-color: #ffffff80; text-underline-offset: 4px; }
+.account .help[open] summary svg { transform: scaleY(-1); }
+.account .help p { color: #dce0f2; text-wrap: pretty; }
+.account .help a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; color: #fff; text-underline-offset: 4px; }
+
 /* the fields */
-.account .pay-form label { display: block; margin-top: 16px; text-align: left; font-size: 15px; font-weight: 500; letter-spacing: -.013em; }
+.account .pay-form label { display: block; margin-top: 8px; text-align: left; font-size: 15px; font-weight: 500; letter-spacing: -.013em; }
 .account input { width: 100%; min-width: 0; height: 52px; margin-top: 7px; padding: 0 18px; border: 1px solid #a4accf; border-radius: 26px; background: #0a0f1f55; color: #fff; font: inherit; font-size: 16px; }
 .account input::placeholder { color: #dce0f2; opacity: 1; }
 /* The gold ring lies on the field's own edge, not around it. */
@@ -79,24 +116,37 @@ body.account {
 .account [data-captcha] { display: flex; justify-content: center; line-height: 0; }
 
 /* the code */
-.account .code-form { display: grid; justify-items: center; margin-top: 31px; }
-.account .code { height: 58px; margin: 0; padding: 0 0 0 .25em; border-radius: 16px; text-align: center; font-size: min(1.5rem, 7.5vw); font-weight: 550; letter-spacing: .25em; font-variant-numeric: tabular-nums; }
+.account .code-form { display: grid; justify-items: center; margin-top: 26px; }
+/* All ten digits stay in sight when the reader's own text size is twice the usual. */
+.account .code { height: 58px; margin: 0; padding: 0 0 0 .25em; border-radius: 16px; text-align: center; font-size: min(1.5rem, 7.5vw, 38px); font-weight: 550; letter-spacing: .25em; font-variant-numeric: tabular-nums; }
 .account .code:focus { border-color: #f6cf93; }
-.account .code-form .btn { margin-top: 20px; }
+.account .code-form .btn { margin-top: 16px; }
 .account .plain { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin-top: 18px; font-size: 16px; font-weight: 550; letter-spacing: -.018em; }
 .account .plain.soft { margin-top: 6px; color: #dce0f2; font-weight: 500; }
 .account .code-form > .btn + .plain.soft { margin-top: 18px; }
 
-/* the Mac */
-.account .mac-open { margin-top: 22px; color: #dce0f2; font-size: 16px; line-height: 1.35; }
-.account .mac-address { margin-top: 3px; font-size: min(23px, 7vw); font-weight: 570; letter-spacing: -.033em; line-height: 1.3; }
+/* the account: who, and one thing to do next */
+.account .next { margin-top: 26px; }
+.account .next .under { margin-top: 8px; color: #dce0f2; font-size: 15px; line-height: 1.4; }
+.account .mac-route { margin-top: 24px; }
+.account .mac-open { color: #dce0f2; font-size: 16px; line-height: 1.35; }
+.account .mac-address { margin-top: 3px; font-size: min(23px, 7vw); font-weight: 570; letter-spacing: -.033em; line-height: 1.3; user-select: all; }
 .account .mac-how { margin-top: 5px; color: #dce0f2; font-size: 16px; line-height: 1.35; }
-.account .mac-link { margin-top: 20px; }
-.account [data-signin] .mac-link { margin-top: 12px; }
+.account .mac-route .btn { margin-top: 18px; }
 .account .mac-status:not(:empty) { margin-top: 10px; color: #dce0f2; font-size: 15px; }
+/* A computer downloads. A phone, a tablet and a narrow window get the Mac's address instead. */
+.account .on-phone { display: none; }
+.account[data-handheld] .on-computer { display: none; }
+.account[data-handheld] .on-phone { display: block; }
+@media (max-width: 600px) {
+  .account .on-computer { display: none; }
+  .account .on-phone { display: block; }
+}
+/* analytics.js asks right after the next step: in the page, between it and the plan. */
+.account [data-account-body] > .analytics-panel { margin-top: 30px; padding-block: 0; }
 
 /* the plan: what Free includes, or what billing shows for a paid one */
-.account .plan-box { margin-top: 38px; padding-top: 28px; border-top: 1px solid #ffffff3b; text-align: left; }
+.account .plan-box { margin-top: 32px; padding-top: 28px; border-top: 1px solid #ffffff3b; text-align: left; }
 .account .plan-box:empty { display: none; }
 .account .plan-box, .account .withdrawal { font-size: 16px; line-height: 1.5; }
 .account .plan-box > * + * { margin-top: 14px; }
@@ -116,25 +166,17 @@ body.account {
 .account .withdrawal { margin-top: 8px; text-align: left; }
 .account .withdrawal > * + * { margin-top: 12px; }
 
-.account .billing-message { margin-top: 16px; font-size: 16px; line-height: 1.45; }
+.account .billing-message { margin-top: 0; margin-bottom: 16px; font-size: 16px; line-height: 1.45; }
 
-/* footer: the drawn row, then the legal links */
-.account .site-footer { position: relative; z-index: 1; padding: 0 20px 70px; border: 0; background: none; color: #fff; font-size: 14px; font-weight: 500; letter-spacing: -.02em; }
+/* footer: two quiet rows. Its place is the foot of the page, also once an answer has taken the question out. */
+.account .site-footer { position: relative; z-index: 1; margin-top: auto; padding: 0 20px 70px; border: 0; background: none; color: #fff; font-size: 14px; font-weight: 500; letter-spacing: -.02em; }
 .account .site-footer nav { display: flex; flex-direction: column; align-items: center; }
 .account .foot-row, .account .site-footer .foot-legal { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 20px; }
-.account .site-footer a, .account .site-footer summary { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
-.account .site-footer .foot-legal { color: #dce0f2; font-size: 13px; font-weight: 450; }
-.account .lang-menu { position: relative; }
-.account .lang-menu summary { gap: 6px; }
-.account .lang-menu [data-lang-switch] { position: absolute; z-index: 5; right: 0; bottom: 100%; display: grid; min-width: 150px; padding: 6px; border-radius: 16px; background: #17181c; box-shadow: inset 0 0 0 1px #ffffff29, 0 20px 50px -14px #000000b3; }
-.account .lang-menu [data-lang] { min-height: 44px; padding: 0 14px; border-radius: 11px; text-align: left; }
-.account .lang-menu [aria-pressed=true] { background: #ffffff1f; font-weight: 600; }
+.account .site-footer a { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+.account .foot-row { color: #e6e9f6; }
+.account .site-footer .foot-legal { color: #dde1f1; font-size: 13px; font-weight: 450; }
 
-@media (max-width: 600px) {
-  .account main .mac { display: none; }
-  .account main .phn { display: flex; }
-}
-/* The four of the drawn row stay on one line at 320 px, in Spanish too. */
+/* The three of the drawn row stay on one line at 320 px, in Spanish too. */
 @media (max-width: 360px) {
   .account .foot-row { column-gap: 10px; }
 }

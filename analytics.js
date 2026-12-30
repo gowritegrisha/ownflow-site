@@ -17,7 +17,8 @@
  *   the keyboard section #iphone under them), on the pricing page after the
  *   plans (#plans), on the download and meetings pages after the sky, on a page
  *   to read after its first section, and on a page of one screen just above the
- *   footer. It takes no focus and scrolls nowhere by itself.
+ *   footer. "Your account" asks right after the next step, and /account waits
+ *   for its first screen. It takes no focus and scrolls nowhere by itself.
  * - The panel and the footer's button are in the language the page shows
  *   (<html lang>): Spanish where the visitor's page is Spanish, else English,
  *   and they follow the page's language button. One answer counts in both.
@@ -910,16 +911,37 @@ main > .sky + .analytics-panel,
   // changes only the height of the window, so only a new width lets go.
   let held = null;
 
+  function hold(node, height) {
+    held = { node: node, minHeight: node.style.minHeight, flex: node.style.flex, width: window.innerWidth };
+    // As high as it is now, and higher if what is in it grows: with a flex basis of 0 it would not.
+    node.style.flexBasis = "auto";
+    node.style.minHeight = height + "px";
+  }
+
   function holdAbove() {
     const node = banner.previousElementSibling;
-    if (!node) return;
-    held = { node: node, was: node.style.minHeight, width: window.innerWidth };
-    node.style.minHeight = node.getBoundingClientRect().height + "px";
+    if (node) hold(node, node.getBoundingClientRect().height);
   }
 
   function letGo() {
-    if (held) held.node.style.minHeight = held.was;
+    if (held) {
+      held.node.style.minHeight = held.minHeight;
+      held.node.style.flex = held.flex;
+    }
     held = null;
+  }
+
+  // Where the element above takes up the free height, as main does on /account with its form in the middle of it, it
+  // keeps that height when the panel goes, so that nothing in it moves. The panel's room stays empty below it.
+  function keepAbove() {
+    const node = banner.previousElementSibling;
+    // Also the one an earlier answer holds, which takes up no free height while it does.
+    const kept = node && ((held && held.node === node) || getComputedStyle(node).flexGrow !== "0");
+    const height = kept ? node.getBoundingClientRect().height : 0;
+    letGo();
+    if (!height) return;
+    hold(node, height);
+    node.style.flexGrow = "0";
   }
 
   window.addEventListener("resize", () => {
@@ -929,12 +951,29 @@ main > .sky + .analytics-panel,
   // Where a first visit is asked: in the page's flow, after the first section that it is safe to stand under. So it lies
   // over nothing, and nothing above it moves. On the pages that are one screen there is no such section.
   function sectionBefore() {
+    // "Your account" asks right after the next step, while that is on the screen.
+    const next = document.querySelector("[data-analytics-after]");
+    if (next) return next.getClientRects().length ? next : null;
     const name = pageName();
     // The two stories, and on a phone the keyboard demo that the home script puts under them.
     if (name === "home") return document.getElementById(window.matchMedia("(max-width: 600px)").matches ? "iphone" : "jobs");
     if (name === "pricing") return document.getElementById("plans");
     // Download and meetings open with a sky; the pages to read, with their first section on paper.
     return document.querySelector("main > .sky:not(.full), main .paper section");
+  }
+
+  // /account draws its first screen after this script runs, and the next one after a sign-in. Until then main is busy.
+  const screenComing = () => Boolean(document.querySelector("[data-analytics-after]") && document.querySelector("main[aria-busy]"));
+
+  // The question goes where the new screen asks it. One asked for under Analytics stays by the footer.
+  function follow(changes) {
+    if (changes.some((change) => change.attributeName === "aria-busy")) letGo();
+    if (!banner || returnTo || screenComing()) return;
+    const section = sectionBefore();
+    const footer = document.querySelector(".site-footer");
+    if (section ? section.nextElementSibling === banner : footer && footer.previousElementSibling === banner) return;
+    letGo();
+    place(banner, false);
   }
 
   // Asked for under Analytics, it stands by the footer, where the visitor is, and nothing scrolls away from them.
@@ -968,8 +1007,10 @@ main > .sky + .analytics-panel,
     saveChoice(choice);
     const back = returnTo;
     returnTo = null;
-    letGo();
-    if (banner) takeOutOfPage(banner);
+    if (banner) {
+      keepAbove();
+      takeOutOfPage(banner);
+    }
     banner = null;
     if (back) {
       back.focus({ preventScroll: true });
@@ -1087,7 +1128,8 @@ main > .sky + .analytics-panel,
   function openBanner(button) {
     if (!banner) {
       banner = drawBanner(readChoice());
-      place(banner, Boolean(button));
+      // A first visit's question waits for /account's screen, so that nothing lands on it.
+      if (button || !screenComing()) place(banner, Boolean(button));
       writeWords();
     } else if (button) {
       letGo();
@@ -1120,6 +1162,9 @@ main > .sky + .analytics-panel,
     document.head.appendChild(style);
     addFooterButton();
     new MutationObserver(writeWords).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+    if (document.querySelector("[data-analytics-after]")) {
+      new MutationObserver(follow).observe(document.querySelector("main"), { subtree: true, attributes: true, attributeFilter: ["hidden", "aria-busy"] });
+    }
     const choice = readChoice();
     if (choice === "granted") {
       start();
