@@ -548,7 +548,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     await page.open(`${base}/on/index.html`);
     assert.ok(await page.until(BANNER));
     assert.equal(await page.js(`${ALLOW}.textContent`), "Allow");
-    assert.equal(await page.js(`${DENY}.textContent`), "Don't allow");
+    assert.equal(await page.js(`${DENY}.textContent`), "Don’t allow");
     const looks = await page.js(`[${ALLOW}, ${DENY}].map((b) => { const s = getComputedStyle(b);
       return [s.backgroundColor, s.borderTopColor, s.color, s.fontWeight, Math.round(b.getBoundingClientRect().height)].join("|"); })`);
     assert.equal(looks[0], looks[1], "same style for both answers");
@@ -1093,7 +1093,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     await page.js(`${FOOTER_BUTTON}.click()`);
     assert.ok(await page.until(BANNER));
     assert.match(await page.js(`${BANNER}.textContent`), /Your choice now: allowed\./);
-    assert.equal(await page.js(`document.activeElement === ${ALLOW}`), true, "focus moves into the banner");
+    assert.equal(await page.js(`document.activeElement === ${BANNER}.querySelector('h2')`), true, "focus moves to the question");
     // PostHog hands over what its recorder holds while it stops. The name of
     // the window carries what became of it over the reload.
     await page.js(`(() => {

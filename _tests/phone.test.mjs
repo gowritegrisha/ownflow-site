@@ -286,15 +286,17 @@ describe("on a phone, with the question about analytics open", { skip }, () => {
   after(async () => t?.close());
 
   for (const name of ["pricing", "terms"]) {
-    test(`/${name}: every footer link can be scrolled clear of it`, async () => {
+    test(`/${name}: the question stands in the page, over no link of the footer`, async () => {
       await phone(t);
       await t.page.open(`${t.base}/${name}`);
       await t.page.until("document.querySelector('[data-analytics-banner]')");
+      assert.equal(await t.page.js("getComputedStyle(document.querySelector('[data-analytics-banner]')).position"), "static");
       await t.page.js("scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })");
       await t.page.wait(300);
       assert.deepEqual(await t.page.js(HIDDEN_AT_END), []);
+      await fit(t, name);
       await t.click("[data-analytics-choice=denied]");
-      assert.equal(await t.page.js("document.querySelector('.site-footer').style.paddingBottom"), "", "the room goes with it");
+      assert.equal(await t.page.js("document.querySelector('[data-analytics-banner]')"), null);
       await fit(t, name);
     });
   }

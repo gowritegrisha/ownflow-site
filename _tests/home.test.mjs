@@ -572,143 +572,57 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
   });
 
   // The checks above store "denied" before they look at the page. These start with nothing stored, as a first visit does.
-  test("a first visit: the banner waits until the two stories are above the screen, and covers nothing in them", async () => {
+  test("a first visit: the question stands after the two stories, on a phone after the keyboard demo, and lies over nothing", async () => {
     const BANNER = "document.querySelector('[data-analytics-banner]')";
-    const state = () =>
-      page.js(`(() => { const b = ${BANNER}, s = getComputedStyle(b);
-        return { opacity: s.opacity, tree: s.visibility === "visible" && s.display !== "none" && b.closest("[aria-hidden]") === null,
-          afterSkip: b.previousElementSibling?.classList.contains("skip") === true, stored: Object.keys(localStorage).length } })()`);
-    const shows = () => page.until(`${BANNER} && getComputedStyle(${BANNER}).opacity === '1'`);
-    const hidden = () => page.until(`${BANNER} && getComputedStyle(${BANNER}).opacity === '0'`);
-    const to = (id) => page.js(`window.scrollTo({ top: document.getElementById('${id}').getBoundingClientRect().top + scrollY, behavior: 'instant' })`);
-    const top = () => page.js("window.scrollTo({ top: 0, behavior: 'instant' })");
     const openFresh = async (address) => {
       await clear();
       await page.open(`${base}/${address}`);
       assert.ok(await page.until(BANNER), `${address}: banner`);
+      await page.wait(300);
     };
+    const size = (width, height) => page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+    const before = () => page.js(`${BANNER}.previousElementSibling.id`);
     try {
-      for (const [width, height] of [[1440, 900], [1280, 700], [768, 1024], [390, 664]]) {
-        const size = `${width}x${height}`;
-        await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 500 });
+      for (const [width, height] of [[1440, 900], [768, 1024], [600, 900], [390, 664], [320, 568]]) {
+        const at = `${width}x${height}`;
+        await size(width, height);
         await openFresh("");
-        await page.wait(500);
-        const at = await state();
-        assert.equal(at.opacity, "0", `${size}: the hero is uncovered`);
-        assert.equal(at.stored, 0, "nothing is stored while it waits");
-        // a screen reader finds it: in the tree, before main, right after the skip link
-        assert.ok(at.tree && at.afterSkip, `${size}: in the accessibility tree`);
-        // on a phone the keyboard stands between the story and the question, and stays clear too
-        const phone = width <= 600, narrow = width <= 1000;
-        const parts = width > 1000 ? ["#mac1 .mst", "#mac2 .mst"] : [".stg", ".also", ...(phone ? ["#phone", "#iphone .steps"] : [])];
-        for (const part of parts) {
-          await page.js(`document.querySelector('${part}').scrollIntoView({ block: 'center', behavior: 'instant' })`);
-          await page.wait(100);
-          assert.equal((await state()).opacity, "0", `${size}: ${part} is uncovered`);
-        }
-        await to("agents");
-        assert.ok(await shows(), `${size}: it asks once the jobs are above the screen`);
-        assert.equal((await state()).stored, 0, "and nothing is stored until an answer");
-        // someone who scrolls back up into the jobs or the hero is not covered either
-        await page.js(`document.querySelector('${parts[0]}').scrollIntoView({ block: 'center', behavior: 'instant' })`);
-        assert.ok(await hidden(), `${size}: it steps aside for the jobs`);
-        await top();
-        await page.wait(100);
-        assert.equal((await state()).opacity, "0", `${size}: and for the hero`);
-        // past a phone the iPhone's section is asked over. #dictation leads into it where the phone's story is drawn
-        const over = phone ? [] : ["#iphone", ...(narrow ? ["#dictation"] : [])];
-        for (const hash of ["#agents", "#price", "#close", ...over]) {
-          await openFresh(hash);
-          assert.ok(await shows(), `${size}: asked at once at ${hash}`);
-        }
-        for (const hash of ["#jobs", ...PARTS.map(([job]) => `#${job}`).filter((h) => !over.includes(h)), ...(phone ? ["#iphone"] : [])]) {
-          await openFresh(hash);
-          await page.wait(500);
-          assert.equal((await state()).opacity, "0", `${size}: waits at ${hash}`);
-        }
+        assert.equal(await before(), width <= 600 ? "iphone" : "jobs", at);
+        const found = await page.js(`(() => { const b = ${BANNER}, r = b.getBoundingClientRect();
+          const over = ["#top", "#jobs", "#iphone"].filter((s) => { const o = document.querySelector(s).getBoundingClientRect(); return Math.min(o.bottom, r.bottom) - Math.max(o.top, r.top) > 0.5; });
+          return [getComputedStyle(b).position, over, scrollY, document.activeElement === document.body, Object.keys(localStorage).length]; })()`);
+        assert.deepEqual(found, ["static", [], 0, true, 0], `${at}: in the page, takes nothing and stores nothing`);
       }
+      // a turned phone or a resized window: the home script moves the iPhone's section, and the question stays put
+      await size(390, 664);
+      await openFresh("");
+      await size(1440, 900);
+      assert.ok(await page.until(`${BANNER}.previousElementSibling.id === 'jobs'`), "wider: after the stories");
+      await size(390, 664);
+      assert.ok(await page.until(`${BANNER}.previousElementSibling.id === 'iphone'`), "and on a phone again: after the keyboard");
     } finally {
       await page.send("Emulation.clearDeviceMetricsOverride");
     }
-    // Tab: real key presses go to the skip link, then into the banner, which shows when it has focus and which has both buttons
+    // Tab goes on from the question in the order of the page: Details, then the two choices
     await openFresh("");
-    assert.equal((await state()).opacity, "0");
     const tab = async () => {
       const key = { key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 };
       await page.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...key });
       await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
     };
+    const on = () => page.js("document.activeElement.getAttribute('data-cta-id')");
+    await page.js(`${BANNER}.querySelector('[aria-controls]').focus()`);
+    assert.equal(await on(), "home-banner_details");
     await tab();
-    assert.equal(await page.js("document.activeElement.classList.contains('skip')"), true, "the first Tab stop is the skip link");
+    assert.equal(await on(), "home-banner_allow");
     await tab();
-    assert.equal(await page.js("document.activeElement.closest('[data-analytics-banner]') !== null"), true, "the second Tab stop is in the banner");
-    assert.equal((await state()).opacity, "1", "focus inside shows it");
-    const reached = new Set();
-    for (let i = 0; i < 6; i++) {
-      reached.add(await page.js("document.activeElement.getAttribute('data-analytics-choice') || ''"));
-      await tab();
-    }
-    assert.ok(reached.has("granted") && reached.has("denied"), `both buttons take Tab (${[...reached].join(", ")})`);
-    // the footer's Analytics button shows a waiting banner for good: the visitor asked for it
-    await openFresh("");
+    assert.equal(await on(), "home-banner_deny");
+    // Analytics in the footer brings it down to the footer, with the focus on the question, and gives the focus back
     await page.js("document.querySelector('.analytics-footer-button').click()");
-    assert.equal((await state()).opacity, "1");
-    assert.equal(await page.js("document.activeElement.closest('[data-analytics-banner]') !== null"), true);
-    await page.js("document.activeElement.blur()");
-    await top();
-    await page.wait(100);
-    assert.equal((await state()).opacity, "1", "asked for, it stays");
-    // other pages ask at once
-    await openFresh("download.html");
-    assert.equal((await state()).opacity, "1");
+    assert.deepEqual(await page.js(`[${BANNER}.nextElementSibling.tagName, document.activeElement === ${BANNER}.querySelector('h2')]`), ["FOOTER", true]);
+    await page.js("document.querySelector('[data-analytics-choice=denied]').click()");
+    assert.equal(await page.js("document.activeElement.className"), "analytics-footer-button");
     await page.js("localStorage.clear(); sessionStorage.clear()");
-  });
-
-  test("on a phone a first visit is asked only once the keyboard section has passed above the screen", async () => {
-    const BANNER = "document.querySelector('[data-analytics-banner]')";
-    const opacity = () => page.js(`getComputedStyle(${BANNER}).opacity`);
-    const becomes = (value) => page.until(`getComputedStyle(${BANNER}).opacity === '${value}'`, 3000);
-    const openFresh = async (address) => {
-      await clear();
-      await page.open(`${base}/${address}`);
-      assert.ok(await page.until(BANNER), `${address}: banner`);
-      await page.wait(500);
-    };
-    const at = async (y) => {
-      await page.js(`window.scrollTo({ top: ${y}, behavior: 'instant' })`);
-      await page.wait(150);
-    };
-    // puts the section's bottom edge that far under the window's top; measured there and then, as the demo's words move it
-    const bottomAt = async (px) => {
-      await page.js(`window.scrollBy({ top: document.querySelector('#iphone').getBoundingClientRect().bottom - (${px}), behavior: 'instant' })`);
-      await page.wait(150);
-    };
-    try {
-      for (const [width, height] of [[320, 568], [390, 699], [600, 900]]) {
-        const size = `${width}x${height}`;
-        await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: true });
-        await openFresh("");
-        const [top, bottom] = await page.js("(() => { const r = document.querySelector('#iphone').getBoundingClientRect(); return [r.top + scrollY, r.bottom + scrollY] })()");
-        for (let y = top - height; y < bottom - 2; y += height / 3) {
-          await at(Math.round(y));
-          assert.equal(await opacity(), "0", `${size}: the keyboard section is clear at ${Math.round(y)}`);
-        }
-        await bottomAt(3);
-        assert.equal(await opacity(), "0", `${size}: and while its last pixels show`);
-        await bottomAt(0);
-        assert.ok(await becomes("1"), `${size}: it asks once the section is above the screen`);
-        assert.equal(await page.js("Object.keys(localStorage).length"), 0, "and nothing is stored until an answer");
-        await page.js("document.querySelector('#phone').scrollIntoView({ block: 'center', behavior: 'instant' })");
-        assert.ok(await becomes("0"), `${size}: it steps aside for the keyboard`);
-        for (const hash of ["#iphone", "#dictation"]) {
-          await openFresh(hash);
-          assert.ok(await page.js("Math.abs(document.querySelector('#iphone').getBoundingClientRect().top) < 80"), `${size}: ${hash} opens at the section`);
-          assert.equal(await opacity(), "0", `${size}: ${hash} leaves it clear`);
-        }
-      }
-    } finally {
-      await page.send("Emulation.clearDeviceMetricsOverride");
-    }
     assert.deepEqual(page.problems, []);
   });
 

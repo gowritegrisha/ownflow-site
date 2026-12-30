@@ -49,14 +49,11 @@ describe("the files", () => {
     assert.ok(policy("account.html")["script-src"].includes(hash), `script-src names ${hash}`);
   });
 
-  // buy.html and withdraw.html draw the analytics question with the style that analytics.js writes into the page.
-  test("the pages that take analytics.js's own style allow exactly that style", () => {
+  // Each of them draws the analytics question with the style that analytics.js writes into the page.
+  test("each page's policy allows exactly the style that analytics.js writes", () => {
     const style = read("analytics.js").split("const STYLE = `")[1].split("`;")[0];
     const hash = `'sha256-${crypto.createHash("sha256").update(style).digest("base64")}'`;
-    for (const name of PAGES) {
-      const own = !/<html lang="en" data-pages>/.test(read(name));
-      assert.deepEqual(policy(name)["style-src"], own ? ["'self'", hash] : ["'self'"], name);
-    }
+    for (const name of PAGES) assert.deepEqual(policy(name)["style-src"], ["'self'", hash], name);
   });
 
   test("CAPTCHA is off, and the key is the one the apps' page has", () => {

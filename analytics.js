@@ -15,9 +15,9 @@
  *   The panel stands in the page and never floats, so it lies over nothing: on
  *   the home page after the two stories (#jobs, and at 600 px and below after
  *   the keyboard section #iphone under them), on the pricing page after the
- *   plans (#plans), on a page with a sky or with sections after the first of
- *   them, and on a page of one screen just above the footer. It takes no focus
- *   and scrolls nowhere by itself.
+ *   plans (#plans), on the download and meetings pages after the sky, on a page
+ *   to read after its first section, and on a page of one screen just above the
+ *   footer. It takes no focus and scrolls nowhere by itself.
  * - The panel and the footer's button are in the language the page shows
  *   (<html lang>): Spanish where the visitor's page is Spanish, else English,
  *   and they follow the page's language button. One answer counts in both.
