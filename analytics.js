@@ -846,8 +846,8 @@ main > .sky + .analytics-panel,
 }
 `;
 
-  // What the panel and the footer's button say (the frozen design, revision 1; the footer's button and the two lines
-  // about the choice now are the ones from before).
+  // What the panel and the footer's button say. The footer's button and the two lines about the choice made before kept
+  // their words.
   const BANNER_WORDS = {
     en: {
       question: "Allow site analytics?",
