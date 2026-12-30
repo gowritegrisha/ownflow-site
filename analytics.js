@@ -76,6 +76,8 @@
   // snake_case id, which cannot carry anything personal.
   const KEPT_QUERY_NAMES = ["plan", "currency", "still", "ownflow_internal"];
   const CAMPAIGN_NAME = /^utm_[a-z0-9_]+$/;
+  // Only /account with billing sign-in enabled needs the return choice on reload.
+  const BILLING_RETURN = /^from=(?:pro|max|withdraw)$/;
   const APP_SOURCE = /^src=[a-z0-9_]{1,40}$/;
   // A fragment stays only when it is shaped like an anchor on a page.
   const PLAIN_ANCHOR = /^#[A-Za-z][A-Za-z0-9_-]*$/;
@@ -96,6 +98,7 @@
 
   function isKeptPair(pair) {
     const name = pairName(pair);
+    if (BILLING_RETURN.test(pair)) return !!document.body && document.body.hasAttribute("data-billing-return");
     const known = KEPT_QUERY_NAMES.indexOf(name) >= 0 || CAMPAIGN_NAME.test(name) || APP_SOURCE.test(pair);
     return known && !EMAIL_LIKE.test(decoded(pair));
   }

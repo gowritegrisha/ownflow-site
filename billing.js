@@ -106,6 +106,7 @@
   const CURRENCY_KEY = "ownflow_currency";
   const LANG_KEY = "ownflow_lang";
   const DONE_SENT_KEY = "ownflow_checkout_done";
+  const BUY_EXPIRED_KEY = "ownflow_buy_expired";
   const BUY_PLAN_KEY = "ownflow_buy_plan";
   const PLANS_HEADERS = { "x-ownflow-plans": "max" };
   const REQUEST_TIMEOUT_MS = 20000;
@@ -765,6 +766,7 @@
         state.error = "";
         state.code = "";
         state.sentAt = Date.now();
+        if (drawn && config.code_sign_up_open) drawn.codeSent(state.sentAt);
         clearTimeout(expiry);
         // The page says so by itself when the code runs out while it is open.
         if (drawn) expiry = setTimeout(expireCode, config.code_ttl_ms);
@@ -1194,14 +1196,30 @@
   function accountPage() {
     // The primary linked identity can differ from the method just used.
     const pendingKey = "ownflow_pending_provider";
-    // A provider returns to bare /account. Only carry a billing choice across that trip
-    // in this tab, and never navigate to a URL supplied by the visitor or storage.
+    // Providers return in the same tab. The email button can open a different one.
+    // Only the fixed paths below may be used, even if storage has been edited.
     const returnKey = "ownflow_billing_return";
+    const emailKey = "ownflow_email_return";
     const destinations = new Map([["pro", "buy"], ["max", "buy?plan=max"], ["withdraw", "withdraw"]]);
     let choice = null;
+    let emailRecord = null;
+    let buyExpired = false;
     if (config.code_sign_up_open) {
-      const from = landing.code || landing.error ? storageGet(window.sessionStorage, returnKey) : landing.from;
+      document.body.setAttribute("data-billing-return", "");
+      buyExpired = storageGet(window.sessionStorage, BUY_EXPIRED_KEY) === landing.from && !!landing.from;
+      storageSet(window.sessionStorage, BUY_EXPIRED_KEY, null);
+      const provider = storageGet(window.sessionStorage, pendingKey);
+      let from = landing.code || landing.error ? storageGet(window.sessionStorage, returnKey) : landing.from;
       storageSet(window.sessionStorage, returnKey, null);
+      if (landing.code && !from && !provider) {
+        const record = storageGet(window.localStorage, emailKey);
+        storageSet(window.localStorage, emailKey, null);
+        const match = /^(\d+)\|([a-z]+)$/.exec(record || "");
+        if (match) {
+          const age = Date.now() - Number(match[1]);
+          if (age >= 0 && age < config.code_ttl_ms) from = match[2];
+        }
+      }
       if (destinations.has(from)) choice = from;
     }
     const methodKey = "ownflow_account_method";
@@ -1591,6 +1609,9 @@
 
     // A typed code signs in without a new page, so the heading takes the focus, as after a load.
     async function signedInByCode(session) {
+      if (emailRecord && storageGet(window.localStorage, emailKey) === emailRecord) {
+        storageSet(window.localStorage, emailKey, null);
+      }
       rememberMethod(session, "email");
       await signedIn(session, true);
       focusOn(one("[data-account-heading]"));
@@ -1600,6 +1621,12 @@
       active: () => state.session === false,
       creating: creating,
       loginHref: choice ? "#" : "account",
+      codeSent: (sentAt) => {
+        storageSet(window.sessionStorage, pendingKey, null);
+        storageSet(window.sessionStorage, returnKey, null);
+        emailRecord = sentAt + "|" + (choice || "none");
+        storageSet(window.localStorage, emailKey, emailRecord);
+      },
       leaving: (provider) => {
         storageSet(window.sessionStorage, SIGN_UP_KEY, creating() ? "1" : null);
         if (config.code_sign_up_open) {
@@ -1643,11 +1670,15 @@
       const back = landing.code || landing.error;
       const session = await startingSession();
       if (!session) {
+        if (back && choice) {
+          window.history.replaceState(window.history.state, "", window.location.pathname + "?from=" + choice + window.location.hash);
+        }
         if (back && storageGet(window.sessionStorage, SIGN_UP_KEY)) {
           window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search + "#sign-up");
           signingUp = true;
         }
         signedOut();
+        if (buyExpired && !back) sayKey("err_unauthorized", "error");
       }
       storageSet(window.sessionStorage, SIGN_UP_KEY, null);
       if (config.code_sign_up_open) {
@@ -1901,9 +1932,11 @@
       if (box.checked) boxMissing(false);
     }
 
-    function view(name) {
+    function view(name, expired = false) {
       if (name === "signed_out" && config.code_sign_up_open) {
-        window.location.replace(maxAsked ? "account?from=max" : "account?from=pro");
+        const plan = maxAsked ? "max" : "pro";
+        storageSet(window.sessionStorage, BUY_EXPIRED_KEY, expired ? plan : null);
+        window.location.replace("account?from=" + plan);
         return;
       }
       state.view = name;
@@ -1920,7 +1953,7 @@
       } catch (e) {
         if (await handleAuthError(e)) {
           state.session = null;
-          view("signed_out");
+          view("signed_out", true);
           sayKey("err_unauthorized", "error");
           return;
         }
@@ -1999,7 +2032,7 @@
         syncBox();
         if (await handleAuthError(e)) {
           state.session = null;
-          view("signed_out");
+          view("signed_out", true);
           sayKey("err_unauthorized", "error");
         } else if (e.code === "subscription_exists" && maxAsked) {
           // Which plan the account has decides the sentence, so it is read again.
