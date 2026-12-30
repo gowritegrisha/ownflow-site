@@ -871,17 +871,19 @@
 
     function bindCode(input, send) {
       let previousLength = input.value.length;
-      function fill(text) {
-        const code = readCode(text, config.code_length);
-        input.value = code || text;
+      function fill(code) {
+        if (code) input.value = code;
         state.code = input.value;
         previousLength = input.value.length;
         if (code) send();
       }
       input.addEventListener("paste", (event) => {
         if (!event.clipboardData) return;
+        const code = readCode(event.clipboardData.getData("text/plain"), config.code_length);
+        // Leave partial text to the browser so it respects the caret and selection.
+        if (!code) return;
         event.preventDefault();
-        fill(event.clipboardData.getData("text/plain"));
+        fill(code);
       });
       input.addEventListener("input", (event) => {
         // A keyboard suggestion may replace even a nearly complete code.
@@ -890,10 +892,10 @@
         // before submitting a programmatically populated field.
         const bulk = (event.data || "").length > 1 || input.value.length > previousLength + 1;
         if (replacement || (bulk && (drawn || event.inputType || event.isTrusted))) {
-          fill(event.data || input.value);
+          const code = readCode(event.data || "", config.code_length);
+          fill(code || readCode(input.value, config.code_length));
         } else {
-          state.code = input.value;
-          previousLength = input.value.length;
+          fill("");
         }
       });
     }

@@ -84,12 +84,37 @@ describe("the emailed code, while it creates no account", { skip }, () => {
         field.dispatchEvent(event);
         return [event.defaultPrevented, field.value];
       })()`);
-      assert.deepEqual(await paste("12345678901"), [true, "12345678901"]);
+      // Synthetic paste has no browser default. Incomplete text must leave insertion to the browser.
+      for (const text of ["", "456", "12345678901"]) {
+        assert.deepEqual(await paste(text), [false, "999"]);
+      }
       assert.equal(await t.page.js("window.__sb.calls.filter(c => c[0] === 'verifyOtp').length"), 0);
       assert.deepEqual(await paste("Your code is\n123.456-78 90, valid for 10 minutes. Or 9876543210"), [true, CODE]);
       await t.sees(SIGNED_IN[name]);
       assert.deepEqual(await t.page.js("window.__sb.calls.filter(c => c[0] === 'verifyOtp').map(c => c[1].token)"), [CODE]);
     });
+
+    for (const inputType of ["insertFromPaste", "insertCompositionText"]) {
+      test(`/${name}: ${inputType} keeps typed digits and can finish a code`, async () => {
+        await askForCode(t, name, "name@example.com");
+        assert.ok(await codeField(t));
+        await t.type("#signin-code", "123");
+        const insert = (data) => t.page.js(`(() => {
+          const field = document.querySelector("#signin-code");
+          const data = ${JSON.stringify(data)};
+          field.value += data;
+          field.dispatchEvent(new InputEvent("input", {
+            inputType: "${inputType}", data, isComposing: "${inputType}" === "insertCompositionText",
+          }));
+          return field.value;
+        })()`);
+        assert.equal(await insert("45"), "12345");
+        assert.equal(await t.page.js("window.__sb.calls.filter(c => c[0] === 'verifyOtp').length"), 0);
+        assert.equal(await insert("67890"), CODE);
+        await t.sees(SIGNED_IN[name]);
+        assert.deepEqual(await t.page.js("window.__sb.calls.filter(c => c[0] === 'verifyOtp').map(c => c[1].token)"), [CODE]);
+      });
+    }
 
     test(`/${name}: an account that exists still gets its code and gets in`, async () => {
       await askForCode(t, name, "name@example.com");
