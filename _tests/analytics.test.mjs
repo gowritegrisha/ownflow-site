@@ -1730,8 +1730,10 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     }
   });
 
-  test("banner: says the choice can be changed later, and on a small phone leaves Download free", async () => {
+  test("banner: says the choice can be changed later, and on a small phone leaves Sign up free uncovered", async () => {
     await page.send("Emulation.setDeviceMetricsOverride", { width: 375, height: 667, deviceScaleFactor: 1, mobile: true });
+    const { userAgent } = await page.send("Browser.getVersion");
+    await page.send("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (iPhone) Safari" });
     try {
       await fresh();
       await page.open(`${base}/on/index.html`);
@@ -1748,8 +1750,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
         ["iphone", "static"]
       );
       const free = () => page.js(`(() => {
-        const button = [...document.querySelectorAll('[data-cta-id=home-hero_download], [data-cta-id=home-hero_sign_up]')]
-          .find((el) => el.offsetWidth);
+        const button = document.querySelector('[data-cta-id=home-hero_sign_up]');
         const r = button.getBoundingClientRect();
         return [r.top + 3, r.top + r.height / 2, r.bottom - 3]
           .every((y) => button.contains(document.elementFromPoint(r.left + r.width / 2, y)));
@@ -1759,6 +1760,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
       await page.js("window.scrollTo({ top: 0, behavior: 'instant' })");
       assert.equal(await free(), true);
     } finally {
+      await page.send("Emulation.setUserAgentOverride", { userAgent });
       await page.send("Emulation.clearDeviceMetricsOverride");
     }
   });

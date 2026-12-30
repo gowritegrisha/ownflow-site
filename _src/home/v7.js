@@ -1,7 +1,5 @@
 /* The home page's script. The build (build.py) puts the other files where the marks are */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)],R=document.documentElement,moving=R.classList.contains('js');let paused=!moving,clock=9.7,last=0;
-const ua=navigator.userAgent;
-if(/iPhone|iPad|iPod|Android/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1))R.classList.add('handheld');
 /* hero: bars run in from the right, the words of the recording leave on the left */
 const rib=$('#rib'),hero=$('.hero'),PH=matchMedia('(max-width:600px)'),bars=$('#bars'),seen=new Set();let turn=8,left=5;
 const fit=c=>{const d=Math.min(2,devicePixelRatio||1),w=c.clientWidth,h=c.clientHeight;if(c.width!==w*d||c.height!==h*d){c.width=w*d;c.height=h*d}const x=c.getContext('2d');x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,w,h);return[x,w,h]};

@@ -505,6 +505,16 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     await page.open("about:blank");
     await page.open(`${base}${url}`);
   };
+  const phoneUA = "Mozilla/5.0 (iPhone) Safari";
+  const phoneVisit = async (width, height) => {
+    const { userAgent } = await page.send("Browser.getVersion");
+    await page.send("Emulation.setUserAgentOverride", { userAgent: phoneUA });
+    try {
+      await answered("/", { width, height });
+    } finally {
+      await page.send("Emulation.setUserAgentOverride", { userAgent });
+    }
+  };
   const reducedMotion = (on) =>
     page.send("Emulation.setEmulatedMedia", { features: on ? [{ name: "prefers-reduced-motion", value: "reduce" }] : [] });
   // the two stories: a stage's clock and the part its titles mark, the phone's part, and a jump to each
@@ -784,15 +794,11 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     const pro = ["Compare plans", "pricing"];
     const signUp = ["Sign up free", "account#sign-up"];
     const download = ["Download for Mac", "download"];
-    const { userAgent } = await page.send("Browser.getVersion");
-    await page.send("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (iPhone) Safari" });
-    for (const width of [390, 600]) {
-      await answered("/", { width, height: 844 });
-      assert.deepEqual(await shown(), [["Log in", "account"], signUp, signUp, pro, signUp], `${width}`);
-      // "No account." stands beside Download only: the button here asks for one
+    for (const width of [390, 600, 844]) {
+      await phoneVisit(width, 844);
+      assert.deepEqual(await shown(), [...(width <= 600 ? [["Log in", "account"]] : []), signUp, signUp, pro, signUp], `${width}`);
       assert.equal(await fine(), "Dictation and calls are free on Mac and iPhone.", `${width}`);
     }
-    await page.send("Emulation.setUserAgentOverride", { userAgent });
     for (const width of [400, 601, 1440]) {
       await answered("/", { width, height: 900 });
       assert.deepEqual(await shown(), [...(width <= 600 ? [["Log in", "account"]] : []), download, download, pro, download], `${width}`);
@@ -860,14 +866,14 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     const pill = () =>
       page.js(`(() => { const box = (s) => document.querySelector(s).getBoundingClientRect(), m = box('.hero .pill'), line = box('.hero .fine'), hero = box('.hero');
         return { whole: m.bottom <= hero.bottom && m.left >= 0 && m.right <= innerWidth, clear: m.top > line.bottom, middle: m.top + m.height / 2 - hero.top, hero: hero.height } })()`);
-    for (const [width, height] of [[1280, 720], [1440, 800]]) {
+    for (const [width, height] of [[400, 844], [1280, 720], [1440, 800]]) {
       await answered("/", { width, height });
       const { whole, clear } = await pill();
       assert.deepEqual({ whole, clear }, { whole: true, clear: true }, `${width}x${height}`);
     }
     // on a phone it stands in the column under the small print
     for (const [width, height] of [[320, 640], [390, 844], [600, 900]]) {
-      await answered("/", { width, height });
+      await phoneVisit(width, height);
       const { whole, clear } = await pill();
       assert.deepEqual({ whole, clear }, { whole: true, clear: true }, `${width}x${height}`);
       assert.ok(await page.js("document.querySelector('.hero .pill').getBoundingClientRect().bottom <= innerHeight"), `${width}x${height}: on the first screen`);
@@ -879,7 +885,8 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
   test("the first screen's words keep 4.5:1 on phones and in short and tall windows", async () => {
     const low = [];
     for (const [width, height] of [[320, 568], [375, 667], [390, 844], [393, 852], [430, 932], [440, 956], [1280, 720], [1536, 730], [1920, 861], [1440, 900]]) {
-      await answered("/", { width, height });
+      if (width > 600) await answered("/", { width, height });
+      else await phoneVisit(width, height);
       await page.wait(200);
       const boxes = await page.js(`[...document.querySelectorAll('.hero h1, .hero .sub, .hero .fine')].map((e) => { const r = document.createRange(); r.selectNodeContents(e);
         return [e.className || e.tagName, [...r.getClientRects()].map((b) => [b.left, b.top, b.width, b.height].map(Math.round)).filter((b) => b[2] > 1 && b[3] > 1)] })`);
@@ -900,6 +907,27 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     await page.send("Emulation.clearDeviceMetricsOverride");
     assert.deepEqual(low, []);
   });
+
+  for (const disabled of [false, true]) {
+    test(`phone sign-up survives ${disabled ? "disabled JavaScript" : "a blocked home script"}`, async () => {
+      const { userAgent } = await page.send("Browser.getVersion");
+      try {
+        await page.send("Emulation.setUserAgentOverride", { userAgent: phoneUA });
+        await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 699, deviceScaleFactor: 1, mobile: true });
+        if (disabled) await page.send("Emulation.setScriptExecutionDisabled", { value: true });
+        else await page.send("Network.setBlockedURLs", { urls: ["*home-v7.js*"] });
+        await page.open(`${base}/?fallback=${disabled}`);
+        assert.equal(await page.js("document.documentElement.classList.contains('handheld')"), !disabled);
+        assert.equal(await page.js("document.documentElement.classList.contains('try')"), false);
+        assert.deepEqual(await page.js("[...document.querySelectorAll('main .phn, main .mac')].filter(e => e.offsetWidth).map(e => e.innerText.trim())"), Array(3).fill("Sign up free"));
+      } finally {
+        await page.send("Emulation.setScriptExecutionDisabled", { value: false });
+        await page.send("Network.setBlockedURLs", { urls: [] });
+        await page.send("Emulation.setUserAgentOverride", { userAgent });
+        await page.send("Emulation.clearDeviceMetricsOverride");
+      }
+    });
+  }
 
   test("if home-v7.js does not load, the page shows its words", async () => {
     await page.send("Network.setBlockedURLs", { urls: ["*home-v7.js*"] });
@@ -1174,7 +1202,7 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
 
   test("on a phone the story stands right under the first screen and the iPhone after it, and above 600 px the order is as before", async () => {
     for (const [width, height] of [[320, 568], [390, 699], [600, 900]]) {
-      await answered("/", { width, height });
+      await phoneVisit(width, height);
       const size = `${width}x${height}`;
       assert.deepEqual(await sectionIds(), PHONE_ORDER, size);
       const at = await page.js(`(() => { const top = (q) => Math.round(document.querySelector(q).getBoundingClientRect().top + scrollY), s = getComputedStyle(document.querySelector('#iphone'));
@@ -1209,7 +1237,7 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
 
   test("at 390 x 699 and larger the first screen fills the window, and See what it does is in view", async () => {
     for (const [width, height] of [[390, 699], [390, 844], [430, 932], [440, 956]]) {
-      await answered("/", { width, height });
+      await phoneVisit(width, height);
       const at = await page.js("(() => ({ hero: document.querySelector('.hero').offsetHeight, more: document.querySelector('.more').getBoundingClientRect().bottom, over: document.documentElement.scrollWidth - innerWidth }))()");
       assert.ok(Math.abs(at.hero - height) <= 1 && at.more <= height && at.over <= 0, `${width}x${height}: ${JSON.stringify(at)}`);
     }
