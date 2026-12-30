@@ -180,3 +180,9 @@ body.account {
   .account .page::after { display: none; }
   .account [data-loading-ring] { border-color: GrayText; border-top-color: CanvasText; }
 }
+
+/* AppleID's localized, center-aligned web label scales with the button. */
+.account .provider.apple { padding: 0 8%; box-shadow: none; }
+.account .provider.apple img { width: 100%; height: max(40px, 2.5rem); }
+.account .provider.github { font: 550 15px/20px Onest, system-ui, sans-serif; letter-spacing: -.01em; }
+.account .relay { margin-top: 12px; font-size: .9375rem; line-height: 1.4; text-wrap: balance; }
