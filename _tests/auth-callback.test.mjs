@@ -39,6 +39,9 @@ import { CHROME, HAVE_CHROME, launchChrome } from "./chrome.mjs";
 const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // BETA_REDIRECT in apps/desktop/src-tauri/src/session/pkce.rs (voice-app).
 const APP_CALLBACK = "ownflow://auth/callback";
+// How Chrome's console may name an open of url that it refused: the whole URL, or, from
+// Chrome 159, only its scheme. So the message alone does not say which URL was refused.
+const refusalStarts = (url) => [url, new URL(url).protocol].map((named) => `Not allowed to launch '${named}' because a user gesture is required.`);
 const CSP =
   "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'";
 // Everything the page may load: itself, its script, its stylesheet, the font and the icon.
@@ -569,7 +572,7 @@ describe("auth/callback in Chrome", { skip: HAVE_CHROME ? false : `no Chrome at 
     if (clickable) {
       // Open the scheme from about:blank until Chrome refuses it: then the one
       // open is spent, whenever Chrome got round to deciding.
-      const refused = () => page.problems.some((p) => p.startsWith(`Not allowed to launch '${APP_CALLBACK}' because a user gesture is required.`));
+      const refused = () => page.problems.some((p) => refusalStarts(APP_CALLBACK).some((start) => p.startsWith(start)));
       page.problems.length = 0;
       const end = Date.now() + 10000;
       while (!refused() && Date.now() < end) {
@@ -640,15 +643,18 @@ describe("auth/callback in Chrome", { skip: HAVE_CHROME ? false : `no Chrome at 
   // console. On a busy Mac Chrome sometimes lets that open through, and its unseen
   // prompt would then take the click, so the case starts again (at most 3 times).
   // The page's own behaviour is the same each time. Nothing else may be in the console.
+  // Which URL the page asked for comes from the navigation, as the message may not say.
   async function openClickable(pathAndQuery, appUrl) {
-    const refusal = `Not allowed to launch '${appUrl}' because a user gesture is required. ${base}/auth/callback`;
+    const refusals = refusalStarts(appUrl).map((start) => `${start} ${base}/auth/callback`);
+    const refusal = () => page.problems.find((p) => refusals.includes(p));
     for (let attempt = 1; attempt <= 3; attempt++) {
       await fresh({ clickable: true });
       await load(pathAndQuery);
       const end = Date.now() + 5000;
-      while (!page.problems.includes(refusal) && Date.now() < end) await page.wait(20);
-      if (page.problems.includes(refusal)) {
-        assert.deepEqual(page.problems, [refusal]);
+      while (!refusal() && Date.now() < end) await page.wait(20);
+      if (refusal()) {
+        assert.deepEqual(page.problems, [refusal()]);
+        assert.deepEqual(appNavs(), [appUrl], "the one open the page asked for");
         page.problems.length = 0;
         return;
       }

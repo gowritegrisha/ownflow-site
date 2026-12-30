@@ -10,17 +10,16 @@
  *
  * With a key:
  * - Do Not Track or Global Privacy Control on: never asked, never counted.
- * - Otherwise a banner asks, with two equal buttons. PostHog loads only after
+ * - Otherwise a panel asks, with two equal buttons. PostHog loads only after
  *   "Allow". "Don't allow" is remembered and nothing loads.
- *   On the home and pricing pages a first visit's banner waits, in the page but
- *   invisible, until the section it must not cover is above the screen: the
- *   five jobs (#jobs) on the home page, the plans (#plans) on the pricing page.
- *   Tab or a screen reader reaches it at once, and it shows when it takes focus.
- *   On the pages of a purchase (data-billing-page, pricing apart) the banner
- *   does not float: it stands in the page after the content and before the
- *   footer, over no button or field. Answering it there moves nothing the
- *   visitor sees above it.
- * - The banner and the footer's button are in the language the page shows
+ *   The panel stands in the page and never floats, so it lies over nothing: on
+ *   the home page after the two stories (#jobs, and at 600 px and below after
+ *   the keyboard section #iphone under them), on the pricing page after the
+ *   plans (#plans), on the download and meetings pages after the sky, on a page
+ *   to read after its first section, and on a page of one screen just above the
+ *   footer. "Your account" asks right after the next step, and /account waits
+ *   for its first screen. It takes no focus and scrolls nowhere by itself.
+ * - The panel and the footer's button are in the language the page shows
  *   (<html lang>): Spanish where the visitor's page is Spanish, else English,
  *   and they follow the page's language button. One answer counts in both.
  * - After "Allow" PostHog also records heatmaps and a replay of the visit,
@@ -28,12 +27,13 @@
  *   scroll depth and no replay on the pricing, account and checkout-done pages:
  *   they print the signed-in email address as page text, which hiding fields
  *   does not cover.
- * - The "Analytics" button in the footer opens the banner again. Switching to
- *   "Don't allow" stops PostHog, deletes what it stored (and what this script
- *   stored for analytics), and reloads the page.
+ * - The "Analytics" button in the footer opens the panel again, just above the
+ *   footer, with the choice made before. Switching to "Don't allow" stops
+ *   PostHog, deletes what it stored (and what this script stored for
+ *   analytics), and reloads the page.
  * - A choice is kept for CONSENT_MAX_AGE_DAYS, or until CONSENT_VERSION
  *   changes. Raise it when what is collected, who receives it or how long it is
- *   kept changes, not for a wording fix. Then the banner asks again, and
+ *   kept changes, not for a wording fix. Then the panel asks again, and
  *   PostHog's stored ID is deleted first.
  * - The first campaign tags and referring site are kept in this browser for
  *   FIRST_TOUCH_DAYS and sent with a download or checkout click.
@@ -634,86 +634,192 @@
     });
   }
 
+  // The panel has one look on every page. The classes are not the ones of the banner before it: a style sheet that a
+  // browser still holds from those days would style this markup. The pages of a purchase allow this text by its hash
+  // (README.md, "Buying, account and withdrawal").
   const STYLE = `
-.analytics-banner {
-  --ab-bg: var(--color-side, #262624);
-  --ab-ink: var(--color-ink, #f2f1ed);
-  --ab-line: var(--color-line, #33322f);
-  --ab-edge: var(--color-edge, #77766f);
-  --ab-wash: var(--color-wash, rgba(242, 241, 237, 0.07));
-  position: fixed;
-  z-index: 30;
-  left: 1rem;
-  right: 1rem;
-  bottom: 1rem;
-  max-width: 28rem;
-  padding: 1rem;
-  border: 1px solid var(--ab-line);
-  border-radius: var(--radius-window, 14px);
-  background: var(--ab-bg);
-  color: var(--ab-ink);
-  box-shadow: var(--shadow-window, none);
-  font-size: 0.9375rem;
-  line-height: 1.5;
-}
-.mt .analytics-banner {
-  --ab-bg: var(--card);
-  --ab-ink: var(--ink);
-  --ab-line: var(--line);
-  --ab-edge: var(--meta);
-  --ab-wash: rgba(31, 31, 29, 0.06);
-  box-shadow: 0 12px 32px rgba(31, 31, 29, 0.12);
-}
-/* The home and pricing pages ask only once the five jobs, or the plans, are above the screen, so the banner does not
-   cover them. It stays in the page, where a screen reader and the Tab key reach it, and shows when it takes focus. */
-.analytics-banner-wait:not(:focus-within) {
-  opacity: 0;
-  pointer-events: none;
-}
-/* The pages of a purchase are a column of buttons and fields, which a floating box lies over at most sizes of window.
-   There it stands in the page, between the content and the footer. */
-.analytics-banner.analytics-banner-inline {
-  position: static;
+.analytics-panel {
   box-sizing: border-box;
-  width: calc(100% - 2rem);
-  margin: 2rem auto;
-  box-shadow: none;
+  padding: 24px 16px;
+  font-family: Onest, -apple-system, system-ui, sans-serif;
+  text-align: left;
 }
-.analytics-banner p {
-  margin: 0 0 0.75rem;
+.analytics-panel * {
+  box-sizing: border-box;
 }
-.analytics-banner a,
-.analytics-banner a:visited {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
-}
-.analytics-banner-actions {
+.analytics-panel .analytics-panel-box {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 12px 24px;
+  max-width: 416px;
+  margin: 0 auto;
+  padding: 0.25em 14px 12px;
+  border: 1px solid #ffffff24;
+  border-radius: 18px;
+  background: #101629;
+  color: #fff;
+  font-size: 1rem;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
 }
-.analytics-banner button {
-  flex: 1 1 7rem;
-  min-height: var(--control, 2.75rem);
-  padding: 0 1rem;
-  border: 1px solid var(--ab-edge);
-  border-radius: var(--radius-control, 6px);
-  background: transparent;
-  color: var(--ab-ink);
-  font: inherit;
-  font-weight: 600;
+/* The text asks for 20em beside the two choices. Where that does not fit, on a phone or with larger text, they go below. */
+.analytics-panel .analytics-panel-text {
+  flex: 99999 1 20em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.analytics-panel .analytics-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 4px;
+}
+.analytics-panel .analytics-panel-question {
+  flex: 1 1 9em;
+  min-width: 0;
+  max-width: max-content;
+  margin: 0;
+  color: #fff;
+  font: 600 1rem/1.25 Onest, -apple-system, system-ui, sans-serif;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.analytics-panel .analytics-panel-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0 -6px 0 auto;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: #dfe3f2;
+  font: 400 0.875rem/1.25 Onest, -apple-system, system-ui, sans-serif;
   cursor: pointer;
 }
-.analytics-banner button:hover {
-  background: var(--ab-wash);
+.analytics-panel .analytics-panel-toggle span {
+  text-decoration: underline;
+  text-decoration-color: #dfe3f280;
+  text-underline-offset: 4px;
 }
-.analytics-banner :focus-visible,
-.analytics-footer-button:focus-visible {
-  outline: 2px solid currentColor;
+.analytics-panel .analytics-panel-toggle svg {
+  flex: none;
+}
+.analytics-panel .analytics-panel-toggle[aria-expanded="true"] svg {
+  transform: scaleY(-1);
+}
+.analytics-panel .analytics-panel-box p {
+  margin: 0;
+  padding: 0;
+  color: #dfe3f2;
+  font-size: 0.875rem;
+  line-height: 1.3572;
+  text-wrap: pretty;
+}
+.analytics-panel .analytics-panel-box .analytics-panel-short {
+  text-wrap: balance;
+}
+.analytics-panel .analytics-panel-details p + p,
+.analytics-panel .analytics-panel-box .analytics-panel-now {
+  margin-top: 10px;
+}
+.analytics-panel .analytics-panel-link {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0 -6px;
+  padding: 0 6px;
+  border-radius: 12px;
+  color: #fff;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+/* Both choices from one rule: the same surface, line, size and weight. */
+.analytics-panel .analytics-panel-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5em), 1fr));
+  align-content: start;
+  gap: 10px;
+  flex: 1 1 258px;
+  min-width: 0;
+  font-size: 0.9375rem;
+}
+.analytics-panel .analytics-panel-actions button {
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 4px 8px;
+  border: 1px solid #9ca4bd;
+  border-radius: 22px;
+  background: #ffffff0d;
+  color: #fff;
+  font: 500 0.9375rem/1.2 Onest, -apple-system, system-ui, sans-serif;
+  cursor: pointer;
+}
+.analytics-panel .analytics-panel-actions button:hover {
+  background: #ffffff1a;
+}
+.analytics-panel [hidden] {
+  display: none !important;
+}
+.analytics-panel .analytics-panel-box :focus-visible {
+  outline: 2px solid #f6cf93;
   outline-offset: 3px;
 }
-.analytics-footer-button {
+/* Text stands right above and below these two, so the ring stays inside their 44 px. */
+.analytics-panel .analytics-panel-box .analytics-panel-toggle:focus-visible,
+.analytics-panel .analytics-panel-box .analytics-panel-link:focus-visible {
+  outline-offset: -3px;
+}
+/* A computer gets one row. The choices keep their place when Details opens. */
+@media (min-width: 720px) {
+  .analytics-panel .analytics-panel-box {
+    max-width: 780px;
+    padding: 0.375em 20px 15px;
+  }
+  .analytics-panel .analytics-panel-toggle {
+    margin-left: 4px;
+  }
+  .analytics-panel .analytics-panel-actions {
+    margin-top: 14px;
+  }
+}
+/* A page to read is paper from the sky down, and the home page's stories and keyboard demo end on paper, so between
+   two parts of a page the panel brings its own paper. */
+main > .sky + .analytics-panel,
+#jobs + .analytics-panel,
+#iphone + .analytics-panel {
+  background: var(--paper);
+}
+/* In the column of a page to read, the column already keeps the text off the window's edges. */
+.w > .analytics-panel {
+  padding-inline: 0;
+}
+@media (max-width: 600px) {
+  .w > .analytics-panel {
+    margin-inline: -2px;
+  }
+}
+/* Just above the footer, where a short page asks. */
+.analytics-panel:has(+ .site-footer) {
+  padding: 12px 16px;
+}
+.analytics-panel:has(+ .on-paper) {
+  padding-bottom: 28px;
+  background: var(--paper);
+}
+/* 24 px from the last action of /account to the panel, at the least. */
+.account main:has(+ .analytics-panel) {
+  padding-bottom: 24px;
+}
+.account main + .analytics-panel {
+  padding-top: 0;
+}
+:where(html:not([data-pages])) .analytics-footer-button {
   display: inline-flex;
   align-items: center;
   height: 1.5rem;
@@ -725,8 +831,12 @@
   line-height: 1;
   cursor: pointer;
 }
-.analytics-footer-button:hover {
+:where(html:not([data-pages])) .analytics-footer-button:hover {
   color: var(--color-ink, inherit);
+}
+:where(html:not([data-pages])) .analytics-footer-button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
 }
 .mt .analytics-footer-button {
   display: inline-block;
@@ -738,28 +848,40 @@
 .mt .analytics-footer-button:hover {
   color: var(--ink);
 }
+@media print {
+  .analytics-panel {
+    display: none;
+  }
+}
 `;
 
-  // What the banner and the footer's button say. The Spanish was accepted as written (item 354, e11280).
+  // What the panel and the footer's button say. The footer's button and the two lines about the choice made before kept
+  // their words.
   const BANNER_WORDS = {
     en: {
-      question: "Can we count this visit?",
-      what: "If you allow it, PostHog in the EU gets your pages and clicks, page speed, heatmaps and a recording kept 30 days, with typed text hidden.",
-      keeps: "This browser keeps random IDs and details of your visit (the page you arrived on, the site that sent you and campaign tags), and for 90 days how you first found us. Change it later under Analytics. ",
-      more: "More",
+      question: "Allow site analytics?",
+      short: "Visits on some pages may be recorded.",
+      details: "Details",
+      less: "Less",
+      sends: "If you allow it, PostHog in the EU receives page views, clicks, scrolling, page speed, checkout events, campaign tags and browser details. It uses your IP address to estimate your location, then discards it.",
+      limits: "Heatmaps and session recordings are off on pricing, account and checkout pages. Elsewhere, recordings hide what you type in fields, but can show other page text. Recordings are kept for 30 days and events for one year.",
+      keeps: "This browser stores random IDs, visit details and how you found us. Your choice lasts 12 months. Change it anytime under Analytics.",
       privacy: "Privacy",
       allow: "Allow",
-      deny: "Don't allow",
+      deny: "Don’t allow",
       allowed: "Your choice now: allowed.",
       denied: "Your choice now: not allowed.",
       footer: "Analytics",
       region: "Analytics choice",
     },
     es: {
-      question: "¿Podemos contar esta visita?",
-      what: "Si lo permites, PostHog recibe en la UE las páginas que abres y tus clics, la velocidad de las páginas, mapas de calor y una grabación de la visita que se guarda 30 días, con el texto que escribes oculto.",
-      keeps: "Este navegador guarda identificadores aleatorios y datos de tu visita (la página a la que llegaste, el sitio desde el que viniste y las etiquetas de campaña) y, durante 90 días, cómo nos encontraste por primera vez. Puedes cambiar tu elección más adelante en «Analítica». ",
-      more: "Más",
+      question: "¿Permitir analítica web?",
+      short: "En algunas páginas se puede grabar tu visita.",
+      details: "Detalles",
+      less: "Menos",
+      sends: "Si lo permites, PostHog recibe en la UE las páginas que visitas, los clics, el desplazamiento, la velocidad de carga, los eventos de pago, las etiquetas de campaña y datos del navegador. Usa tu IP para estimar tu ubicación y luego la descarta.",
+      limits: "No hay mapas de calor ni grabaciones en las páginas de precios, cuenta o pago. En las demás se oculta lo que escribes en los campos, pero puede verse el resto del texto. Las grabaciones se guardan 30 días y los eventos, un año.",
+      keeps: "Este navegador guarda identificadores aleatorios, datos de tu visita y cómo nos encontraste. Tu elección dura 12 meses. Puedes cambiarla en Analítica.",
       privacy: "Privacidad",
       allow: "Permitir",
       deny: "No permitir",
@@ -789,99 +911,120 @@
   }
 
   let banner = null;
+  // The footer's button when it asked for the panel: the focus goes back to it after the answer.
+  let returnTo = null;
 
-  let sectionWatch = null;
+  // While Details is open the box above the panel keeps its height. On /account main takes up the free height and would
+  // give it to the panel, which would slide up from under the finger; the page grows downward instead. A phone's toolbar
+  // changes only the height of the window, so only a new width lets go.
+  let held = null;
 
-  function stopWatching() {
-    if (!sectionWatch) return;
-    window.removeEventListener("scroll", sectionWatch);
-    window.removeEventListener("resize", sectionWatch);
-    sectionWatch = null;
+  function hold(node, height) {
+    held = { node: node, minHeight: node.style.minHeight, flex: node.style.flex, width: window.innerWidth };
+    // As high as it is now, and higher if what is in it grows: with a flex basis of 0 it would not.
+    node.style.flexBasis = "auto";
+    node.style.minHeight = height + "px";
   }
 
-  function showWaitingBanner() {
-    stopWatching();
-    if (banner) banner.classList.remove("analytics-banner-wait");
+  function holdAbove() {
+    const node = banner.previousElementSibling;
+    if (node) hold(node, node.getBoundingClientRect().height);
   }
 
-  // A first visit's banner shows only while this section of the page is above the screen: the five jobs on the home page,
-  // the plans and their prices on the pricing page. So it covers neither that section nor what stands over it, also for a
-  // visitor who scrolls back up. A page opened at an anchor below the section asks at once. Nothing is counted or stored
-  // while it waits, as before.
-  const BANNER_WAITS_FOR = { home: "jobs", pricing: "plans" };
-
-  function waitForSection() {
-    const section = document.getElementById(BANNER_WAITS_FOR[pageName()]);
-    if (!section) return;
-    sectionWatch = () => {
-      if (banner) banner.classList.toggle("analytics-banner-wait", section.getBoundingClientRect().bottom > 1);
-    };
-    window.addEventListener("scroll", sectionWatch, { passive: true });
-    window.addEventListener("resize", sectionWatch);
-    sectionWatch();
+  function letGo() {
+    if (held) {
+      held.node.style.minHeight = held.minHeight;
+      held.node.style.flex = held.flex;
+    }
+    held = null;
   }
 
-  // Where the banner stands in the page instead of floating. The pricing page is marked as a billing page too, but its
-  // banner waits unseen for the plans, and in the page it would leave a hole.
-  function standsInPage() {
-    return document.body.matches('[data-billing-page]:not([data-billing-page="pricing"])');
+  // Where the element above takes up the free height, as main does on /account with its form in the middle of it, it
+  // keeps that height when the panel goes, so that nothing in it moves. The panel's room stays empty below it.
+  function keepAbove() {
+    const node = banner.previousElementSibling;
+    // Also the one an earlier answer holds, which takes up no free height while it does.
+    const kept = node && ((held && held.node === node) || getComputedStyle(node).flexGrow !== "0");
+    const height = kept ? node.getBoundingClientRect().height : 0;
+    letGo();
+    if (!height) return;
+    hold(node, height);
+    node.style.flexGrow = "0";
   }
 
-  // Taking a box out of the page shortens it. A visitor near its end would be scrolled back and see everything above
-  // move down, so the page keeps just the room that the window still needs, below the footer.
+  window.addEventListener("resize", () => {
+    if (held && held.width !== window.innerWidth) letGo();
+  });
+
+  // Where a first visit is asked: in the page's flow, after the first section that it is safe to stand under. So it lies
+  // over nothing, and nothing above it moves. On the pages that are one screen there is no such section.
+  function sectionBefore() {
+    // "Your account" asks right after the next step, while that is on the screen.
+    const next = document.querySelector("[data-analytics-after]");
+    if (next) return next.getClientRects().length ? next : null;
+    const name = pageName();
+    // The two stories, and on a phone the keyboard demo that the home script puts under them.
+    if (name === "home") return document.getElementById(window.matchMedia("(max-width: 600px)").matches ? "iphone" : "jobs");
+    if (name === "pricing") return document.getElementById("plans");
+    // Download and meetings open with a sky; the pages to read, with their first section on paper.
+    return document.querySelector("main > .sky:not(.full), main .paper section");
+  }
+
+  // /account draws its first screen after this script runs, and the next one after a sign-in. Until then main is busy.
+  const screenComing = () => Boolean(document.querySelector("[data-analytics-after]") && document.querySelector("main[aria-busy]"));
+
+  // The question goes where the new screen asks it. One asked for under Analytics stays by the footer.
+  function follow(changes) {
+    if (changes.some((change) => change.attributeName === "aria-busy")) letGo();
+    if (!banner || returnTo || screenComing()) return;
+    const section = sectionBefore();
+    const footer = document.querySelector(".site-footer");
+    if (section ? section.nextElementSibling === banner : footer && footer.previousElementSibling === banner) return;
+    letGo();
+    place(banner, false);
+  }
+
+  // Asked for under Analytics, it stands by the footer, where the visitor is, and nothing scrolls away from them.
+  function place(box, asked) {
+    const section = !asked && sectionBefore();
+    const footer = document.querySelector(".site-footer");
+    if (section) section.after(box);
+    else if (footer) footer.before(box);
+    else document.body.appendChild(box);
+  }
+
+  // Taking the panel out shortens the page. A visitor near its end would be scrolled back and see everything above move
+  // down, so the page keeps just the room that the window still needs, below the footer and on the footer's ground.
   function takeOutOfPage(box) {
     const y = window.scrollY;
-    box.remove();
     const root = document.documentElement;
-    const needed = y + root.clientHeight - root.scrollHeight;
-    if (needed > 0) {
+    box.remove();
+    const needed = y + root.clientHeight - root.getBoundingClientRect().height;
+    if (y > 0 && needed > 0) {
       const room = document.createElement("div");
       room.style.height = needed + "px";
+      const footer = document.querySelector(".site-footer");
+      if (footer) room.style.background = getComputedStyle(footer).backgroundColor;
       document.body.appendChild(room);
     }
     window.scrollTo({ top: y, behavior: "instant" });
   }
 
-  // A floating question lies over the end of the page. While it is open the footer is that much longer, so its last
-  // links can be scrolled above the question.
-  let footerRoom = null;
-
-  function makeFooterRoom() {
-    const footer = document.querySelector(".site-footer");
-    if (!footer || typeof ResizeObserver !== "function") return;
-    const box = banner;
-    const own = parseFloat(getComputedStyle(footer).paddingBottom) || 0;
-    const watch = new ResizeObserver(() => {
-      footer.style.paddingBottom = own + box.offsetHeight + (parseFloat(getComputedStyle(box).bottom) || 0) + "px";
-    });
-    watch.observe(box);
-    footerRoom = () => {
-      watch.disconnect();
-      footer.style.paddingBottom = "";
-    };
-  }
-
-  function closeBanner(focusBack) {
-    if (footerRoom) footerRoom();
-    footerRoom = null;
-    stopWatching();
-    const inPage = standsInPage();
-    if (banner && inPage) takeOutOfPage(banner);
-    else if (banner) banner.remove();
-    banner = null;
-    if (focusBack) focusBack.focus({ preventScroll: inPage });
-  }
-
-  // Asked for under Analytics: to the banner and its first button.
-  function goToBanner() {
-    if (standsInPage()) banner.scrollIntoView({ block: "nearest" });
-    banner.querySelector("button").focus();
-  }
-
-  function choose(choice, focusBack) {
+  function choose(choice) {
     const before = readChoice();
     saveChoice(choice);
-    closeBanner(focusBack);
+    const back = returnTo;
+    returnTo = null;
+    if (banner) {
+      keepAbove();
+      takeOutOfPage(banner);
+    }
+    banner = null;
+    if (back) {
+      back.focus({ preventScroll: true });
+      // Only where the footer has moved out of the window.
+      back.scrollIntoView({ block: "nearest", behavior: "instant" });
+    }
     if (choice === "granted") {
       start();
     } else if (started || before === "granted") {
@@ -907,77 +1050,103 @@
     return !name || name === "index" ? "home" : name;
   }
 
-  function openBanner(focusBack, firstVisit) {
-    if (banner) {
-      // Analytics in the footer: the visitor asks for it, so it stays.
-      showWaitingBanner();
-      goToBanner();
-      return;
-    }
-    const current = readChoice();
-    banner = document.createElement("div");
-    banner.className = "analytics-banner";
-    banner.setAttribute("role", "region");
-    banner.setAttribute("data-analytics-banner", "");
-    if (firstVisit) waitForSection();
+  // An element of the panel, with its class, and whose words writeWords fills in.
+  function part(tag, name, word) {
+    const node = document.createElement(tag);
+    if (name) node.className = "analytics-panel-" + name;
+    if (word) node.setAttribute("data-analytics-word", word);
+    return node;
+  }
 
-    // An element whose words writeWords fills in.
-    const worded = (tag, word) => {
-      const node = document.createElement(tag);
-      node.setAttribute("data-analytics-word", word);
-      return node;
-    };
+  function chevron() {
+    const SVG = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(SVG, "svg");
+    [["width", "10"], ["height", "5"], ["viewBox", "0 0 10 5"], ["fill", "none"], ["stroke", "currentColor"], ["stroke-width", "1.5"], ["aria-hidden", "true"]]
+      .forEach(([name, value]) => svg.setAttribute(name, value));
+    const line = document.createElementNS(SVG, "path");
+    line.setAttribute("d", "M0 0l5 5 5-5");
+    svg.appendChild(line);
+    return svg;
+  }
 
-    const text = document.createElement("p");
-    const more = worded("a", "privacy");
-    more.href = SITE_ROOT + "privacy#site-analytics";
-    more.setAttribute("data-cta-id", pageName() + "-banner_privacy");
-    if (ownLook()) {
-      // The first view is the question and what is sent; "More" opens the rest.
-      text.append(worded("span", "what"));
-      const details = document.createElement("details");
-      const summary = worded("summary", "more");
-      summary.setAttribute("data-cta-id", pageName() + "-banner_more");
-      const rest = document.createElement("p");
-      rest.append(worded("span", "keeps"), more);
-      details.append(summary, rest);
-      banner.append(worded("b", "question"), text, details);
-    } else {
-      // One run of text; the spaces are those between its three parts.
-      text.append(worded("span", "question"), " ", worded("span", "what"), " ", worded("span", "keeps"), more);
-      banner.appendChild(text);
-    }
+  // The question, one line about it, the rest under Details, and the two choices. `current` is the choice a visitor has
+  // made before, shown when they ask for the panel again.
+  function drawBanner(current) {
+    const name = pageName();
+    const box = part("div", "box");
+    const text = part("div", "text");
+    const head = part("div", "head");
+    const question = part("h2", "question", "question");
+    question.tabIndex = -1;
 
-    if (current) banner.appendChild(worded("p", current === "granted" ? "allowed" : "denied"));
+    const short = part("p", "short", "short");
+    const details = part("div", "details");
+    details.id = "analytics-panel-details";
+    details.hidden = true;
+    const link = part("a", "link", "privacy");
+    link.href = SITE_ROOT + "privacy#site-analytics";
+    link.setAttribute("data-cta-id", name + "-banner_privacy");
+    details.append(part("p", "", "sends"), part("p", "", "limits"), part("p", "", "keeps"), link);
 
-    const actions = document.createElement("div");
-    actions.className = "analytics-banner-actions";
+    const toggle = part("button", "toggle");
+    toggle.type = "button";
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.setAttribute("aria-controls", details.id);
+    toggle.setAttribute("data-cta-id", name + "-banner_details");
+    const label = part("span", "", "details");
+    toggle.append(label, chevron());
+    toggle.addEventListener("click", () => {
+      const opening = details.hidden;
+      if (opening) holdAbove();
+      details.hidden = !opening;
+      short.hidden = opening;
+      toggle.setAttribute("aria-expanded", String(opening));
+      label.setAttribute("data-analytics-word", opening ? "less" : "details");
+      if (!opening) letGo();
+      writeWords();
+    });
+
+    head.append(question, toggle);
+    text.append(head, short, details);
+    if (current) text.appendChild(part("p", "now", current === "granted" ? "allowed" : "denied"));
+
+    const actions = part("div", "actions");
     [
       ["granted", "allow"],
       ["denied", "deny"],
     ].forEach(([choice, word]) => {
-      const button = worded("button", word);
+      const button = part("button", "", word);
       button.type = "button";
       button.setAttribute("data-analytics-choice", choice);
-      button.setAttribute("data-cta-id", pageName() + "-banner_" + word);
-      button.addEventListener("click", () => choose(choice, focusBack));
+      button.setAttribute("data-cta-id", name + "-banner_" + word);
+      button.addEventListener("click", () => choose(choice));
       actions.appendChild(button);
     });
-    banner.appendChild(actions);
-    writeWords();
 
-    const footer = standsInPage() && document.querySelector(".site-footer");
-    if (footer) {
-      banner.classList.add("analytics-banner-inline");
-      footer.before(banner);
-    } else {
-      // Early in the page, so keyboard and screen reader users meet it first.
-      const skip = document.querySelector(".skip");
-      if (skip && skip.parentNode === document.body) skip.after(banner);
-      else document.body.prepend(banner);
-      makeFooterRoom();
+    box.append(text, actions);
+    const panel = document.createElement("div");
+    panel.className = "analytics-panel";
+    panel.setAttribute("role", "region");
+    panel.setAttribute("data-analytics-banner", "");
+    panel.appendChild(box);
+    return panel;
+  }
+
+  /** `button` is the footer's, when the visitor asked for the panel; a first visit's takes no focus and scrolls nowhere. */
+  function openBanner(button) {
+    if (!banner) {
+      banner = drawBanner(readChoice());
+      // A first visit's question waits for /account's screen, so that nothing lands on it.
+      if (button || !screenComing()) place(banner, Boolean(button));
+      writeWords();
+    } else if (button) {
+      letGo();
+      place(banner, true);
     }
-    if (focusBack) goToBanner();
+    if (!button) return;
+    returnTo = button;
+    banner.scrollIntoView({ block: "nearest", behavior: "instant" });
+    banner.querySelector("h2").focus({ preventScroll: true });
   }
 
   function addFooterButton() {
@@ -995,29 +1164,27 @@
     writeWords();
   }
 
-  // A page marked data-pages styles the question itself, in pages.css.
-  function ownLook() {
-    return document.documentElement.hasAttribute("data-pages");
-  }
-
   function init() {
-    if (!ownLook()) {
-      const style = document.createElement("style");
-      style.textContent = STYLE;
-      document.head.appendChild(style);
-    }
+    const style = document.createElement("style");
+    style.textContent = STYLE;
+    document.head.appendChild(style);
     addFooterButton();
     new MutationObserver(writeWords).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+    if (document.querySelector("[data-analytics-after]")) {
+      new MutationObserver(follow).observe(document.querySelector("main"), { subtree: true, attributes: true, attributeFilter: ["hidden", "aria-busy"] });
+    }
     const choice = readChoice();
     if (choice === "granted") {
       start();
     } else {
       // Refused, or an old choice expired: PostHog's ID from before goes too.
       clearAnalyticsStorage();
-      if (!choice) openBanner(null, true);
+      if (!choice) openBanner(null);
     }
   }
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
-  else init();
+  // The script stands at the end of the body, so the page is there to place the panel in. Waiting for DOMContentLoaded
+  // would let the browser paint first and then push what is below the panel down.
+  if (document.readyState !== "loading" || document.querySelector(".site-footer")) init();
+  else document.addEventListener("DOMContentLoaded", init);
 })();

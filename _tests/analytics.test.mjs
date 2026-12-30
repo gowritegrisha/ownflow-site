@@ -548,7 +548,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     await page.open(`${base}/on/index.html`);
     assert.ok(await page.until(BANNER));
     assert.equal(await page.js(`${ALLOW}.textContent`), "Allow");
-    assert.equal(await page.js(`${DENY}.textContent`), "Don't allow");
+    assert.equal(await page.js(`${DENY}.textContent`), "Don’t allow");
     const looks = await page.js(`[${ALLOW}, ${DENY}].map((b) => { const s = getComputedStyle(b);
       return [s.backgroundColor, s.borderTopColor, s.color, s.fontWeight, Math.round(b.getBoundingClientRect().height)].join("|"); })`);
     assert.equal(looks[0], looks[1], "same style for both answers");
@@ -756,7 +756,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     );
     assert.ok(made.length >= 9, `${made.length} found`);
     for (const call of made) assert.match(call, /"data-cta-id"/, call.slice(0, 100));
-    for (const name of ["_src/home/v6.js", "_src/home/voice.js", "_src/home/scene1.js", "_src/home/scenes.js", "home-v4.js", "_src/home/v3.js", "_src/home/core.js", "home.js"]) {
+    for (const name of ["_src/home/v7.js", "_src/home/voice.js", "home-v4.js", "_src/home/v3.js", "_src/home/core.js", "home.js"]) {
       for (const [tag] of fs.readFileSync(path.join(SITE, name), "utf8").matchAll(/<(a|button)[ >][^']*'?[^>]*>/g)) {
         assert.match(tag, /data-cta-id=/, `${name}: ${tag}`);
       }
@@ -812,11 +812,11 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
       const before = sent();
       // the language choices are options, not buttons: they send nothing either
       const own = [...document.querySelectorAll("button[data-try], .lm [data-l]")];
-      const inside = [...document.querySelectorAll(".app, #phone > div")].flatMap((host) => [...(host.shadowRoot?.querySelectorAll("button") ?? [])]);
+      const inside = [...document.querySelectorAll(".mst > div, .stg > div, #phone > div")].flatMap((host) => [...(host.shadowRoot?.querySelectorAll("button") ?? [])]);
       for (const el of [...own, ...inside]) if (el.isConnected && !el.disabled) el.click();
       return { own: own.length, inside: inside.length, sent: sent() - before };
     })()`);
-    assert.ok(tried.own >= 19 && tried.inside >= 5, JSON.stringify(tried));
+    assert.ok(tried.own >= 11 && tried.inside >= 5, JSON.stringify(tried));
     assert.equal(tried.sent, 0);
   });
 
@@ -1093,7 +1093,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     await page.js(`${FOOTER_BUTTON}.click()`);
     assert.ok(await page.until(BANNER));
     assert.match(await page.js(`${BANNER}.textContent`), /Your choice now: allowed\./);
-    assert.equal(await page.js(`document.activeElement === ${ALLOW}`), true, "focus moves into the banner");
+    assert.equal(await page.js(`document.activeElement === ${BANNER}.querySelector('h2')`), true, "focus moves to the question");
     // PostHog hands over what its recorder holds while it stops. The name of
     // the window carries what became of it over the reload.
     await page.js(`(() => {
@@ -1738,25 +1738,27 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
       await page.open(`${base}/on/index.html`);
       assert.ok(await page.until(BANNER));
       await page.js("document.fonts.ready.then(() => 0)");
-      assert.match(await page.js(`${BANNER}.textContent`), /Change it later under Analytics\./);
+      assert.match(await page.js(`${BANNER}.textContent`), /Change it anytime under Analytics\./);
       // The sentence names the footer's button.
       assert.equal(await page.js(`${FOOTER_BUTTON}.textContent`), "Analytics");
-      // On a phone the hero offers "Send myself the Mac link" in place of Download for Mac, which is hidden there. The home
-      // page shows the banner only once the five jobs are above the screen, so the hero's button is never under it: not on
-      // the first screen, and not after the visitor has been further down and come back.
-      const hero = () => page.js(`(() => {
-        const button = [...document.querySelectorAll('[data-cta-id=home-hero_download], [data-cta-id=home-hero_send_link]')]
+      // On a phone the hero offers "Sign up free" in place of Download for Mac, which is hidden there. The banner
+      // stands in the page after the keyboard section, so the hero's button is never under it: not on the first
+      // screen, and not after the visitor has been further down and come back.
+      assert.deepEqual(
+        await page.js(`[${BANNER}.previousElementSibling.id, getComputedStyle(${BANNER}).position]`),
+        ["iphone", "static"]
+      );
+      const free = () => page.js(`(() => {
+        const button = [...document.querySelectorAll('[data-cta-id=home-hero_download], [data-cta-id=home-hero_sign_up]')]
           .find((el) => el.offsetWidth);
         const r = button.getBoundingClientRect();
-        return { opacity: getComputedStyle(${BANNER}).opacity, free: [r.top + 3, r.top + r.height / 2, r.bottom - 3]
-          .every((y) => button.contains(document.elementFromPoint(r.left + r.width / 2, y))) };
+        return [r.top + 3, r.top + r.height / 2, r.bottom - 3]
+          .every((y) => button.contains(document.elementFromPoint(r.left + r.width / 2, y)));
       })()`);
-      assert.deepEqual(await hero(), { opacity: "0", free: true });
+      assert.equal(await free(), true);
       await page.js("window.scrollTo({ top: document.getElementById('agents').getBoundingClientRect().top + scrollY, behavior: 'instant' })");
-      assert.ok(await page.until(`getComputedStyle(${BANNER}).opacity === '1'`), "it asks past the jobs");
       await page.js("window.scrollTo({ top: 0, behavior: 'instant' })");
-      assert.ok(await page.until(`getComputedStyle(${BANNER}).opacity === '0'`), "and steps aside again");
-      assert.deepEqual(await hero(), { opacity: "0", free: true });
+      assert.equal(await free(), true);
     } finally {
       await page.send("Emulation.clearDeviceMetricsOverride");
     }
@@ -1768,7 +1770,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     // billing.js reads these before analytics.js takes them out of the address.
     const signIn = ["code", "error", "error_description"];
     const read = new Set();
-    for (const name of ["analytics.js", "billing.js", "site.js", "contact.js", "legal.js", "_src/home/v6.js", "home-v6.js", "home-v5.js", "_src/home/v3.js", "_src/home/core.js"]) {
+    for (const name of ["analytics.js", "billing.js", "site.js", "contact.js", "legal.js", "_src/home/v7.js", "_src/home/story-kit.js", "home-v7.js", "home-v6.js", "home-v5.js", "_src/home/v3.js", "_src/home/core.js"]) {
       const script = fs.readFileSync(path.join(SITE, name), "utf8");
       for (const [, param] of script.matchAll(/(?:searchParams\.get|URLSearchParams\([^)]*\)\.get|OF\.param)\(\s*["']([^"']+)["']/g)) {
         read.add(param);
@@ -1863,14 +1865,13 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
         await page.js(NO_NAVIGATION);
         const ids = await page.js(`[...document.querySelectorAll('header a, main a, main button:not([data-try]), main summary, footer a')]
           .filter((e) => e.offsetWidth).map((e) => e.dataset.ctaId)`);
-        // on a phone the header has one button, and no Pause stands under the first screen or the close
-        assert.equal(ids.length, size.mobile ? 23 : 28, `${size.width}: ${ids.length} controls`);
+        // on a phone the header has one button, no Pause stands under the first screen or the close, and the titles of
+        // the computer's stages are not shown
+        assert.equal(ids.length, size.mobile ? 18 : 29, `${size.width}: ${ids.length} controls`);
         const sent = () => page.js(`window.__ph.calls.filter((c) => c[0] === "capture" && /_click$/.test(c[1])).map((c) => c[2].cta_id)`);
         for (const id of ids) {
           const at = `document.querySelector('[data-cta-id=${id}]')`;
-          // on a computer the job links stand in the pinned list; on a phone each stands over its own scene
-          await page.js(`(() => { const jobs = ${size.mobile} ? null : ${at}.closest('.jobs'); if (jobs) window.scrollTo({ top: jobs.offsetTop, behavior: "instant" });
-            else ${at}.scrollIntoView({ block: "center", behavior: "instant" }) })()`);
+          await page.js(`${at}.scrollIntoView({ block: "center", behavior: "instant" })`);
           await page.wait(80);
           const spot = await page.js(`(() => { const e = ${at}, r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
             return { x, y, reached: e.contains(document.elementFromPoint(x, y)) } })()`);
@@ -1907,19 +1908,24 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     assert.deepEqual(await sent(), ["home-hero_pause", "home-hero_pause", "home-faq_consent", "home-faq_consent", "home-plan_compare"]);
   });
 
-  test("the banner and both legal pages say the same about what the browser keeps, and recordings have their row", () => {
+  test("both legal pages say what the browser keeps, the banner sums it up, and recordings have their row", () => {
     const read = (name) => fs.readFileSync(path.join(SITE, name), "utf8");
     const phrase = "random IDs and details of your visit (the page you arrived on, the site that sent you and campaign tags)";
-    for (const name of ["analytics.js", "privacy.html", "legal.html"]) assert.ok(read(name).includes(phrase), name);
+    for (const name of ["privacy.html", "legal.html"]) assert.ok(read(name).includes(phrase), name);
     assert.ok(
       read("legal.html").includes(
         "identificadores aleatorios y datos de tu visita (la página a la que llegaste, el sitio que te envió y las etiquetas de campaña)"
       ),
       "legal.html in Spanish"
     );
+    // The banner's own sentence, as designed: the same things in short, with the whole text behind its Privacy link.
+    for (const sentence of [
+      "This browser stores random IDs, visit details and how you found us.",
+      "Este navegador guarda identificadores aleatorios, datos de tu visita y cómo nos encontraste.",
+    ]) assert.ok(read("analytics.js").includes(sentence), sentence);
     assert.match(
       read("privacy.html"),
-      /Site recordings, if you allowed them<\/span><\/th>\s*<td><span class="cell-label">Kept for<\/span><span class="cell-value">30 days\.</
+      /Site recordings, if you allowed them<\/span><\/th>\s*<td><span class="cell-label">Kept for<\/span><span class="cell-value">30 days\./
     );
   });
 

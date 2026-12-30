@@ -173,7 +173,7 @@ describe("the pricing page's files", () => {
       ["AI notes for your calls", "3 calls, then 1 a day", "Every call", "Every call"],
       ["Next steps and a follow-up draft", "3 calls", "Every call", "Every call"],
       ["Rewrite any text", "10 to try", "Yes", "Yes"],
-      ["Your calls in Claude, ChatGPT or Cursor", "Notes, 30 days", "All calls", "All calls"],
+      ["Your calls in Claude, ChatGPT or Cursor", "No", "All cloud calls", "All cloud calls"],
       ["Cloud calls with live words", "No", "6 hours a month", "20 hours a month"],
       ["Cleaned-up dictation, help on a cloud call", "No", "Yes", "Yes"],
     ]);
@@ -642,32 +642,25 @@ describe("the pricing page in a browser", { skip: HAVE_CHROME ? false : `no Chro
     assert.deepEqual(await rest(), { running: 0, hidden: 0 }, "?still=1");
   });
 
-  test("a first visit: the banner waits until the plans are above the screen, with ?plan= too", async () => {
-    const shows = () => page.js("getComputedStyle(document.querySelector('[data-analytics-banner]')).opacity !== '0'");
-    const to = (id) => page.js(`window.scrollTo({ top: document.getElementById('${id}').getBoundingClientRect().top + scrollY, behavior: 'instant' })`);
+  test("a first visit: the question stands after the plans, with ?plan= too, and lies over nothing", async () => {
     for (const [width, height] of [[1440, 900], [390, 844], [390, 664]]) {
       for (const query of ["", "?plan=pro", "?plan=max"]) {
         const at = `${width}x${height}${query}`;
         await visit(`/pricing${query}`, { width, height });
         assert.ok(await page.until("document.querySelector('[data-analytics-banner]')"), at);
         await page.wait(300);
-        assert.equal(await shows(), false, `${at}: waits`);
-        // ?plan=pro on a phone stops partway down the plans, and the banner still waits there
-        if (query === "?plan=pro" && width === 390)
-          assert.ok(await page.js("scrollY > 0 && document.getElementById('plans').getBoundingClientRect().bottom > 1"), at);
-        await to("included");
-        assert.ok(await page.until("getComputedStyle(document.querySelector('[data-analytics-banner]')).opacity === '1'"), `${at}: asks below the plans`);
-        await to("plans");
-        assert.ok(await page.until("getComputedStyle(document.querySelector('[data-analytics-banner]')).opacity === '0'"), `${at}: steps aside again`);
+        const found = await page.js(`(() => { const b = document.querySelector('[data-analytics-banner]'), r = b.getBoundingClientRect();
+          const plans = document.getElementById('plans').getBoundingClientRect();
+          return [b.previousElementSibling.id, getComputedStyle(b).position, r.top >= plans.bottom - 0.5]; })()`);
+        assert.deepEqual(found, ["plans", "static", true], at);
         assert.deepEqual(await stored(), [[], []], at);
       }
     }
-    // the footer's button shows a waiting banner for good: the visitor asked for it
+    // the footer's button brings it down to the footer, on its question
     await visit("/pricing");
     await page.js("document.querySelector('.analytics-footer-button').click()");
-    await to("plans");
-    await page.wait(100);
-    assert.equal(await shows(), true);
+    assert.deepEqual(await page.js(`(() => { const b = document.querySelector('[data-analytics-banner]');
+      return [b.nextElementSibling.tagName, document.activeElement === b.querySelector('h2')]; })()`), ["FOOTER", true]);
   });
 
   const withoutScript = () =>

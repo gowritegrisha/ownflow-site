@@ -1,0 +1,3 @@
+/* /account without JavaScript, loaded from a <noscript> in its head: no ring, and the sentence above main keeps the column. */
+.account [data-loading-ring] { display: none; }
+.account noscript .lead { width: min(320px, 100% - 40px); margin-inline: auto; text-align: center; }

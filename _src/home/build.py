@@ -1,11 +1,12 @@
 # Build the home and pricing pages: python3 -I _src/home/build.py [out_dir]
-# Writes index.html, home-v6.css and home-v6.js from this folder, and pricing.html, pricing-v3.css and pricing-v2.js from
+# Writes index.html, home-v7.css and home-v7.js from this folder, and pricing.html, pricing-v3.css and pricing-v2.js from
 # _src/pricing (to the repo root unless out_dir is given).
 # The output is committed, because GitHub Pages publishes this repo as it is. A second run changes nothing.
 #
-# Older versions (home.css, home.js, home-v4.*, home-v5.*, pricing-v2.css) stay in the repo root as they are: a
+# Older versions (home.css, home.js, home-v4.*, home-v5.*, home-v6.*, pricing-v2.css) stay in the repo root as they are: a
 # visitor's cached page may still ask for them, and they make a quick rollback. Nothing builds them any more.
 import json
+import math
 import os
 import re
 import sys
@@ -37,10 +38,6 @@ def brand_icon(name, fill):
     return '<svg viewBox="0 0 24 24" style="fill:%s" aria-hidden="true"><path d="%s"/></svg>' % (fill, ICONS['brand'][name])
 
 
-def words(text):
-    return ' '.join('<span style="--n:%d">%s</span>' % (n, word) for n, word in enumerate(text.split()))
-
-
 def icons(text):
     # [[i name]] is a line icon, [[d name]] only its path and [[s name colour]] a brand mark, all from icons.json
     text = re.sub(r'\[\[d (\w+)\]\]', lambda m: ICONS['ui'][m.group(1)], text)
@@ -60,7 +57,11 @@ def bare(text):
 
 
 VOICES = json.loads(read('voice.json'))
-MAC_CSS = bare(read('mac.css')).rstrip('\n')
+
+
+def flat(css):
+    # a shadow root's stylesheet, without comments and line breaks
+    return re.sub(r'/\*.*?\*/', '', css, flags=re.S).replace('\n', '')
 
 
 def tight(take):
@@ -76,44 +77,54 @@ def tight(take):
     return out
 
 
-def said(name):
-    # the words of one recording, each with the second it starts at; a word marked in the data is one cleanup takes out
-    return ''.join('<span%s data-t="%s">%s </span>' % (' class=um' if len(word) > 3 else '', word[1], word[0])
-                   for word in VOICES[name]['w'])
+def still_wave():
+    # A phone's line as a picture, for the first paint and for a page without the script: the loop's last words and first
+    # two on the left, the loudness of the coming sound as bars on the right. It is 600 wide and never scales: a narrower
+    # screen crops both outer ends, so the pill in the middle (178 wide) always covers the same place.
+    take, half, mid = VOICES['en_hero'], 89, 66
+
+    def y(x):
+        return mid + 15 * math.sin(x / 390 * 5.2) * min(1, abs(x) / (390 * 0.3))
+
+    words = [w[0] for w in take['w']]
+    phrase = ' '.join(words[-3:]) + '\u2003' + ' '.join(words[:2])
+    path = 'M' + ' L'.join('%d %.1f' % (x, y(x)) for x in range(-300, -half + 1, 6)) + ' L%d %.1f' % (-half, y(-half))
+    bars = ''
+    for i in range((300 - half) // 6):
+        x = half + i * 6
+        tall = 4 + (take['lv'][(12 + i * 2) % len(take['lv'])] / 9) ** 1.25 * 28
+        fade = min(1, (300 - x) / 24)
+        bars += '<rect x="%d" y="%.1f" width="3.4" height="%.1f" rx="1.2"%s/>' % (x, y(x + 1.7) - tall / 2, tall, '' if fade == 1 else ' opacity="%.2f"' % fade)
+    return ('<svg class="sv" viewBox="-300 0 600 132" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'
+            '<path id="p-still" d="%s" fill="none"/><text dominant-baseline="middle"><textPath href="#p-still" startOffset="100%%" text-anchor="end">%s</textPath></text>%s</svg>'
+            % (path, phrase, bars))
 
 
-def card(name):
-    # a card as it ends up, for a page without JavaScript: a declarative shadow root the script later takes over
-    return '<template shadowrootmode="open"><style>%s</style><div class="st" inert>%s</div></template>' % (
-        MAC_CSS, read('card-%s.html' % name).rstrip('\n'))
-
-
-# <!--@name--> in the page takes name.html; [[w a sentence]] wraps each word, so the script can reveal them in turn
-page = re.sub(r'<!--@([\w-]+)-->', lambda m: read(m.group(1) + '.html').rstrip('\n'), read('landing-v6.src.html'))
-page = re.sub(r'\[\[say (\w+)\]\]', lambda m: said(m.group(1)), page)
+# <!--@name--> in the page takes name.html
+page = read('landing-v7.src.html')
+assert page.count('<!--@still-wave-->') == 1
+page = re.sub(r'<!--@([\w-]+)-->', lambda m: read(m.group(1) + '.html').rstrip('\n'), page.replace('<!--@still-wave-->', still_wave()))
 page = icons(page)
-page = re.sub(r'\[\[card (\w+)\]\]', lambda m: card(m.group(1)), page)
-page = re.sub(r'\[\[w ([^\]]+)\]\]', lambda m: words(m.group(1)), page)
 
 
 def part(name):
     return icons(read(name)).rstrip('\n')
 
 
-# the script: v6.js with each /*@name*/ replaced by that file. The libraries go in as they are
-script = icons(read('v6.js'))
-for name in ('voice', 'phone', 'mac', 'scene1', 'scenes'):
+# the script: v7.js with each /*@name*/ replaced by that file. The libraries go in as they are
+script = icons(read('v7.js'))
+for name in ('voice', 'phone', 'story-kit', 'story', 'stages', 'hero-phone'):
     assert script.count('/*@%s*/' % name) == 1, name
     script = script.replace('/*@%s*/' % name, part(name + '.js'))
-for name in ('phone', 'mac'):
-    assert script.count('/*@%s-lib*/' % name) == 1, name
-    script = script.replace('/*@%s-lib*/' % name, read(name + '-lib.js').rstrip('\n'))
+assert script.count('/*@phone-lib*/') == 1
+script = script.replace('/*@phone-lib*/', read('phone-lib.js').rstrip('\n'))
 times = [word[1] for word in VOICES['phone_en']['w']]
 for mark, value in (('voices', json.dumps({k: tight(v) for k, v in VOICES.items()}, ensure_ascii=False, separators=(',', ':'))),
-                    ('call', json.dumps(tight(json.loads(read('call.json'))), ensure_ascii=False, separators=(',', ':'))),
                     ('phone_times', json.dumps(times, separators=(',', ':'))),
                     ('phone_css', js_string(bare(read('phone.css')).rstrip('\n'))),
-                    ('mac_css', js_string(MAC_CSS))):
+                    ('kit_css', js_string(flat(read('story-kit.css')))),
+                    ('story_css', js_string(flat(read('story.css')))),
+                    ('stages_css', js_string(flat(read('stages.css'))))):
     assert script.count('{{%s}}' % mark) == 1, mark
     script = script.replace('{{%s}}' % mark, value)
 for built in (page, script):
@@ -130,8 +141,8 @@ left = re.findall(r'\{\{\w+\}\}|<!--@[\w-]+-->', pricing)
 assert not left, left
 
 write('index.html', page)
-write('home-v6.css', bare(read('v6.css')))
-write('home-v6.js', bare(script))
+write('home-v7.css', bare(read('v7.css')))
+write('home-v7.js', bare(script))
 write('pricing.html', pricing)
 write('pricing-v3.css', read('pricing.css', PRICING))
 write('pricing-v2.js', read('pricing.js', PRICING))
