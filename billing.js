@@ -772,7 +772,7 @@
 
     /** A lost connection or a broken server is no wrong address and no wrong code. */
     function errorKey(error, fallback) {
-      if (error.status === 429) return "err_too_many_emails";
+      if (error.status === 429) return config.providers_open ? "err_too_many_emails_providers" : "err_too_many_emails";
       if (error.name === "AuthRetryableFetchError" || !error.status || error.status >= 500) return "err_network";
       return fallback;
     }

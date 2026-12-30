@@ -63,6 +63,7 @@
   "sign_in_other_email": "New code or another email",
   "err_email_invalid": "That doesn't look like an email address.",
   "err_code_wrong": "That code is wrong or has expired. Check it, or get a new one.",
+  "err_too_many_emails_providers": "Too many codes for now. Wait a few minutes, or sign in with Google, Apple or GitHub.",
   "err_too_many_emails": "Too many codes for now. Wait a few minutes, or sign in with Google.",
   "err_no_account_providers": "If you don’t have an Ownflow account yet, sign up with Google, Apple or GitHub.",
   "err_no_account": "If you don’t have an Ownflow account yet, sign up with Google.",

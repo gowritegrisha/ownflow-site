@@ -450,6 +450,18 @@ describe("Apple and GitHub available before email registration", { skip }, () =>
     });
   }
 
+  test("the code limit names every available provider in both languages", async () => {
+    await t.fresh();
+    await t.open("buy");
+    assert.ok(await t.page.until("location.pathname === '/account' && document.querySelector('#signin-email')"));
+    await t.type("#signin-email", "limit@example.com");
+    await t.click(SEND);
+    await t.sees("Too many codes for now. Wait a few minutes, or sign in with Google, Apple or GitHub.", "#signin-error");
+    await t.click("[data-action=language][data-lang=es]");
+    await t.sees("Demasiados códigos por ahora. Espera unos minutos o inicia sesión con Google, Apple o GitHub.", "#signin-error");
+    assert.deepEqual(await asked(t), [false]);
+  });
+
   test("an existing account can still sign in by email and return to withdrawal", async () => {
     await t.fresh();
     await t.open("withdraw");
