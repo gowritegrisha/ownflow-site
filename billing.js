@@ -1211,7 +1211,7 @@
       const provider = storageGet(window.sessionStorage, pendingKey);
       let from = landing.code || landing.error ? storageGet(window.sessionStorage, returnKey) : landing.from;
       storageSet(window.sessionStorage, returnKey, null);
-      if (landing.code && !from && !provider) {
+      if ((landing.code || landing.error) && !from && !provider) {
         const record = storageGet(window.localStorage, emailKey);
         storageSet(window.localStorage, emailKey, null);
         const match = /^(\d+)\|([a-z]+)$/.exec(record || "");
@@ -1684,6 +1684,13 @@
       if (config.code_sign_up_open) {
         rememberMethod(session, landing.code && storageGet(window.sessionStorage, pendingKey));
         storageSet(window.sessionStorage, pendingKey, null);
+      }
+      // Back with an existing session ends the return trip, including across log-out.
+      if (session && !back && choice) {
+        choice = null;
+        const url = new URL(window.location.href);
+        url.searchParams.delete("from");
+        window.history.replaceState(window.history.state, "", url.href);
       }
       if (session) await signedIn(session, !!landing.code);
     };

@@ -224,6 +224,41 @@ describe("the emailed code, with the switch turned for Mac 0.12.0", { skip }, ()
     });
   }
 
+  test("Back from Max and Log out leave the next person on their own account", async () => {
+    await requestFromBilling("buy?plan=max");
+    await t.open("account?code=mail");
+    assert.ok(await t.page.until("location.search === '?plan=max' && document.querySelector('#buy-consent')?.checkVisibility()"));
+    await t.page.js("history.back()");
+    assert.ok(await t.page.until("location.pathname === '/account'"));
+    // Back can restore the pre-sign-in code form from the browser cache.
+    if (await t.visible("#signin-code")) await t.page.reload();
+    assert.ok(await t.page.until("document.querySelector('[data-way=log_out]')?.checkVisibility()"));
+    const afterBack = await t.page.js("location.href");
+    await t.click("[data-way=log_out]");
+    assert.ok(await t.page.until("document.querySelector('#signin-email')?.checkVisibility()"));
+    await t.type("#signin-email", "second@example.com");
+    await t.click(SEND);
+    assert.ok(await codeField(t));
+    await enterCode(t, CODE);
+    await t.sees("second@example.com");
+    assert.equal(await t.page.js("location.href"), t.base + "/account");
+    assert.equal(afterBack, t.base + "/account");
+  });
+
+  test("an emailed button error in a fresh tab keeps Max for a retry", async () => {
+    await requestFromBilling("buy?plan=max");
+    await t.page.js("sessionStorage.clear()");
+    await t.open("account?error=expired");
+    await t.sees(word("err_sign_in_failed"));
+    assert.equal(await t.page.js("location.search"), "?from=max");
+    assert.equal(await t.page.js("localStorage.getItem('ownflow_email_return')"), null);
+    await t.type("#signin-email", "name@example.com");
+    await t.click(SEND);
+    assert.ok(await codeField(t));
+    await enterCode(t, CODE);
+    assert.ok(await t.page.until("location.pathname === '/buy' && location.search === '?plan=max'"));
+  });
+
   for (const cancelled of [false, true]) {
     test(`reload before code sign-in keeps Max, provider cancelled: ${cancelled}`, async () => {
       await t.fresh();
