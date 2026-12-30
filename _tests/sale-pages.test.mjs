@@ -18,6 +18,9 @@ import { PRO, SESSION, SITE, setup, word } from "./pay-harness.mjs";
 const PAGES = ["account.html", "billing/done.html", "buy.html", "withdraw.html"];
 const read = (name) => fs.readFileSync(path.join(SITE, name), "utf8");
 const skip = HAVE_CHROME ? false : `no Chrome at ${CHROME}`;
+// What the site key slot may hold: nothing, or a real site key. A secret key starts with the same 0x and is
+// longer, so the length is what keeps one out of this public repository.
+const SITE_KEY_SLOT = /^(0x[A-Za-z0-9_-]{18,28})?$/;
 
 /** The page's policy as { directive: [sources] }. */
 function policy(name) {
@@ -60,9 +63,16 @@ describe("the files", () => {
   test("the site key slot is empty or holds a real key, the same one the apps' page has", () => {
     const site = read("billing.js").match(/turnstile_site_key: "([^"]*)"/)[1];
     assert.equal(site, read("captcha.js").match(/var SITE_KEY = "([^"]*)"/)[1]);
-    assert.match(site, /^(0x[A-Za-z0-9_-]+)?$/);
+    assert.match(site, SITE_KEY_SLOT);
     assert.match(read("billing.js"), /stripe_domain: "stripe\.com",/);
     assert.match(read("billing.js"), /sales_open: true,/);
+  });
+
+  // Made-up values with the shape of each kind, so the check is tried while the slot is empty.
+  test("the site key slot takes a site key and refuses a secret or a test key", () => {
+    const shaped = (length) => "0x4" + "A".repeat(length - 3);
+    for (const value of ["", shaped(24), shaped(25)]) assert.match(value, SITE_KEY_SLOT);
+    for (const value of [shaped(34), shaped(37), "0x4", "1x00000000000000000000AA"]) assert.doesNotMatch(value, SITE_KEY_SLOT);
   });
 });
 
