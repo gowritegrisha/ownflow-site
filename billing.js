@@ -54,7 +54,8 @@
     // Max, on top of sales_open. The server has its own switch for it too.
     max_open: true,
     // New accounts by emailed code and more providers on /account. Keep off until a released Mac app
-    // accepts all four methods and reaches the same account with each.
+    // accepts all four methods and reaches the same account with each. First close the duplicate-account
+    // risk on /buy and /withdraw for signed-out Apple users with hidden addresses (see README).
     code_sign_up_open: false,
     // "Try it on this iPhone" on "Your account": the public TestFlight link, and its switch. Open it only while the
     // beta takes new people and the link works.
@@ -116,7 +117,7 @@
   const IOS_NEEDED = 26;
   const MAC_URL = "https://ownflow.ai/download";
   const MAC_ADDRESS = "ownflow.ai/download";
-  // Set while a Google sign-in started on "Create an account" is away, so that a failed one comes back to it.
+  // Set while a provider sign-in started on "Create an account" is away, so that a failed one comes back to it.
   const SIGN_UP_KEY = "ownflow_sign_up";
   const LANGS = ["en", "es"];
   const CURRENCIES = ["eur", "usd"];
@@ -667,13 +668,13 @@
   }
 
   /**
-   * The sign-in block, the same on every page that has one: Google, or a code
-   * sent by email. `onSession` runs once a typed code signed the person in; a
-   * Google sign-in and the email's button come back through ?code= instead.
+   * Every form supports Google. With code registration enabled, /account also
+   * offers Apple and GitHub. Entering an emailed code calls `onSession` after
+   * verification. Providers and the email link return through ?code=.
    *
    * /account passes `drawn`, and then the block draws its own screens, title
    * and all: active() says whether it shows, creating() whether it is "Create
-   * an account", and leaving() follows a press on a Google sign-in.
+   * an account", and leaving() follows a press on a provider button.
    */
   function signInPanel(box, onSession, drawn) {
     const state = { step: "start", email: "", error: "", code: "", sentAt: 0, help: false };
@@ -682,7 +683,7 @@
     let captchaBox = null;
     let expiry = null;
 
-    // The check starts with the first use of the email field, as in the apps, so a visitor who signs in with Google
+    // The check starts with the first use of the email field, as in the apps, so a visitor who picks a provider first
     // is not checked. Not before the box is shown: a widget in a hidden box would wait for nobody.
     function startCheck() {
       if (captchaBox && !captcha) captcha = captchaIn(captchaBox);

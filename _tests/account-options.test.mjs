@@ -57,6 +57,29 @@ for (const open of [false, true]) {
       });
     }
 
+    test("Apple survives reload, while a tab without the sign-in record names the primary provider", async () => {
+      await t.fresh();
+      await t.open("account");
+      await t.click("[data-action=sign_in_apple]");
+      assert.ok(await t.page.until("window.__sb?.calls.some(c => c[0] === 'signInWithOAuth')"));
+      await t.open("account?code=linked");
+      await t.sees(word("mac_in_app_apple"));
+      await t.page.reload();
+      await t.sees(word("mac_in_app_apple"));
+
+      // Drop the opener's sessionStorage copy, keeping the shared Auth session in localStorage.
+      await t.page.send("Runtime.evaluate", { expression: "window.otherTab = window.open('about:blank')", userGesture: true });
+      assert.ok(await t.page.js("!!window.otherTab"));
+      try {
+        await t.page.js("otherTab.sessionStorage.clear(); otherTab.location.href = location.href");
+        const hint = "otherTab.document.querySelector('[data-mac-in-app]')";
+        assert.ok(await t.page.until(`${hint}?.innerText === ${JSON.stringify(word("mac_in_app_google"))}`));
+      } finally {
+        await t.page.js("otherTab.close()");
+      }
+      assert.deepEqual(t.page.problems, []);
+    });
+
     test("AutoFill replaces nine digits once and keeps the leading zero", async () => {
       await t.fresh();
       await t.open("account#sign-up");
