@@ -125,7 +125,7 @@ describe("the emailed code, with the switch turned for Mac 0.12.0", { skip }, ()
     for (const plan of ["pro", "max"]) {
       test(`${lang}: Apple returns to ${plan} checkout with the relay account`, async () => {
         await t.fresh({ language: lang });
-        t.srv.state.extra = { max_prices: [{ amount: 6900, currency: "eur" }] };
+        t.srv.state.extra = { takes_purchase_source: true, max_prices: [{ amount: 6900, currency: "eur" }] };
         const target = plan === "max" ? "buy?plan=max" : "buy";
         await t.open(target);
         await t.sees(word("apple_relay", {}, lang));
@@ -137,7 +137,7 @@ describe("the emailed code, with the switch turned for Mac 0.12.0", { skip }, ()
         assert.equal(args.options.redirectTo, t.base + "/account");
         await t.open("account?code=relay");
         await t.sees("relay@example.com");
-        assert.equal(await t.page.js("location.href"), t.base + "/" + target);
+        assert.equal(await t.page.js("location.href"), t.base + (plan === "max" ? "/buy?plan=max&src=" : "/buy?src="));
         assert.equal(await t.page.js("document.documentElement.lang"), lang);
         await t.click("#buy-consent");
         await t.click("[data-buy-continue]");
@@ -145,6 +145,7 @@ describe("the emailed code, with the switch turned for Mac 0.12.0", { skip }, ()
         const [checkout] = t.calls("/billing/checkout");
         assert.equal(checkout.auth, "Bearer relay-token");
         assert.equal(checkout.body.plan_id, plan);
+        assert.equal(checkout.body.purchase_source, undefined);
       });
     }
 
@@ -169,6 +170,27 @@ describe("the emailed code, with the switch turned for Mac 0.12.0", { skip }, ()
     });
   }
 
+  test("a purchase through account cannot inherit an unrelated pricing source or default to website", async () => {
+    await t.fresh();
+    t.srv.state.extra = { takes_purchase_source: true };
+    // Both redirects replace the current entry. The previous pricing entry is unrelated.
+    await t.page.open(t.base + "/pricing?src=history_wall");
+    await t.open("buy?src=settings");
+    await t.sees(word("apple_relay"));
+    assert.equal(await t.page.js("location.search"), "?from=pro");
+    await t.type("#signin-email", "name@example.com");
+    await t.click(SEND);
+    assert.ok(await codeField(t));
+    await enterCode(t, CODE);
+    assert.ok(await t.page.until("document.querySelector('#buy-consent')?.checkVisibility()"));
+    await t.click("#buy-consent");
+    await t.click("[data-buy-continue]");
+    assert.ok(await t.page.until("location.hostname === 'checkout.stripe.test'"));
+    const [checkout] = t.calls("/billing/checkout");
+    assert.equal(checkout.body.plan_id, "pro");
+    assert.equal(checkout.body.purchase_source, undefined);
+  });
+
   test("Back through sign-up history after Max sign-in does not reopen checkout", async () => {
     await t.fresh();
     t.srv.state.extra = { max_prices: [{ amount: 6900, currency: "eur" }] };
@@ -183,7 +205,7 @@ describe("the emailed code, with the switch turned for Mac 0.12.0", { skip }, ()
     await t.click(SEND);
     assert.ok(await codeField(t));
     await enterCode(t, CODE);
-    assert.ok(await t.page.until("location.search === '?plan=max' && document.querySelector('#buy-consent')?.checkVisibility()"));
+    assert.ok(await t.page.until("location.search === '?plan=max&src=' && document.querySelector('#buy-consent')?.checkVisibility()"));
     await t.page.js("history.back()");
     assert.ok(await t.page.until("location.pathname === '/account'"));
     await t.page.wait(300);
@@ -217,7 +239,7 @@ describe("the emailed code, with the switch turned for Mac 0.12.0", { skip }, ()
       await requestFromBilling(target);
       await t.page.js("sessionStorage.clear()");
       await t.open("account?code=mail");
-      assert.equal(await t.page.js("location.href"), t.base + "/" + target);
+      assert.equal(await t.page.js("location.href"), t.base + (target === "withdraw" ? "/withdraw" : "/buy?plan=max&src="));
       await t.open("account?code=another");
       await t.sees("name@example.com");
       assert.equal(await t.page.js("location.pathname"), "/account");
@@ -227,7 +249,7 @@ describe("the emailed code, with the switch turned for Mac 0.12.0", { skip }, ()
   test("Back from Max and Log out leave the next person on their own account", async () => {
     await requestFromBilling("buy?plan=max");
     await t.open("account?code=mail");
-    assert.ok(await t.page.until("location.search === '?plan=max' && document.querySelector('#buy-consent')?.checkVisibility()"));
+    assert.ok(await t.page.until("location.search === '?plan=max&src=' && document.querySelector('#buy-consent')?.checkVisibility()"));
     await t.page.js("history.back()");
     assert.ok(await t.page.until("location.pathname === '/account'"));
     // Back can restore the pre-sign-in code form from the browser cache.
@@ -256,7 +278,7 @@ describe("the emailed code, with the switch turned for Mac 0.12.0", { skip }, ()
     await t.click(SEND);
     assert.ok(await codeField(t));
     await enterCode(t, CODE);
-    assert.ok(await t.page.until("location.pathname === '/buy' && location.search === '?plan=max'"));
+    assert.ok(await t.page.until("location.pathname === '/buy' && location.search === '?plan=max&src='"));
   });
 
   for (const cancelled of [false, true]) {
@@ -275,7 +297,7 @@ describe("the emailed code, with the switch turned for Mac 0.12.0", { skip }, ()
       await t.click(SEND);
       assert.ok(await codeField(t));
       await enterCode(t, CODE);
-      assert.ok(await t.page.until("location.pathname === '/buy' && location.search === '?plan=max'"));
+      assert.ok(await t.page.until("location.pathname === '/buy' && location.search === '?plan=max&src='"));
     });
   }
 

@@ -104,12 +104,18 @@
   }
 
   // Changes url in place and says whether it did.
-  function stripAddress(url) {
+  function stripAddress(url, landing = false) {
     let changed = false;
     if (url.search) {
       // Filter the raw pairs, so every kept one keeps its exact spelling.
       const all = url.search.slice(1).split("&");
-      const kept = all.filter(isKeptPair);
+      // Billing reads the original link. Neither event URLs (including
+      // navigation timing) nor same-origin referrers need its src.
+      const offer = url.origin === location.origin && /\/(pricing|buy)$/.test(plainPath(url.pathname));
+      const kept = all.filter((pair) => {
+        if (offer && pairName(pair) === "src") return landing && (pair === "src=" || isKeptPair(pair));
+        return isKeptPair(pair);
+      });
       if (kept.length !== all.length) {
         url.search = kept.join("&");
         changed = true;
@@ -126,7 +132,7 @@
     try {
       const url = new URL(window.location.href);
       // Replaces the current history entry; the Back button gains nothing.
-      if (stripAddress(url)) window.history.replaceState(window.history.state, "", url.href);
+      if (stripAddress(url, true)) window.history.replaceState(window.history.state, "", url.href);
     } catch (e) {
       // Old browsers: the page still works.
     }
@@ -581,6 +587,8 @@
         advanced_disable_flags: false,
         advanced_disable_feature_flags: true,
         mask_personal_data_properties: true,
+        // Mask at collection time too. Session and first-visit properties precede the event filter.
+        custom_personal_data_properties: /\/(pricing|buy)$/.test(plainPath(location.pathname)) ? ["src"] : [],
         respect_dnt: true,
         before_send: beforeSend,
         // Runs before PostHog captures the first pageview.
