@@ -134,14 +134,10 @@ body.account {
 .account .mac-how { margin-top: 5px; color: #dce0f2; font-size: 16px; line-height: 1.35; }
 .account .mac-route .btn { margin-top: 18px; }
 .account .mac-status:not(:empty) { margin-top: 10px; color: #dce0f2; font-size: 15px; }
-/* A computer downloads. A phone, a tablet and a narrow window get the Mac's address instead. */
+/* A computer downloads, in a window of any width. A phone or a tablet gets the Mac's address instead: billing.js marks it. */
 .account .on-phone { display: none; }
 .account[data-handheld] .on-computer { display: none; }
 .account[data-handheld] .on-phone { display: block; }
-@media (max-width: 600px) {
-  .account .on-computer { display: none; }
-  .account .on-phone { display: block; }
-}
 /* analytics.js asks right after the next step: in the page, between it and the plan. */
 .account [data-account-body] > .analytics-panel { margin-top: 30px; padding-block: 0; }
 
