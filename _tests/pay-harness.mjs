@@ -67,6 +67,10 @@ window.supabase = {
         },
         async verifyOtp(args) {
           window.__sb.calls.push(["verifyOtp", args]);
+          if (args.token_hash === "verified-email" && args.type === "email") {
+            signIn("name@example.com");
+            return { data: {}, error: null };
+          }
           // "0000000000" stands for a connection that drops, as supabase-js reports one.
           if (args.token === "0000000000") return { data: {}, error: { name: "AuthRetryableFetchError", status: 0 } };
           if (args.token !== "${CODE}") return { data: {}, error: { status: 403 } };
@@ -200,6 +204,17 @@ function answer(state, method, route, auth, body) {
   const error = (status, code, message = code) => ({ status, body: { error: { code, message } } });
   const failing = state.fail[`${method} ${route}`];
   if (failing) return error(failing.status, failing.code, failing.message);
+  if (method === "POST" && route === "/sign-in-codes") {
+    if (!state.code) return error(404, "sign_in_codes_off");
+    state.challenge = body.challenge;
+    return { status: 202, body: state.code };
+  }
+  if (method === "POST" && route === "/sign-in-codes/verify") {
+    const challenge = crypto.createHash("sha256").update(Buffer.from(body.verifier, "hex")).digest("hex");
+    if (challenge !== state.challenge || body.code_id !== state.code.code_id ||
+        body.code !== CODE.slice(0, state.code.code_length)) return error(403, "code_refused");
+    return { status: 200, body: { token_hash: "verified-email" } };
+  }
   const open = route === "/billing/withdraw_form";
   if (!open && auth !== "Bearer stub-token" && auth !== "Bearer relay-token") return error(401, "unauthorized");
   const ok = (value) => ({ status: 200, body: value });

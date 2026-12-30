@@ -224,6 +224,7 @@ describe("captcha page: message contract", () => {
     assert.deepEqual(out.scripts.map((s) => ({ tag: s.tag, src: s.src })), [{ tag: "script", src: TURNSTILE_API }]);
     const opts = out.ready();
     assert.equal(opts.sitekey, TEST_KEY);
+    assert.equal(opts.action, "app_email");
     assert.equal(opts.appearance, "interaction-only");
     assert.equal(opts.size, "normal");
     assert.equal(opts["response-field"], false);
