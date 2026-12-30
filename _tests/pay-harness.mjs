@@ -50,7 +50,7 @@ window.supabase = {
     window.__sb.calls.push(["createClient", url, key, options.auth.flowType, options.auth.detectSessionInUrl]);
     const KEY = "sb-" + new URL(url).hostname.split(".")[0] + "-auth-token";
     const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
-    const signIn = (email) => localStorage.setItem(KEY, JSON.stringify({ access_token: "stub-token", user: { email } }));
+    const signIn = (email, identity = {}) => localStorage.setItem(KEY, JSON.stringify({ access_token: "stub-token", user: { email, ...identity } }));
     return {
       auth: {
         async getSession() { return { data: { session: read() }, error: null }; },
@@ -76,7 +76,12 @@ window.supabase = {
         async exchangeCodeForSession(code) {
           window.__sb.calls.push(["exchangeCodeForSession", code, location.href]);
           if (code === "bad") return { data: {}, error: { message: "bad code" } };
-          signIn("name@example.com");
+          if (code === "linked") {
+            signIn("name@example.com", {
+              last_sign_in_at: new Date().toISOString(),
+              app_metadata: { provider: "google", providers: ["google", "apple"] },
+            });
+          } else signIn("name@example.com");
           return { data: {}, error: null };
         },
         async signOut() { window.__sb.calls.push(["signOut"]); localStorage.removeItem(KEY); return { error: null }; },

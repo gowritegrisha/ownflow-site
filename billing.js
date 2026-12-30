@@ -3,7 +3,8 @@
  * One plain script; each page says which part runs with data-billing-page on
  * <body>.
  *
- * - Sign-in is Google or an emailed code, through the app's own Supabase
+ * - Sign-in uses Google or an emailed code, plus Apple and GitHub on
+ *   /account when code_sign_up_open is on. All use the app's own Supabase
  *   project, so the same sign-in is the same Ownflow account. supabase-js
  *   comes from a pinned jsDelivr build with a subresource integrity hash.
  * - Supabase sends the browser back with ?code=… (PKCE). This script takes the
@@ -52,8 +53,9 @@
     sales_open: true,
     // Max, on top of sales_open. The server has its own switch for it too.
     max_open: true,
-    // New accounts by emailed code. Off until Mac 0.12.0 is out: the released Mac apps have codes switched off, so an
-    // account made with one has no way into them.
+    // New accounts by emailed code and more providers on /account. Keep off until a released Mac app
+    // accepts all four methods and reaches the same account with each. First close the duplicate-account
+    // risk on /buy and /withdraw for signed-out Apple users with hidden addresses (see README).
     code_sign_up_open: false,
     // "Try it on this iPhone" on "Your account": the public TestFlight link, and its switch. Open it only while the
     // beta takes new people and the link works.
@@ -115,7 +117,7 @@
   const IOS_NEEDED = 26;
   const MAC_URL = "https://ownflow.ai/download";
   const MAC_ADDRESS = "ownflow.ai/download";
-  // Set while a Google sign-in started on "Create an account" is away, so that a failed one comes back to it.
+  // Set while a provider sign-in started on "Create an account" is away, so that a failed one comes back to it.
   const SIGN_UP_KEY = "ownflow_sign_up";
   const LANGS = ["en", "es"];
   const CURRENCIES = ["eur", "usd"];
@@ -323,7 +325,7 @@
     if (!loaded[which]) {
       try {
         // account.html's number for this script: a browser may hold an older word file, without this script's words.
-        const response = await fetch(siteRoot() + "billing/words." + which + ".json?v=2", { credentials: "omit" });
+        const response = await fetch(siteRoot() + "billing/words." + which + ".json?v=3", { credentials: "omit" });
         if (!response.ok) return null;
         loaded[which] = await response.json();
       } catch (e) {
@@ -666,13 +668,13 @@
   }
 
   /**
-   * The sign-in block, the same on every page that has one: Google, or a code
-   * sent by email. `onSession` runs once a typed code signed the person in; a
-   * Google sign-in and the email's button come back through ?code= instead.
+   * Every form supports Google. With code registration enabled, /account also
+   * offers Apple and GitHub. Entering an emailed code calls `onSession` after
+   * verification. Providers and the email link return through ?code=.
    *
    * /account passes `drawn`, and then the block draws its own screens, title
    * and all: active() says whether it shows, creating() whether it is "Create
-   * an account", and leaving() follows a press on a Google sign-in.
+   * an account", and leaving() follows a press on a provider button.
    */
   function signInPanel(box, onSession, drawn) {
     const state = { step: "start", email: "", error: "", code: "", sentAt: 0, help: false };
@@ -681,7 +683,7 @@
     let captchaBox = null;
     let expiry = null;
 
-    // The check starts with the first use of the email field, as in the apps, so a visitor who signs in with Google
+    // The check starts with the first use of the email field, as in the apps, so a visitor who picks a provider first
     // is not checked. Not before the box is shown: a widget in a hidden box would wait for nobody.
     function startCheck() {
       if (captchaBox && !captcha) captcha = captchaIn(captchaBox);
@@ -696,19 +698,21 @@
       return fallback;
     }
 
-    async function google(button) {
+    async function oauth(button, provider) {
       if (isBusy(button)) return;
       setBusy(button, true);
       noteBuyPlan();
-      if (drawn) drawn.leaving();
+      if (drawn) drawn.leaving(provider);
       try {
         const client = await loadClient();
-        const result = await client.auth.signInWithOAuth({
-          provider: "google",
-          options: { redirectTo: returnUrl(), scopes: "openid email profile", queryParams: { prompt: "select_account" } },
-        });
+        const options = { redirectTo: returnUrl() };
+        if (provider === "google") {
+          options.scopes = "openid email profile";
+          options.queryParams = { prompt: "select_account" };
+        }
+        const result = await client.auth.signInWithOAuth({ provider, options });
         if (result.error) throw new BillingError("sign_in_failed");
-        // supabase-js navigates to Google; nothing else runs on this page.
+        // supabase-js navigates to the provider; nothing else runs on this page.
       } catch (e) {
         setBusy(button, false);
         sayError(e instanceof BillingError ? e : new BillingError("sign_in_failed"));
@@ -809,7 +813,7 @@
     function googleButton(cls, key) {
       const button = el("button", { type: "button", class: cls, "data-action": "sign_in_google", "data-cta-id": ctaId("sign_in"), text: t(key) });
       button.prepend(el("img", { src: siteRoot() + "assets/pages/google-g.png", alt: "", width: "20", height: "20" }));
-      button.addEventListener("click", () => google(button));
+      button.addEventListener("click", () => oauth(button, "google"));
       return button;
     }
 
@@ -869,15 +873,36 @@
 
     // ---- /account: its own screens ----------------------------------------
 
+    function providers() {
+      const full = config.code_sign_up_open;
+      if (inAppBrowser()) return el("p", { class: "in-app", text: t(full ? "open_browser" : "in_app_browser") });
+      const google = googleButton("provider", "continue_google");
+      const row = el("div", { class: "providers" }, [google]);
+      if (!full) return row;
+
+      const apple = el("button", { type: "button", class: "provider apple", "data-action": "sign_in_apple", "data-cta-id": ctaId("sign_in") }, [
+        el("img", { src: siteRoot() + "assets/pages/apple-continue-" + lang + ".svg", alt: t("continue_apple") }),
+      ]);
+      apple.addEventListener("click", () => oauth(apple, "apple"));
+      if (/iPhone/i.test(navigator.userAgent)) row.prepend(apple);
+      else row.appendChild(apple);
+      const github = el("button", { type: "button", class: "provider github", "data-action": "sign_in_github", "data-cta-id": ctaId("sign_in") }, [
+        el("img", { src: siteRoot() + "assets/pages/github.svg", alt: "", width: "20", height: "20" }),
+        t("continue_github"),
+      ]);
+      github.addEventListener("click", () => oauth(github, "github"));
+      row.appendChild(github);
+      return row;
+    }
+
     function drawStart() {
       const creating = drawn.creating();
       box.append(
         el("h1", { text: t(creating ? "sign_up_title" : "welcome_title") }),
         el("p", { class: "lead", text: t(creating ? "sign_up_lead" : "welcome_lead") })
       );
-      box.appendChild(
-        inAppBrowser() ? el("p", { class: "in-app", text: t("in_app_browser") }) : el("div", { class: "providers" }, [googleButton("provider", "continue_google")])
-      );
+      box.appendChild(providers());
+      if (config.code_sign_up_open) box.appendChild(el("p", { class: "relay", text: t("apple_relay") }));
       // A new person has Google only while an emailed code creates no account.
       if (creating && !config.code_sign_up_open) box.appendChild(noGoogle());
       else {
@@ -947,10 +972,12 @@
       };
       let digits = state.code.replace(/\D/g, "").length;
       input.addEventListener("paste", () => { digits = 0; });
-      input.addEventListener("input", () => {
+      input.addEventListener("input", (event) => {
         const now = input.value.replace(/\D/g, "");
         // A whole code at once, pasted or filled in, goes by itself. Typed digit by digit, it waits for Continue.
-        const whole = !over && now.length === config.code_length && digits < config.code_length - 1;
+        const replacement = config.code_sign_up_open &&
+          (event.inputType === "insertReplacementText" || (event.data || "").length >= config.code_length);
+        const whole = !over && now.length === config.code_length && (digits < config.code_length - 1 || replacement);
         digits = now.length;
         if (whole) input.value = now;
         state.code = input.value;
@@ -1165,6 +1192,23 @@
   const CLOSED_TITLES = { full: "signups_full", paused: "signups_paused" };
 
   function accountPage() {
+    // The primary linked identity can differ from the method just used.
+    const pendingKey = "ownflow_pending_provider";
+    const methodKey = "ownflow_account_method";
+    let method = "";
+    function rememberMethod(session, provider) {
+      if (!config.code_sign_up_open || !session) return;
+      const user = session.user || {};
+      const stamp = user.last_sign_in_at;
+      if (provider && ["google", "apple", "github", "email"].includes(provider)) {
+        method = provider;
+        if (stamp) storageSet(window.sessionStorage, methodKey, stamp + "|" + method);
+      } else {
+        const saved = (storageGet(window.sessionStorage, methodKey) || "").split("|");
+        if (stamp && saved[0] === stamp) method = saved[1];
+      }
+    }
+
     // session: null until it is known, false when signed out. failed: the code of a status that didn't come.
     // copied: "Download link copied." stands under the button.
     const state = { session: null, admission: null, status: null, failed: "", copied: false };
@@ -1372,8 +1416,13 @@
       // signed in here, and any other account gets in with its address.
       const google = [meta.provider].concat(meta.providers || []).indexOf("google") >= 0;
       const named = { email: emailOf(state.session) };
-      fill("[data-mac-how]", t(google ? "mac_sign_in_google" : "mac_sign_in_email", named));
-      fill("[data-mac-in-app]", t(google ? "mac_in_app_google" : "mac_in_app_email", named));
+      const provider = config.code_sign_up_open ? method || meta.provider : google ? "google" : "email";
+      const [how, inApp] = provider === "apple" ? [t("mac_sign_in_apple"), t("mac_in_app_apple")]
+        : provider === "github" ? [t("mac_sign_in_github"), t("mac_in_app_github")]
+        : provider === "google" ? [t("mac_sign_in_google"), t("mac_in_app_google")]
+        : [t("mac_sign_in_email", named), t("mac_in_app_email", named)];
+      fill("[data-mac-how]", how);
+      fill("[data-mac-in-app]", inApp);
       all("[data-mac-how], [data-mac-in-app]").forEach((node) => show(node, !declined && member()));
       drawTestflight();
       if (copyNote) copyNote.textContent = state.copied ? t("link_copied") : "";
@@ -1527,6 +1576,7 @@
 
     // A typed code signs in without a new page, so the heading takes the focus, as after a load.
     async function signedInByCode(session) {
+      rememberMethod(session, "email");
       await signedIn(session);
       focusOn(one("[data-account-heading]"));
     }
@@ -1534,7 +1584,10 @@
     const panel = signInPanel(one("[data-signin]"), signedInByCode, {
       active: () => state.session === false,
       creating: creating,
-      leaving: () => storageSet(window.sessionStorage, SIGN_UP_KEY, creating() ? "1" : null),
+      leaving: (provider) => {
+        storageSet(window.sessionStorage, SIGN_UP_KEY, creating() ? "1" : null);
+        if (config.code_sign_up_open) storageSet(window.sessionStorage, pendingKey, provider);
+      },
     });
     renderers.push(draw);
 
@@ -1578,6 +1631,10 @@
         signedOut();
       }
       storageSet(window.sessionStorage, SIGN_UP_KEY, null);
+      if (config.code_sign_up_open) {
+        rememberMethod(session, landing.code && storageGet(window.sessionStorage, pendingKey));
+        storageSet(window.sessionStorage, pendingKey, null);
+      }
       if (session) await signedIn(session);
     };
   }
