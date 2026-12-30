@@ -322,7 +322,8 @@
   async function readWords(which) {
     if (!loaded[which]) {
       try {
-        const response = await fetch(siteRoot() + "billing/words." + which + ".json", { credentials: "omit" });
+        // account.html's number for this script: a browser may hold an older word file, without this script's words.
+        const response = await fetch(siteRoot() + "billing/words." + which + ".json?v=2", { credentials: "omit" });
         if (!response.ok) return null;
         loaded[which] = await response.json();
       } catch (e) {

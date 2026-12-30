@@ -241,6 +241,39 @@ describe("account and done", { skip }, () => {
     assert.deepEqual(t.calls(), []);
   });
 
+  test("the word files carry account.html's script number, so a cached one can't meet a newer script", async () => {
+    const [, number] = fs.readFileSync(path.join(SITE, "account.html"), "utf8").match(/"billing\.js\?v=(\d+)"/);
+    for (const [language, file] of [["en-GB", "words.en.json"], ["es-ES", "words.es.json"]]) {
+      for (const page of ["account", "buy", "withdraw", "billing/done"]) {
+        await t.fresh({ language });
+        await t.open(page);
+        const asked = await t.page.js(`performance.getEntriesByType("resource").map((e) => e.name).filter((n) => n.includes("/billing/words."))`);
+        assert.deepEqual(asked, [`${t.base}/billing/${file}?v=${number}`], `${page}, ${language}`);
+      }
+    }
+  });
+
+  test("Google's G has no box of its own behind it, on the black button of /buy and /withdraw", async () => {
+    const mark = "[data-action=sign_in_google] img";
+    for (const page of ["buy", "withdraw"]) {
+      await t.fresh();
+      await t.open(page);
+      // /withdraw keeps its sign-in closed until asked.
+      if (page === "withdraw") await t.click("[data-withdraw-sign-in-open]");
+      assert.ok(await t.page.until(`document.querySelector('${mark}')?.naturalWidth === 80`), page);
+      assert.equal(await t.visible(mark), true, page);
+      // The four corners are outside the G, so the button's colour has to show through there.
+      const corners = await t.page.js(`(() => {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 80;
+        const draw = canvas.getContext("2d");
+        draw.drawImage(document.querySelector('${mark}'), 0, 0);
+        return [[0, 0], [79, 0], [0, 79], [79, 79]].map(([x, y]) => draw.getImageData(x, y, 1, 1).data[3]);
+      })()`);
+      assert.deepEqual(corners, [0, 0, 0, 0], page);
+    }
+  });
+
   test("Free: what Pro adds, the way to buy it, and the withdrawal button", async () => {
     await account();
     await t.sees(word("pro_includes"));
