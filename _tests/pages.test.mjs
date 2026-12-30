@@ -26,6 +26,15 @@ describe("the files", () => {
     assert.ok(!fs.existsSync(path.join(ROOT, "og.png")));
   });
 
+  test("manual updates explain where to get the new copy and how to replace the old one", () => {
+    for (const name of ["download.html", "support.html", "llms-full.txt"]) {
+      const copy = read(name);
+      assert.doesNotMatch(copy, /drag Ownflow (to|onto)|drag it over/i, name);
+      assert.match(copy, /choose Replace/, name);
+      assert.match(copy, name === "support.html" ? /from the download page/ : /download this one and open it the same way/, name);
+    }
+  });
+
   test("the wrong-address page is not indexed, and every address in it starts at the root", () => {
     const html = read("404.html");
     assert.match(html, /<meta name="robots" content="noindex">/);
@@ -92,7 +101,6 @@ describe("in a browser", { skip: HAVE_CHROME ? false : "Google Chrome is not her
     const url = "https://github.com/gowritegrisha/ownflow-releases/releases/latest/download/Ownflow.dmg";
     assert.deepEqual(await page.js("requests"), [url, url]);
     for (const name of ["index.html", "pricing.html", "llms-full.txt"]) assert.ok(read(name).includes(url), name);
-    for (const name of ["download.html", "support.html", "llms-full.txt"]) assert.doesNotMatch(read(name), /drag Ownflow (to|onto)/i);
   });
 
   test("a link to a closed support question opens it, on arrival and on the same page", async () => {

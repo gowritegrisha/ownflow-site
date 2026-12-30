@@ -226,7 +226,7 @@ The first run walks you through the microphone, Accessibility and the speech mod
 
 Ownflow checks for new versions in Settings › Help and installs signed updates. What changed in each version is in the [release notes](https://github.com/gowritegrisha/ownflow-releases/releases/latest).
 
-If your copy can't update itself, quit Ownflow, open the new disk image and double-click Ownflow.
+If your copy can't update itself, quit Ownflow, then download this one and open it the same way. When asked, choose Replace.
 
 ## Calls
 
