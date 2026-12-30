@@ -26,6 +26,15 @@ describe("the files", () => {
     assert.ok(!fs.existsSync(path.join(ROOT, "og.png")));
   });
 
+  test("manual updates explain where to get the new copy and how to replace the old one", () => {
+    for (const name of ["download.html", "support.html", "llms-full.txt"]) {
+      const copy = read(name);
+      assert.doesNotMatch(copy, /drag Ownflow (to|onto)|drag it over/i, name);
+      assert.match(copy, /choose Replace/, name);
+      assert.match(copy, name === "support.html" ? /from the download page/ : /download this one and open it the same way/, name);
+    }
+  });
+
   test("the wrong-address page is not indexed, and every address in it starts at the root", () => {
     const html = read("404.html");
     assert.match(html, /<meta name="robots" content="noindex">/);
@@ -73,6 +82,25 @@ describe("in a browser", { skip: HAVE_CHROME ? false : "Google Chrome is not her
       assert.equal(await page.js("getComputedStyle(document.querySelector('.site-header')).position"), "absolute", address);
       assert.equal(await page.js("document.querySelector('[data-cta-id=\"404-home\"]').href"), `${base}/`, address);
     }
+  });
+
+  test("the single-icon installer offers the same disk image again after a click", async () => {
+    await page.open(`${base}/download`);
+    assert.equal(await page.js("document.querySelectorAll('.finder img').length"), 1);
+    assert.ok(await page.js("document.querySelector('.finder img').naturalWidth > 0"));
+    assert.ok(await page.js("document.querySelector('[data-after]').hidden"));
+    await page.js(`window.requests = [];
+      document.addEventListener("click", event => {
+        if (!event.defaultPrevented) requests.push(event.target.closest("a").href);
+        event.preventDefault();
+      })`);
+    await page.js("document.querySelector('[data-cta-id=download-dmg]').click()");
+    assert.ok(await page.js("document.querySelector('[data-before]').hidden"));
+    assert.equal(await page.js("document.activeElement.querySelector('h1').innerText"), "Two steps left");
+    await page.js("document.querySelector('[data-cta-id=download-retry]').click()");
+    const url = "https://github.com/gowritegrisha/ownflow-releases/releases/latest/download/Ownflow.dmg";
+    assert.deepEqual(await page.js("requests"), [url, url]);
+    for (const name of ["index.html", "pricing.html", "llms-full.txt"]) assert.ok(read(name).includes(url), name);
   });
 
   test("a link to a closed support question opens it, on arrival and on the same page", async () => {

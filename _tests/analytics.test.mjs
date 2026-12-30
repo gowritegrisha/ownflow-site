@@ -638,8 +638,8 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
           "download_click",
           {
             cta_id: "download-dmg",
-            link_url: "https://github.com/gowritegrisha/ownflow-releases/releases/latest/download/Ownflow-arm64.dmg",
-            file_name: "Ownflow-arm64.dmg",
+            link_url: "https://github.com/gowritegrisha/ownflow-releases/releases/latest/download/Ownflow.dmg",
+            file_name: "Ownflow.dmg",
           },
           { send_instantly: true },
         ],
@@ -2070,7 +2070,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     assert.equal(pageview.properties.utm_source, "linkedin");
     assert.equal(download.properties.utm_campaign, "public_launch-2026-12");
     assert.equal(download.properties.cta_id, "download-dmg");
-    assert.equal(download.properties.file_name, "Ownflow-arm64.dmg");
+    assert.equal(download.properties.file_name, "Ownflow.dmg");
     const foreign = await page.js(
       "performance.getEntriesByType('resource').map((e) => e.name).filter((n) => !n.startsWith(location.origin))"
     );
