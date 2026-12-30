@@ -56,10 +56,11 @@ describe("the files", () => {
     for (const name of PAGES) assert.deepEqual(policy(name)["style-src"], ["'self'", hash], name);
   });
 
-  test("CAPTCHA is off, and the key is the one the apps' page has", () => {
+  // Cloudflare's test keys start with 1x, 2x or 3x and check nobody, so they never belong in the site.
+  test("the site key slot is empty or holds a real key, the same one the apps' page has", () => {
     const site = read("billing.js").match(/turnstile_site_key: "([^"]*)"/)[1];
     assert.equal(site, read("captcha.js").match(/var SITE_KEY = "([^"]*)"/)[1]);
-    assert.equal(site, "");
+    assert.match(site, /^(0x[A-Za-z0-9_-]+)?$/);
     assert.match(read("billing.js"), /stripe_domain: "stripe\.com",/);
     assert.match(read("billing.js"), /sales_open: true,/);
   });
@@ -214,20 +215,23 @@ describe("the emailed code with a site key set", { skip }, () => {
   });
 });
 
-describe("the emailed code with no site key (the site as it is)", { skip }, () => {
+describe("the emailed code with no site key", { skip }, () => {
   let t;
   before(async () => (t = await setup()));
   after(async () => t?.close());
 
-  test("no widget is loaded and no answer is sent", async () => {
+  test("no widget is loaded, Cloudflare is asked nothing, and no answer is sent", async () => {
     await t.fresh();
     await t.open("account");
+    // the first use of the email field is what starts the check when there is a key
+    await t.page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+    await t.page.js("document.querySelector('#signin-email').focus()");
     await t.type("#signin-email", "name@example.com");
     await t.click("[data-signin] button[type=submit]");
     assert.ok(await t.page.until("document.querySelector('#signin-code')"));
     assert.deepEqual(await t.page.js("window.__sb.calls.filter((c) => c[0] === 'signInWithOtp').map((c) => 'captchaToken' in c[1].options)"), [false]);
     assert.equal(await t.page.js("document.querySelector('[data-captcha]') === null"), true);
-    assert.equal(t.srv.log.filter((r) => r.path === "/ts/api.js").length, 0);
+    assert.deepEqual(t.cloudflare, []);
   });
 });
 
