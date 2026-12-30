@@ -83,6 +83,44 @@
   const page = document.body.getAttribute("data-billing-page");
 
   const maxOpen = () => config.sales_open && config.max_open;
+  const BUY_SOURCES = new Set([
+    "welcome_hour_used", "cleanup_try", "rewrite_try", "notes_try", "next_steps_try",
+    "ask_try", "incall_try", "screen_try", "connectors_try", "mcp_transcript",
+    "history_closing", "history_wall", "trial_progress", "trial_ending", "trial_end",
+    "win_back", "first_run", "settings", "website",
+  ]);
+
+  // An absent src means a plain visit. An explicit but unusable one must
+  // never replace an earlier checkout choice with "website".
+  function sourceOf(url) {
+    const values = url.searchParams.getAll("src");
+    if (!values.length) return "website";
+    return values.length === 1 && BUY_SOURCES.has(values[0]) ? values[0] : null;
+  }
+
+  // Keep the original entry only. Drop unknown text and duplicates before
+  // any click. An empty parameter distinguishes a bad link from a plain visit.
+  if (page === "pricing" || page === "buy") {
+    const url = new URL(location.href);
+    if (url.searchParams.has("src")) {
+      const src = sourceOf(url);
+      const pairs = url.search.slice(1).split("&");
+      let seen = false;
+      url.search = pairs.map((pair) => {
+        if (!new URLSearchParams(pair).has("src")) return pair;
+        if (seen) return null;
+        seen = true;
+        return "src=" + (src || "");
+      }).filter((pair) => pair !== null).join("&");
+      if (url.href !== location.href) {
+        try {
+          history.replaceState(history.state, "", url.href);
+        } catch (e) {
+          // A blocked history update cannot prevent opening the page.
+        }
+      }
+    }
+  }
 
   // On /pricing, "Get Pro" and "Get Max" become plain links to /buy, which sorts out who is signed in; pricing-v2.js,
   // which runs after this, then leaves them alone. With sales open and Max closed, "Get Max" is marked, and
@@ -93,6 +131,7 @@
       const button = document.querySelector('[data-buy="' + plan + '"]');
       if (!button) return;
       button.setAttribute("href", href);
+      button.setAttribute("referrerpolicy", "origin");
       button.removeAttribute("data-buy");
     };
     link("pro", "buy");
@@ -300,6 +339,44 @@
 
   function noteBuyPlan() {
     if (page === "buy") storageSet(window.localStorage, BUY_PLAN_KEY, maxAsked ? "max" : null);
+  }
+
+  // Called only when the server takes a source. The original link can be this
+  // page, this page before a sign-in, or the preceding pricing page. Where it
+  // can no longer be known, nothing is sent: "website" is for a plain visit only.
+  function buySource() {
+    const here = new URL(location.href);
+    if (here.searchParams.has("src")) return sourceOf(here);
+    // A reload, or Back from another site, may follow a sign-in whose code has already left the address.
+    const arrival = performance.getEntriesByType("navigation")[0]?.type;
+    if (arrival === "reload" || arrival === "back_forward") return null;
+    const signedInHere = !!(landing.code || landing.error);
+    // A typed or bookmarked visit is independent of the last tab entry.
+    if (!signedInHere && !document.referrer) return "website";
+    const nav = window.navigation;
+    const entries = nav?.currentEntry ? nav.entries() : [];
+    const at = nav?.currentEntry ? nav.currentEntry.index : 0;
+    let index = at;
+    const previous = (path) => {
+      const address = entries[--index]?.url;
+      if (!address) return null;
+      const url = new URL(address);
+      if (url.origin !== here.origin || url.pathname.replace(/\.html$/, "") !== path) return null;
+      return url;
+    };
+    const buy = here.pathname.replace(/\.html$/, "");
+    if (signedInHere) {
+      // A provider's page is another origin, and going through it drops this site's earlier entries.
+      const before = previous(buy);
+      if (!before) return null;
+      if (before.searchParams.has("src")) return sourceOf(before);
+    }
+    const pricing = previous(buy.replace(/\/buy$/, "/pricing"));
+    if (pricing) return sourceOf(pricing);
+    if (signedInHere) return null;
+    // Opened from a page of this site with no entry behind it (a new tab, or no Navigation API): that page's link
+    // can't be read.
+    return document.referrer.startsWith(here.origin + "/") && at === 0 ? null : "website";
   }
 
   // ---- words and language --------------------------------------------------
@@ -1927,6 +2004,8 @@
         return;
       }
       state.offer = offerOf(status, terms);
+      // Sent only to a server that says it takes it.
+      state.takesSource = status.takes_purchase_source === true;
       view(state.offer ? "ready" : "closed");
     }
 
@@ -1963,10 +2042,17 @@
       sayKey("buy_opening");
       const currency = state.offer.price.currency;
       try {
+        let source = null;
+        try {
+          if (state.takesSource) source = buySource();
+        } catch (e) {
+          // A source never stops a purchase.
+        }
         const out = await api("POST", "/billing/checkout", {
           plan_id: plan,
           currency: currency,
           consent: { terms_version: state.offer.terms_version, starts_now: true, language: lang },
+          ...(source ? { purchase_source: source } : {}),
         });
         const url = redirectUrl(out);
         if (track("checkout_started", { plan_id: plan, currency: currency, trial_days: out.trial_days })) await wait(250);
