@@ -150,9 +150,11 @@ function copySite(dest, port, salesOpen, words, banner, captcha, maxOpen, codeSi
     ...switches(salesOpen, maxOpen),
     // Stripe's pages are pretend ones too, answered inside Chrome.
     [/stripe_domain: "stripe\.com",/g, `stripe_domain: "stripe.test",`],
-    [/turnstile_site_key: "",/g, `turnstile_site_key: "${captcha ? "test-site-key" : ""}",`],
-    [/turnstile_src: "[^"]*",/g, `turnstile_src: "http://127.0.0.1:${port}/ts/api.js",`],
+    [/turnstile_site_key: "[^"]*",/g, `turnstile_site_key: "${captcha ? "test-site-key" : ""}",`],
   ];
+  // With a key the widget is the pretend one. Without one the address stays as shipped, so that a test can see
+  // that nothing asks Cloudflare for it.
+  if (captcha) swaps.push([/turnstile_src: "[^"]*",/g, `turnstile_src: "http://127.0.0.1:${port}/ts/api.js",`]);
   if (testflight) swaps.push([/testflight_open: false,/g, "testflight_open: true,"], [/testflight_url: "",/g, `testflight_url: "${testflight}",`]);
   fs.writeFileSync(file, codeSignUp(swapped(fs.readFileSync(file, "utf8"), swaps), codeSignUpOpen));
   if (words) {
@@ -301,9 +303,18 @@ export async function setup({ salesOpen = true, words = null, banner = false, ca
   const chrome = await launchChrome("ownflow-pay-chrome-");
   const page = chrome.page;
   const stripePages = [];
-  await page.send("Fetch.enable", { patterns: [{ urlPattern: "https://*.stripe.test/*" }] });
+  // What the page asked Cloudflare for. Each request is refused inside Chrome, so none leaves the machine.
+  const cloudflare = [];
+  await page.send("Fetch.enable", {
+    patterns: [{ urlPattern: "https://*.stripe.test/*" }, { urlPattern: "https://challenges.cloudflare.com/*" }],
+  });
   page.listeners.add((msg) => {
     if (msg.method !== "Fetch.requestPaused") return;
+    if (msg.params.request.url.startsWith("https://challenges.cloudflare.com/")) {
+      cloudflare.push(msg.params.request.url);
+      page.send("Fetch.failRequest", { requestId: msg.params.requestId, errorReason: "BlockedByClient" });
+      return;
+    }
     stripePages.push(msg.params.request.url);
     page.send("Fetch.fulfillRequest", {
       requestId: msg.params.requestId,
@@ -321,6 +332,7 @@ export async function setup({ salesOpen = true, words = null, banner = false, ca
     base,
     srv,
     stripePages,
+    cloudflare,
     async fresh({ session = null, timezone = "Europe/Madrid", language = "en-GB", width = 1280, height = 900, theme = "light" } = {}) {
       await page.open("about:blank");
       await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
@@ -340,6 +352,7 @@ export async function setup({ salesOpen = true, words = null, banner = false, ca
       srv.log.length = 0;
       srv.state = freshState();
       stripePages.length = 0;
+      cloudflare.length = 0;
       page.problems.length = 0;
     },
     /** Until the next `fresh`, the page's clock reads `iso`. */

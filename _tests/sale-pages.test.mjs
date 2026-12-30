@@ -18,6 +18,9 @@ import { PRO, SESSION, SITE, setup, word } from "./pay-harness.mjs";
 const PAGES = ["account.html", "billing/done.html", "buy.html", "withdraw.html"];
 const read = (name) => fs.readFileSync(path.join(SITE, name), "utf8");
 const skip = HAVE_CHROME ? false : `no Chrome at ${CHROME}`;
+// What the site key slot may hold: nothing, or a real site key. A secret key starts with the same 0x and is
+// longer, so the length is what keeps one out of this public repository.
+const SITE_KEY_SLOT = /^(0x[A-Za-z0-9_-]{18,28})?$/;
 
 /** The page's policy as { directive: [sources] }. */
 function policy(name) {
@@ -56,12 +59,20 @@ describe("the files", () => {
     for (const name of PAGES) assert.deepEqual(policy(name)["style-src"], ["'self'", hash], name);
   });
 
-  test("CAPTCHA is off, and the key is the one the apps' page has", () => {
+  // Cloudflare's test keys start with 1x, 2x or 3x and check nobody, so they never belong in the site.
+  test("the site key slot is empty or holds a real key, the same one the apps' page has", () => {
     const site = read("billing.js").match(/turnstile_site_key: "([^"]*)"/)[1];
     assert.equal(site, read("captcha.js").match(/var SITE_KEY = "([^"]*)"/)[1]);
-    assert.equal(site, "");
+    assert.match(site, SITE_KEY_SLOT);
     assert.match(read("billing.js"), /stripe_domain: "stripe\.com",/);
     assert.match(read("billing.js"), /sales_open: true,/);
+  });
+
+  // Made-up values with the shape of each kind, so the check is tried while the slot is empty.
+  test("the site key slot takes a site key and refuses a secret or a test key", () => {
+    const shaped = (length) => "0x4" + "A".repeat(length - 3);
+    for (const value of ["", shaped(24), shaped(25)]) assert.match(value, SITE_KEY_SLOT);
+    for (const value of [shaped(34), shaped(37), "0x4", "1x00000000000000000000AA"]) assert.doesNotMatch(value, SITE_KEY_SLOT);
   });
 });
 
@@ -214,20 +225,23 @@ describe("the emailed code with a site key set", { skip }, () => {
   });
 });
 
-describe("the emailed code with no site key (the site as it is)", { skip }, () => {
+describe("the emailed code with no site key", { skip }, () => {
   let t;
   before(async () => (t = await setup()));
   after(async () => t?.close());
 
-  test("no widget is loaded and no answer is sent", async () => {
+  test("no widget is loaded, Cloudflare is asked nothing, and no answer is sent", async () => {
     await t.fresh();
     await t.open("account");
+    // the first use of the email field is what starts the check when there is a key
+    await t.page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+    await t.page.js("document.querySelector('#signin-email').focus()");
     await t.type("#signin-email", "name@example.com");
     await t.click("[data-signin] button[type=submit]");
     assert.ok(await t.page.until("document.querySelector('#signin-code')"));
     assert.deepEqual(await t.page.js("window.__sb.calls.filter((c) => c[0] === 'signInWithOtp').map((c) => 'captchaToken' in c[1].options)"), [false]);
     assert.equal(await t.page.js("document.querySelector('[data-captcha]') === null"), true);
-    assert.equal(t.srv.log.filter((r) => r.path === "/ts/api.js").length, 0);
+    assert.deepEqual(t.cloudflare, []);
   });
 });
 
