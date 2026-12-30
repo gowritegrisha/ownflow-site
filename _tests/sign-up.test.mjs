@@ -1,6 +1,5 @@
-// Until Mac 0.12.0 is out, the emailed code signs in only an account that exists: the released Mac apps, 0.11.0
-// included, have codes switched off, so an account made with a code on the website has no way into them. /account,
-// /buy and /withdraw share one sign-in, so the cases run on all three.
+// Provider availability and account creation by email are independent.
+// /account, /buy and /withdraw share one sign-in, so the cases run on all three.
 //
 //   node --test _tests/sign-up.test.mjs
 //
@@ -142,7 +141,7 @@ describe("the emailed code, while it creates no account", { skip }, () => {
     });
   }
 
-  test("with registration closed, billing choices are stripped and ignored", async () => {
+  test("with additional providers closed, billing choices are stripped and ignored", async () => {
     await t.fresh();
     await t.open("account?from=max");
     assert.equal(await t.page.js("location.search"), "");
@@ -161,9 +160,9 @@ describe("the emailed code, while it creates no account", { skip }, () => {
   });
 });
 
-describe("the emailed code, with the switch turned for Mac 0.12.0", { skip }, () => {
+describe("email registration and additional providers enabled", { skip }, () => {
   let t;
-  before(async () => (t = await setup({ codeSignUpOpen: true, maxOpen: true })));
+  before(async () => (t = await setup({ codeSignUpOpen: true, providersOpen: true, maxOpen: true })));
   after(async () => t?.close());
 
   test("/account#sign-up offers the code too", async () => {
@@ -414,12 +413,63 @@ describe("the emailed code, with the switch turned for Mac 0.12.0", { skip }, ()
   });
 });
 
-test("billing.js holds the switch once, and it is off while the Mac download is older than 0.12.0", () => {
+describe("Apple and GitHub available before email registration", { skip }, () => {
+  let t;
+  before(async () => (t = await setup({ providersOpen: true, maxOpen: true })));
+  after(async () => t?.close());
+
+  for (const target of ["account", "buy", "buy?plan=max", "withdraw"]) {
+    test(`${target} offers providers without creating an account by code`, async () => {
+      await t.fresh();
+      await t.open(target);
+      if (target === "withdraw") await t.click("[data-withdraw-sign-in-open]");
+      assert.ok(await t.page.until("location.pathname === '/account' && document.querySelector('.relay')"));
+      await t.type("#signin-email", "stranger@example.com");
+      await t.click(SEND);
+      await t.sees(NO_ACCOUNT.en);
+      assert.deepEqual(await asked(t), [false]);
+      assert.equal(await t.visible("#signin-code"), false);
+      await t.click("[data-way=sign_up]");
+      assert.ok(await t.page.until("document.querySelector('[data-way=log_in]')"));
+      assert.equal(await t.visible("#signin-email"), false);
+      assert.equal(await t.visible(".help"), false);
+      assert.equal(await t.visible(".relay"), false);
+      await t.click("[data-action=sign_in_github]");
+      assert.ok(await t.page.until("window.__sb.calls.some(c => c[0] === 'signInWithOAuth' && c[1].provider === 'github')"));
+      await t.open("account?code=example");
+      if (target === "account") await t.sees(word("mac_in_app_github"));
+      else {
+        const path = target === "withdraw" ? "/withdraw" : "/buy";
+        assert.ok(await t.page.until(`location.pathname === '${path}'`));
+        assert.equal(await t.page.js("new URLSearchParams(location.search).get('plan')"), target.includes("max") ? "max" : null);
+      }
+    });
+  }
+
+  test("an existing account can still sign in by email and return to withdrawal", async () => {
+    await t.fresh();
+    await t.open("withdraw");
+    await t.click("[data-withdraw-sign-in-open]");
+    assert.ok(await t.page.until("location.pathname === '/account' && document.querySelector('#signin-email')"));
+    await t.type("#signin-email", "name@example.com");
+    await t.click(SEND);
+    assert.ok(await codeField(t));
+    assert.deepEqual(await asked(t), [false]);
+    await enterCode(t, CODE);
+    assert.ok(await t.page.until("location.pathname === '/withdraw' && document.querySelector('[data-signed-in-only]')?.checkVisibility()"));
+  });
+});
+
+test("both switches stay closed before Mac 0.12.0 and email registration stays closed for its launch", () => {
   const read = (name) => fs.readFileSync(path.join(SITE, name), "utf8");
-  const found = read("billing.js").match(/code_sign_up_open: (?:false|true),/g) || [];
-  assert.equal(found.length, 1, "code_sign_up_open in billing.js");
-  const [, major, minor] = read("download.html").match(/\bOwnflow (\d+)\.(\d+)\.\d+/).map(Number);
-  if (major === 0 && minor < 12) assert.equal(found[0], "code_sign_up_open: false,");
+  const code = read("billing.js");
+  const providers = code.match(/providers_open: (?:false|true),/g) || [];
+  const registration = code.match(/code_sign_up_open: (?:false|true),/g) || [];
+  assert.equal(providers.length, 1);
+  assert.equal(registration.length, 1);
+  const [, major, minor, patch] = read("download.html").match(/\bOwnflow (\d+)\.(\d+)\.(\d+)/).map(Number);
+  if (major === 0 && minor < 12) assert.equal(providers[0], "providers_open: false,");
+  if (major === 0 && (minor < 12 || (minor === 12 && patch === 0))) assert.equal(registration[0], "code_sign_up_open: false,");
 });
 
 describe("the code issuer for this sign-in", { skip }, () => {
@@ -594,7 +644,7 @@ describe("the code issuer for this sign-in", { skip }, () => {
 
 describe("email registration with the code service", { skip }, () => {
   let t;
-  before(async () => (t = await setup({ captcha: true, codeSignUpOpen: true })));
+  before(async () => (t = await setup({ captcha: true, codeSignUpOpen: true, providersOpen: true })));
   after(async () => t?.close());
 
   test("the site can ask to create an account and show the Spanish send limit", async () => {

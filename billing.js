@@ -4,7 +4,7 @@
  * <body>.
  *
  * - Sign-in uses Google or an emailed code, plus Apple and GitHub on
- *   /account when code_sign_up_open is on. All use the app's own Supabase
+ *   /account when providers_open is on. All use the app's own Supabase
  *   project, so the same sign-in is the same Ownflow account. supabase-js
  *   comes from a pinned jsDelivr build with a subresource integrity hash.
  * - Supabase sends the browser back with ?code=… (PKCE). This script takes the
@@ -31,7 +31,7 @@
  *   plan "pro".
  * - code_sign_up_open says whether an emailed code may make a new account.
  *   While it is false the code only signs in an account that exists, and a new
- *   person signs up or buys with Google.
+ *   person signs up or buys with an available provider.
  * - /account is drawn as its own screens: "Welcome back", "Create an account"
  *   (at /account#sign-up), the code and "Your account". Before "Your account"
  *   it asks /v1/auth/admit, which takes a place for a new person. Signed out it
@@ -53,8 +53,9 @@
     sales_open: true,
     // Max, on top of sales_open. The server has its own switch for it too.
     max_open: true,
-    // New accounts by emailed code and more providers on /account. Keep off until a released Mac app
-    // accepts all four methods and reaches the same account with each.
+    // Apple and GitHub on /account, including returns to checkout and withdrawal.
+    providers_open: false,
+    // Existing accounts can still sign in by email while registration is closed.
     code_sign_up_open: false,
     // "Try it on this iPhone" on "Your account": the public TestFlight link, and its switch. Open it only while the
     // beta takes new people and the link works.
@@ -401,7 +402,7 @@
     if (!loaded[which]) {
       try {
         // account.html's number for this script: a browser may hold an older word file, without this script's words.
-        const response = await fetch(siteRoot() + "billing/words." + which + ".json?v=5", { credentials: "omit" });
+        const response = await fetch(siteRoot() + "billing/words." + which + ".json?v=4", { credentials: "omit", cache: "no-cache" });
         if (!response.ok) return null;
         loaded[which] = await response.json();
       } catch (e) {
@@ -745,7 +746,7 @@
   }
 
   /**
-   * Every form supports Google. With code registration enabled, /account also
+   * Every form supports Google. With providers_open enabled, /account also
    * offers Apple and GitHub. Entering an emailed code calls `onSession` after
    * verification. Providers and the email link return through ?code=.
    *
@@ -891,7 +892,7 @@
         state.error = "";
         state.code = "";
         state.sentAt = Date.now();
-        if (drawn && config.code_sign_up_open) drawn.codeSent(state.sentAt, !sent.id);
+        if (drawn && config.providers_open) drawn.codeSent(state.sentAt, !sent.id);
         clearTimeout(expiry);
         // The page says so by itself when the code runs out while it is open.
         if (drawn || sent.id) expiry = setTimeout(expireCode, sent.ttl);
@@ -1127,7 +1128,7 @@
     // ---- /account: its own screens ----------------------------------------
 
     function providers() {
-      const full = config.code_sign_up_open;
+      const full = config.providers_open;
       if (inAppBrowser()) return el("p", { class: "in-app", text: t(full ? "open_browser" : "in_app_browser") });
       const google = googleButton("provider", "continue_google");
       const row = el("div", { class: "providers" }, [google]);
@@ -1155,10 +1156,10 @@
         el("p", { class: "lead", text: t(creating ? "sign_up_lead" : "welcome_lead") })
       );
       box.appendChild(providers());
-      if (!creating && config.code_sign_up_open) box.appendChild(el("p", { class: "relay", text: t("apple_relay") }));
-      // A new person has Google only while an emailed code creates no account.
-      if (creating && !config.code_sign_up_open) box.appendChild(noGoogle());
-      else {
+      if (!creating && config.providers_open) box.appendChild(el("p", { class: "relay", text: t("apple_relay") }));
+      if (creating && !config.code_sign_up_open) {
+        if (!config.providers_open) box.appendChild(noGoogle());
+      } else {
         box.appendChild(el("p", { class: "or", text: t("or_divider") }));
         box.appendChild(emailForm("email_label", "send_code", "btn", { placeholder: t("email_placeholder") }));
       }
@@ -1446,7 +1447,7 @@
     let choice = null;
     let emailRecord = null;
     let buyExpired = false;
-    if (config.code_sign_up_open) {
+    if (config.providers_open) {
       document.body.setAttribute("data-billing-return", "");
       buyExpired = storageGet(window.sessionStorage, BUY_EXPIRED_KEY) === landing.from && !!landing.from;
       storageSet(window.sessionStorage, BUY_EXPIRED_KEY, null);
@@ -1468,7 +1469,7 @@
     const methodKey = "ownflow_account_method";
     let method = "";
     function rememberMethod(session, provider) {
-      if (!config.code_sign_up_open || !session) return;
+      if (!config.providers_open || !session) return;
       const user = session.user || {};
       const stamp = user.last_sign_in_at;
       if (provider && ["google", "apple", "github", "email"].includes(provider)) {
@@ -1683,11 +1684,13 @@
       show(nextStep, offered);
       const user = state.session.user || {};
       const meta = user.app_metadata || {};
-      // The released Mac apps have no emailed code. So an account with Google is sent to its Google button, however it
-      // signed in here, and any other account gets in with its address.
-      const google = [meta.provider].concat(meta.providers || []).indexOf("google") >= 0;
+      const linked = [meta.provider].concat(meta.providers || []);
       const named = { email: emailOf(state.session) };
-      const provider = config.code_sign_up_open ? method || meta.provider : google ? "google" : "email";
+      let provider = config.providers_open ? method || meta.provider : linked.includes("google") ? "google" : "email";
+      // A person who used a code on the site may still need a provider on the Mac.
+      if (config.providers_open && !config.code_sign_up_open && provider === "email") {
+        provider = linked.find((name) => ["google", "apple", "github"].includes(name)) || "email";
+      }
       const [how, inApp] = provider === "apple" ? [t("mac_sign_in_apple"), t("mac_in_app_apple")]
         : provider === "github" ? [t("mac_sign_in_github"), t("mac_in_app_github")]
         : provider === "google" ? [t("mac_sign_in_google"), t("mac_in_app_google")]
@@ -1872,7 +1875,7 @@
       },
       leaving: (provider) => {
         storageSet(window.sessionStorage, SIGN_UP_KEY, creating() ? "1" : null);
-        if (config.code_sign_up_open) {
+        if (config.providers_open) {
           storageSet(window.sessionStorage, pendingKey, provider);
           storageSet(window.sessionStorage, returnKey, choice);
         }
@@ -1924,7 +1927,7 @@
         if (buyExpired && !back) sayKey("err_unauthorized", "error");
       }
       storageSet(window.sessionStorage, SIGN_UP_KEY, null);
-      if (config.code_sign_up_open) {
+      if (config.providers_open) {
         rememberMethod(session, landing.code && storageGet(window.sessionStorage, pendingKey));
         storageSet(window.sessionStorage, pendingKey, null);
       }
@@ -2183,7 +2186,7 @@
     }
 
     function view(name, expired = false) {
-      if (name === "signed_out" && config.code_sign_up_open) {
+      if (name === "signed_out" && config.providers_open) {
         const plan = maxAsked ? "max" : "pro";
         storageSet(window.sessionStorage, BUY_EXPIRED_KEY, expired ? plan : null);
         window.location.replace("account?from=" + plan);
@@ -2333,7 +2336,7 @@
       syncBox();
     });
     renderers.push(draw);
-    if (!config.code_sign_up_open) panel = signInPanel(one("[data-signin]"), signedIn);
+    if (!config.providers_open) panel = signInPanel(one("[data-signin]"), signedIn);
 
     return async function boot() {
       if (!config.sales_open || (maxAsked && !config.max_open) || !hasConditions()) {
@@ -2542,7 +2545,7 @@
       // The sign-in has no text of its own in the HTML; the form needs none of it.
       show(one("[data-withdraw-sign-in]"), !signedIn && haveWords());
       show(signInBox, state.signInOpen);
-      if (!config.code_sign_up_open) signInToggle.setAttribute("aria-expanded", String(state.signInOpen));
+      if (!config.providers_open) signInToggle.setAttribute("aria-expanded", String(state.signInOpen));
       inputs.account_email.required = !signedIn;
       if (haveWords()) {
         one("[data-withdraw-contract]").textContent = signedIn
@@ -2675,12 +2678,12 @@
       loadStatus();
     }
 
-    if (config.code_sign_up_open) {
+    if (config.providers_open) {
       signInToggle.removeAttribute("aria-controls");
       signInToggle.removeAttribute("aria-expanded");
     }
     signInToggle.addEventListener("click", () => {
-      if (config.code_sign_up_open) {
+      if (config.providers_open) {
         window.location.assign("account?from=withdraw");
         return;
       }
@@ -2695,7 +2698,7 @@
       send();
     });
     renderers.push(draw);
-    if (!config.code_sign_up_open) {
+    if (!config.providers_open) {
       panel = signInPanel(signInBox, (session) => {
         signedIn(session);
         focusOn(title);

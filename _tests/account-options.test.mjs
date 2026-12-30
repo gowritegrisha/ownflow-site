@@ -7,10 +7,10 @@ import { setup, word } from "./pay-harness.mjs";
 const skip = HAVE_CHROME ? false : `no Chrome at ${CHROME}`;
 const order = "[...document.querySelectorAll('.providers button')].map(b => b.dataset.action.slice(8))";
 
-for (const open of [false, true]) {
-  describe(`account choices with code sign-up ${open ? "open" : "closed"}`, { skip }, () => {
+for (const [providersOpen, codeSignUpOpen] of [[false, false], [true, false], [false, true], [true, true]]) {
+  describe(`account choices with providers=${providersOpen}, code registration=${codeSignUpOpen}`, { skip }, () => {
     let t;
-    before(async () => (t = await setup({ codeSignUpOpen: open })));
+    before(async () => (t = await setup({ codeSignUpOpen, providersOpen })));
     after(async () => t?.close());
 
     for (const lang of ["en", "es"]) {
@@ -23,10 +23,11 @@ for (const open of [false, true]) {
               await t.fresh({ language: lang });
               await t.open(name);
               const choices = first === "apple" ? ["apple", "google", "github"] : ["google", "apple", "github"];
-              assert.deepEqual(await t.page.js(order), first ? (open ? choices : ["google"]) : []);
-              assert.equal(await t.visible("#signin-email"), open || name === "account");
-              assert.equal(await t.text(".relay"), open && name === "account" ? word("apple_relay", {}, lang) : "");
-              if (first && open) {
+              assert.deepEqual(await t.page.js(order), first ? (providersOpen ? choices : ["google"]) : []);
+              assert.equal(await t.visible("#signin-email"), codeSignUpOpen || name === "account");
+              assert.equal(await t.text(".relay"), providersOpen && name === "account" ? word("apple_relay", {}, lang) : "");
+              assert.equal(await t.visible(".help"), !providersOpen && !codeSignUpOpen && name === "account#sign-up");
+              if (first && providersOpen) {
                 assert.equal(await t.text(".github"), word("continue_github", {}, lang));
                 assert.equal(await t.page.js("document.querySelector('.apple img').alt"), word("continue_apple", {}, lang));
                 assert.ok(await t.page.until("[...document.querySelectorAll('.providers img')].every(i => i.naturalWidth)"));
@@ -40,7 +41,7 @@ for (const open of [false, true]) {
       });
     }
 
-    if (!open) return;
+    if (!providersOpen) return;
     for (const provider of ["apple", "github", "google"]) {
       test(`${provider} returns to the account and is named on the Mac step`, async () => {
         await t.fresh();
@@ -80,6 +81,16 @@ for (const open of [false, true]) {
       assert.deepEqual(t.page.problems, []);
     });
 
+    test("an email login names a linked provider on a Mac without emailed codes", async () => {
+      await t.fresh({ session: {
+        access_token: "stub-token",
+        user: { email: "name@example.com", app_metadata: { provider: "email", providers: ["email", "apple"] } },
+      } });
+      await t.open("account");
+      await t.sees(codeSignUpOpen ? word("mac_in_app_email", { email: "name@example.com" }) : word("mac_in_app_apple"));
+    });
+
+    if (!codeSignUpOpen) return;
     for (const suggestion of ["0481625739", "04816-25739"]) {
       test(`AutoFill replaces nine digits once and keeps the leading zero in ${suggestion}`, async () => {
         await t.fresh();
