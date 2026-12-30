@@ -35,6 +35,7 @@ PRIVACY_IDS = {
     "What an account is used for": "purpose",
     "Connected apps": "connected-apps",
     "What stays on your Mac": "where",
+    "Ownflow on iPhone": "iphone",
     "Who receives data": "processors",
     "How long Ownflow keeps it": "retention",
     "Your rights": "rights",
