@@ -1738,25 +1738,27 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
       await page.open(`${base}/on/index.html`);
       assert.ok(await page.until(BANNER));
       await page.js("document.fonts.ready.then(() => 0)");
-      assert.match(await page.js(`${BANNER}.textContent`), /Change it later under Analytics\./);
+      assert.match(await page.js(`${BANNER}.textContent`), /Change it anytime under Analytics\./);
       // The sentence names the footer's button.
       assert.equal(await page.js(`${FOOTER_BUTTON}.textContent`), "Analytics");
-      // On a phone the hero offers "Sign up free" in place of Download for Mac, which is hidden there. The home
-      // page shows the banner only once the keyboard section is above the screen, so the hero's button is never under it: not on
-      // the first screen, and not after the visitor has been further down and come back.
-      const hero = () => page.js(`(() => {
+      // On a phone the hero offers "Sign up free" in place of Download for Mac, which is hidden there. The banner
+      // stands in the page after the keyboard section, so the hero's button is never under it: not on the first
+      // screen, and not after the visitor has been further down and come back.
+      assert.deepEqual(
+        await page.js(`[${BANNER}.previousElementSibling.id, getComputedStyle(${BANNER}).position]`),
+        ["iphone", "static"]
+      );
+      const free = () => page.js(`(() => {
         const button = [...document.querySelectorAll('[data-cta-id=home-hero_download], [data-cta-id=home-hero_sign_up]')]
           .find((el) => el.offsetWidth);
         const r = button.getBoundingClientRect();
-        return { opacity: getComputedStyle(${BANNER}).opacity, free: [r.top + 3, r.top + r.height / 2, r.bottom - 3]
-          .every((y) => button.contains(document.elementFromPoint(r.left + r.width / 2, y))) };
+        return [r.top + 3, r.top + r.height / 2, r.bottom - 3]
+          .every((y) => button.contains(document.elementFromPoint(r.left + r.width / 2, y)));
       })()`);
-      assert.deepEqual(await hero(), { opacity: "0", free: true });
+      assert.equal(await free(), true);
       await page.js("window.scrollTo({ top: document.getElementById('agents').getBoundingClientRect().top + scrollY, behavior: 'instant' })");
-      assert.ok(await page.until(`getComputedStyle(${BANNER}).opacity === '1'`), "it asks past the jobs");
       await page.js("window.scrollTo({ top: 0, behavior: 'instant' })");
-      assert.ok(await page.until(`getComputedStyle(${BANNER}).opacity === '0'`), "and steps aside again");
-      assert.deepEqual(await hero(), { opacity: "0", free: true });
+      assert.equal(await free(), true);
     } finally {
       await page.send("Emulation.clearDeviceMetricsOverride");
     }
@@ -1906,19 +1908,24 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     assert.deepEqual(await sent(), ["home-hero_pause", "home-hero_pause", "home-faq_consent", "home-faq_consent", "home-plan_compare"]);
   });
 
-  test("the banner and both legal pages say the same about what the browser keeps, and recordings have their row", () => {
+  test("both legal pages say what the browser keeps, the banner sums it up, and recordings have their row", () => {
     const read = (name) => fs.readFileSync(path.join(SITE, name), "utf8");
     const phrase = "random IDs and details of your visit (the page you arrived on, the site that sent you and campaign tags)";
-    for (const name of ["analytics.js", "privacy.html", "legal.html"]) assert.ok(read(name).includes(phrase), name);
+    for (const name of ["privacy.html", "legal.html"]) assert.ok(read(name).includes(phrase), name);
     assert.ok(
       read("legal.html").includes(
         "identificadores aleatorios y datos de tu visita (la página a la que llegaste, el sitio que te envió y las etiquetas de campaña)"
       ),
       "legal.html in Spanish"
     );
+    // The banner's own sentence, as designed: the same things in short, with the whole text behind its Privacy link.
+    for (const sentence of [
+      "This browser stores random IDs, visit details and how you found us.",
+      "Este navegador guarda identificadores aleatorios, datos de tu visita y cómo nos encontraste.",
+    ]) assert.ok(read("analytics.js").includes(sentence), sentence);
     assert.match(
       read("privacy.html"),
-      /Site recordings, if you allowed them<\/span><\/th>\s*<td><span class="cell-label">Kept for<\/span><span class="cell-value">30 days\.</
+      /Site recordings, if you allowed them<\/span><\/th>\s*<td><span class="cell-label">Kept for<\/span><span class="cell-value">30 days\./
     );
   });
 
