@@ -859,6 +859,8 @@
 
     // Match maximal groups first, so a longer number never supplies a prefix or suffix.
     function readCode(text, length) {
+      // Convert Arabic-Indic, Eastern Arabic-Indic and full-width digits before counting.
+      text = text.replace(/[٠-٩۰-۹０-９]/g, (digit) => String(digit.charCodeAt(0) % 16));
       for (const [group] of text.matchAll(/\d(?:[ .-]?\d)*/g)) {
         const digits = group.replace(/\D/g, "");
         if (digits.length === length) return digits;

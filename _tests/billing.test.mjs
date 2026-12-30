@@ -81,6 +81,17 @@ test("the first complete code wins, and a longer number is never shortened", () 
   const script = fs.readFileSync(path.join(SITE, "billing.js"), "utf8");
   const source = script.match(/function readCode\(text, length\) \{[\s\S]*?\n    \}/)[0];
   const readCode = vm.runInNewContext(`(${source})`);
+  for (const code of ["123456", "1234567890"]) {
+    const length = code.length;
+    const spaced = code.slice(0, 3) + " " + code.slice(3);
+    const localized = (zero) => code.replace(/\d/g, (digit) => String.fromCharCode(zero.charCodeAt(0) + Number(digit)));
+    for (const text of [
+      code, spaced, spaced.replace(" ", "-"), spaced.replace(" ", "."), spaced.replace(" ", "\n"),
+      `\n${code}\n`, `Your code is ${code}, it works for 10 minutes`, localized("٠"), localized("۰"), localized("０"),
+    ]) assert.equal(readCode(text, length), code, text);
+    assert.equal(readCode("0" + code.slice(1), length), "0" + code.slice(1));
+    assert.equal(readCode(code + "１", length), "");
+  }
   for (const [text, expected] of [
     ["123456", "123456"],
     ["123-456", "123456"],
