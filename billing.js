@@ -981,7 +981,7 @@
         el("p", { class: "lead", text: t(creating ? "sign_up_lead" : "welcome_lead") })
       );
       box.appendChild(providers());
-      if (config.code_sign_up_open) box.appendChild(el("p", { class: "relay", text: t("apple_relay") }));
+      if (!creating && config.code_sign_up_open) box.appendChild(el("p", { class: "relay", text: t("apple_relay") }));
       // A new person has Google only while an emailed code creates no account.
       if (creating && !config.code_sign_up_open) box.appendChild(noGoogle());
       else {

@@ -206,7 +206,7 @@
   "log_out": "Log out",
   "continue_apple": "Continue with Apple",
   "continue_github": "Continue with GitHub",
-  "apple_relay": "Used Hide My Email? Continue with Apple. Using your regular email can create a separate account.",
+  "apple_relay": "Signed up with Apple and a hidden email? Continue with Apple.",
   "open_browser": "To use Apple, Google or GitHub, open this page in your phone’s browser.",
   "mac_sign_in_apple": "Sign in with Apple.",
   "mac_in_app_apple": "Sign in with Apple in the app.",

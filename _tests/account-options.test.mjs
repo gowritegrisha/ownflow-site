@@ -25,7 +25,7 @@ for (const open of [false, true]) {
               const choices = first === "apple" ? ["apple", "google", "github"] : ["google", "apple", "github"];
               assert.deepEqual(await t.page.js(order), first ? (open ? choices : ["google"]) : []);
               assert.equal(await t.visible("#signin-email"), open || name === "account");
-              assert.equal(await t.text(".relay"), open ? word("apple_relay", {}, lang) : "");
+              assert.equal(await t.text(".relay"), open && name === "account" ? word("apple_relay", {}, lang) : "");
               if (first && open) {
                 assert.equal(await t.text(".github"), word("continue_github", {}, lang));
                 assert.equal(await t.page.js("document.querySelector('.apple img').alt"), word("continue_apple", {}, lang));
