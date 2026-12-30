@@ -705,7 +705,6 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     await allowOn(`${base}/on/index.html`);
     await page.js(NO_NAVIGATION);
     const funnel = [
-      "home-header_download",
       "home-hero_download",
       "home-meetings_link",
       "home-connect_ai_link",
@@ -713,7 +712,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
       "home-pricing_link",
     ];
     const ids = await page.js("[...document.querySelectorAll('[data-cta-id]')].map((el) => el.dataset.ctaId)");
-    assert.deepEqual(ids.filter((id) => funnel.includes(id)), funnel, "the six keep their names and order");
+    assert.deepEqual(ids.filter((id) => funnel.includes(id)), funnel, "the five keep their names and order");
     await page.js(`${JSON.stringify(funnel)}.forEach((id) => document.querySelector('[data-cta-id=' + id + ']').click())`);
     assert.deepEqual((await captured("cta_click")).map((c) => c[2].cta_id), funnel);
     await page.open(`${base}/on/support.html`);

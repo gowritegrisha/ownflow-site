@@ -39,7 +39,6 @@ const CTA_IDS = [
   "header_jobs",
   "header_price",
   "header_log_in",
-  "header_download",
   "header_phone_log_in",
   "hero_download",
   "hero_sign_up",
@@ -234,9 +233,8 @@ describe("the home page's files", () => {
     assert.equal(still, `${words.slice(-3).join(" ")}\u2003${words.slice(0, 2).join(" ")}`);
   });
 
-  test("the six funnel ids keep the order and the targets of the earlier pages", () => {
+  test("the five funnel ids keep the order and the targets of the earlier pages", () => {
     const funnel = [
-      ["home-header_download", "download"],
       ["home-hero_download", "download"],
       ["home-meetings_link", "#meetings"],
       ["home-connect_ai_link", "connect-ai"],
@@ -251,7 +249,7 @@ describe("the home page's files", () => {
   });
 
   test("the ways in and out: download, sign-up, Log in, Pricing, Pro, your AI, legal", () => {
-    assert.deepEqual(linksSaying("Download"), ["download"]);
+    assert.deepEqual(linksSaying("Download"), []);
     assert.deepEqual(linksSaying("Download for Mac"), ["download", "download", "download"]);
     assert.deepEqual(linksSaying("Log in"), ["account", "account", "account"]);
     assert.deepEqual(linksSaying("Compare plans"), ["pricing"]);
@@ -757,7 +755,6 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
 
   test("every way out of the page opens its page", async () => {
     const ways = [
-      ["header_download", "/download"],
       ["hero_download", "/download"],
       ["plan_free_download", "/download"],
       ["close_download", "/download"],
@@ -787,15 +784,19 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
     const pro = ["Compare plans", "pricing"];
     const signUp = ["Sign up free", "account#sign-up"];
     const download = ["Download for Mac", "download"];
+    const { userAgent } = await page.send("Browser.getVersion");
+    await page.send("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (iPhone) Safari" });
     for (const width of [390, 600]) {
       await answered("/", { width, height: 844 });
       assert.deepEqual(await shown(), [["Log in", "account"], signUp, signUp, pro, signUp], `${width}`);
       // "No account." stands beside Download only: the button here asks for one
       assert.equal(await fine(), "Dictation and calls are free on Mac and iPhone.", `${width}`);
     }
-    for (const width of [601, 1440]) {
+    await page.send("Emulation.setUserAgentOverride", { userAgent });
+    for (const width of [400, 601, 1440]) {
       await answered("/", { width, height: 900 });
-      assert.deepEqual(await shown(), [["Download", "download"], download, download, pro, download], `${width}`);
+      assert.deepEqual(await shown(), [...(width <= 600 ? [["Log in", "account"]] : []), download, download, pro, download], `${width}`);
+      assert.equal(await page.js("document.querySelector('.requirements').innerText"), "Apple silicon, macOS 14.4 or later");
       assert.equal(await fine(), "Dictation and calls are free on Mac and iPhone. No account.", `${width}`);
     }
     await page.send("Emulation.clearDeviceMetricsOverride");
