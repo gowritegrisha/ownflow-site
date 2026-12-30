@@ -861,14 +861,20 @@
     function readCode(text, length) {
       // Convert Arabic-Indic, Eastern Arabic-Indic and full-width digits before counting.
       text = text.replace(/[٠-٩۰-۹０-９]/g, (digit) => String(digit.charCodeAt(0) % 16));
-      // Keep timestamps and labeled order numbers separate from nearby digits.
-      text = text.replace(/\b(?:order|pedido) *[:#]? *\d+|\b\d+(?:[.:]\d+)+/gi, "|");
+      // Strip a timestamp before grouping. Never strip a prefix of a longer number.
+      text = text.replace(/\b(?:[0-3]\d\.[01]\d\.\d{4}|(?:[01]\d|2[0-3]):[0-5]\d)\b/g, "|");
+      text = text.replace(/\b(?:order|pedido)\b[^\S\r\n]*[:#]?(?:[^\S\r\n]|[\d-])+(?=\r|\n|$)/gi, "|");
+      const compact = text.replace(/[^\S\r\n]/g, "").replace(/-?[\r\n]+-?/g, "\n");
       let candidate = "";
-      const compact = text.replace(/ /g, "").replace(/\r\n/g, "\n");
-      for (const [group] of compact.matchAll(/\d(?:[-\n]?\d)*/g)) {
+      for (const [group] of compact.matchAll(/\d(?:[.:\n-]?\d)*/g)) {
         // A complete line stands alone. Join consecutive short lines only as a whole.
         let wrapped = "";
         for (const line of [...group.split("\n"), ""]) {
+          // A dotted number or a phone prefix disqualifies its whole run.
+          if (/[.:]/.test(line)) {
+            wrapped = "";
+            continue;
+          }
           const digits = line.replace(/\D/g, "");
           if (digits && digits.length < length) {
             wrapped += digits;
@@ -902,7 +908,7 @@
       });
       input.addEventListener("input", (event) => {
         if (event.inputType === "insertFromPaste") {
-          const code = readCode(event.data ?? input.value, config.code_length);
+          const code = readCode(event.data ?? "", config.code_length);
           input.value = state.code;
           fill(code);
           return;
@@ -1008,6 +1014,7 @@
         back();
         box.querySelector("#signin-email").focus();
       });
+      state.code = input.value;
       bindCode(input, () => verify(input.value, submit));
       [label, input].concat(errorLine(state.error), [el("p", { class: "pay-actions" }, [submit, other])]).forEach((node) => form.appendChild(node));
       form.addEventListener("submit", (event) => {

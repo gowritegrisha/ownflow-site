@@ -90,6 +90,9 @@ test("only one standalone code of the expected length is accepted", () => {
     assert.equal(readCode("30.12.2026 21:20", length), "");
     assert.equal(readCode(`Order 4821\n${code.slice(4)}`, length), "");
     assert.equal(readCode(`Order 4821\n${code}\n${spaced.replace(" ", "\n")}`, length), "");
+    for (const separator of ["\n\n", "\r\n\r\n", "-\n", "\u00a0", "\u202f", "\t"]) {
+      assert.equal(readCode(code.slice(0, 5) + separator + code.slice(5), length), code);
+    }
     const localized = (zero) => code.replace(/\d/g, (digit) => String.fromCharCode(zero.charCodeAt(0) + Number(digit)));
     for (const text of [
       code, spaced, spaced.replace(" ", "-"), spaced.replace(" ", "\n"),
@@ -113,6 +116,9 @@ test("only one standalone code of the expected length is accepted", () => {
     ["12345", ""],
     ["no code", ""],
   ]) assert.equal(readCode(text, 6), expected, text);
+  for (const text of ["Order 123 4567890123", "Order 12-1234567890", "1.234 567 890 1234", "+49.30 1234567890"]) {
+    assert.equal(readCode(text, 10), "", text);
+  }
   assert.equal(readCode("123456", 10), "");
   assert.equal(readCode("01234.56789, valid for 10 minutes", 10), "");
 });
