@@ -888,11 +888,11 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
       if (width > 600) await answered("/", { width, height });
       else await phoneVisit(width, height);
       await page.wait(200);
-      const boxes = await page.js(`[...document.querySelectorAll('.hero h1, .hero .sub, .hero .fine')].map((e) => { const r = document.createRange(); r.selectNodeContents(e);
+      const boxes = await page.js(`[...document.querySelectorAll('.hero h1, .hero .sub, .hero .requirements, .hero .fine')].map((e) => { const r = document.createRange(); r.selectNodeContents(e);
         return [e.className || e.tagName, [...r.getClientRects()].map((b) => [b.left, b.top, b.width, b.height].map(Math.round)).filter((b) => b[2] > 1 && b[3] > 1)] })`);
       // a phone's words are drawn on the band the pill lies on: the sky behind the whole band has to carry them
       if (width <= 600) boxes.push(["band", [await page.js("(() => { const b = document.querySelector('.hero .flow').getBoundingClientRect(); return [b.left, b.top, b.width, Math.min(b.height, innerHeight - b.top)].map(Math.round) })()")]]);
-      await page.js("document.querySelectorAll('.hero h1, .hero h1 *, .hero .sub, .hero .fine').forEach((e) => { e.style.color = 'transparent'; e.style.textShadow = 'none' }); if (innerWidth <= 600) document.querySelector('.hero .flow').style.visibility = 'hidden'");
+      await page.js("document.querySelectorAll('.hero h1, .hero h1 *, .hero .sub, .hero .requirements, .hero .fine').forEach((e) => { e.style.color = 'transparent'; e.style.textShadow = 'none' }); if (innerWidth <= 600) document.querySelector('.hero .flow').style.visibility = 'hidden'");
       await page.wait(100);
       const { data } = await page.send("Page.captureScreenshot", { format: "png" });
       // white against the lightest pixel behind each
