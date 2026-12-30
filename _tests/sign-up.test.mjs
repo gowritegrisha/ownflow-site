@@ -426,6 +426,7 @@ describe("Apple and GitHub available before email registration", { skip }, () =>
       assert.ok(await t.page.until("location.pathname === '/account' && document.querySelector('.relay')"));
       await t.type("#signin-email", "stranger@example.com");
       await t.click(SEND);
+      assert.ok(await t.page.until("document.querySelector('#signin-error')"));
       await t.sees("If you don’t have an Ownflow account yet, sign up with Google, Apple or GitHub.", "#signin-error");
       await t.click("[data-action=language][data-lang=es]");
       await t.sees("Si aún no tienes una cuenta de Ownflow, regístrate con Google, Apple o GitHub.", "#signin-error");
@@ -456,6 +457,7 @@ describe("Apple and GitHub available before email registration", { skip }, () =>
     assert.ok(await t.page.until("location.pathname === '/account' && document.querySelector('#signin-email')"));
     await t.type("#signin-email", "limit@example.com");
     await t.click(SEND);
+    assert.ok(await t.page.until("document.querySelector('#signin-error')"));
     await t.sees("Too many codes for now. Wait a few minutes, or sign in with Google, Apple or GitHub.", "#signin-error");
     await t.click("[data-action=language][data-lang=es]");
     await t.sees("Demasiados códigos por ahora. Espera unos minutos o inicia sesión con Google, Apple o GitHub.", "#signin-error");
