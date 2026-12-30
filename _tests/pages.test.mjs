@@ -113,4 +113,33 @@ describe("in a browser", { skip: HAVE_CHROME ? false : "Google Chrome is not her
     assert.ok(share < 0.3, String(share));
     await page.send("Emulation.clearDeviceMetricsOverride");
   });
+
+  test("a phone copies the Mac address and a narrow Mac downloads", async () => {
+    const visible = selector => page.js(`[...document.querySelectorAll('${selector}')].filter(e => e.offsetWidth).map(e => e.innerText)`);
+    const ua = await page.js("navigator.userAgent");
+    try {
+      await page.send("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (iPhone) Safari" });
+      await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+      await page.open(`${base}/download`);
+      assert.deepEqual(await visible("header .btn, main .btn"), ["Copy Mac link"]);
+      assert.deepEqual(await visible("h1"), ["Get Ownflow for Mac"]);
+      const click = "document.querySelector('.mac-link button').click()";
+      await page.js("Object.defineProperty(navigator, 'clipboard', {value: {writeText: text => window.copied = text}})");
+      await page.js(click);
+      assert.equal(await page.js("window.copied"), "https://ownflow.ai/download");
+      assert.deepEqual(await visible(".mac-link [role=status]"), ["Download link copied."]);
+      await page.js("navigator.clipboard.writeText = async () => { throw Error() }");
+      await page.js(click);
+      assert.equal(await page.js("getSelection().toString()"), "https://ownflow.ai/download");
+      assert.match((await visible(".mac-link [role=status]"))[0], /Nothing was copied/);
+      await page.send("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Macintosh)" });
+      await page.send("Emulation.setDeviceMetricsOverride", { width: 400, height: 844, deviceScaleFactor: 1, mobile: false });
+      await page.open(`${base}/download`);
+      assert.equal((await visible("main .btn-download")).length, 1);
+      assert.deepEqual(await visible(".mac-link button"), []);
+    } finally {
+      await page.send("Emulation.setUserAgentOverride", { userAgent: ua });
+      await page.send("Emulation.clearDeviceMetricsOverride");
+    }
+  });
 });
