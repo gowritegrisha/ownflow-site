@@ -80,21 +80,23 @@ for (const open of [false, true]) {
       assert.deepEqual(t.page.problems, []);
     });
 
-    test("AutoFill replaces nine digits once and keeps the leading zero", async () => {
-      await t.fresh();
-      await t.open("account#sign-up");
-      await t.type("#signin-email", "stranger@example.com");
-      await t.click("[data-signin] button[type=submit]");
-      assert.ok(await t.page.until("document.querySelector('#signin-code')"));
-      await t.type("#signin-code", "123456789");
-      await t.page.js(`(() => {
-        const field = document.querySelector('#signin-code');
-        field.value = '0481625739';
-        field.dispatchEvent(new InputEvent('input', { inputType: 'insertReplacementText' }));
-      })()`);
-      await t.sees(word("err_code_wrong"));
-      assert.deepEqual(await t.page.js("window.__sb.calls.filter(c => c[0] === 'verifyOtp').map(c => c[1].token)"), ["0481625739"]);
-      assert.equal(await t.page.js("document.querySelector('#signin-code').value"), "0481625739");
-    });
+    for (const suggestion of ["0481625739", "04816-25739"]) {
+      test(`AutoFill replaces nine digits once and keeps the leading zero in ${suggestion}`, async () => {
+        await t.fresh();
+        await t.open("account#sign-up");
+        await t.type("#signin-email", "stranger@example.com");
+        await t.click("[data-signin] button[type=submit]");
+        assert.ok(await t.page.until("document.querySelector('#signin-code')"));
+        await t.type("#signin-code", "123456789");
+        await t.page.js(`(() => {
+          const field = document.querySelector('#signin-code');
+          field.value = '${suggestion}';
+          field.dispatchEvent(new InputEvent('input', { inputType: 'insertReplacementText' }));
+        })()`);
+        await t.sees(word("err_code_wrong"));
+        assert.deepEqual(await t.page.js("window.__sb.calls.filter(c => c[0] === 'verifyOtp').map(c => c[1].token)"), ["0481625739"]);
+        assert.equal(await t.page.js("document.querySelector('#signin-code').value"), "0481625739");
+      });
+    }
   });
 }

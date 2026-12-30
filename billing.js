@@ -857,12 +857,57 @@
       }
     }
 
+    // Match maximal groups first, so a longer number never supplies a prefix or suffix.
+    function readCode(text, length) {
+      // Convert Arabic-Indic, Eastern Arabic-Indic and full-width digits before counting.
+      text = text.replace(/[٠-٩۰-۹０-９]/g, (digit) => String(digit.charCodeAt(0) % 16));
+      for (const [group] of text.matchAll(/\d(?:[ .-]?\d)*/g)) {
+        const digits = group.replace(/\D/g, "");
+        if (digits.length === length) return digits;
+      }
+      const digits = text.replace(/\D/g, "");
+      return digits.length === length ? digits : "";
+    }
+
+    function bindCode(input, send) {
+      let previousLength = input.value.length;
+      function fill(code) {
+        if (code) input.value = code;
+        state.code = input.value;
+        previousLength = input.value.length;
+        if (code) send();
+      }
+      input.addEventListener("paste", (event) => {
+        if (!event.clipboardData) return;
+        const code = readCode(event.clipboardData.getData("text/plain"), config.code_length);
+        // Leave partial text to the browser so it respects the caret and selection.
+        if (!code) return;
+        event.preventDefault();
+        fill(code);
+      });
+      input.addEventListener("input", (event) => {
+        // A keyboard suggestion may replace even a nearly complete code.
+        const replacement = event.inputType === "insertReplacementText" || event.inputType === "insertFromPaste";
+        // Account also accepts a value-only fill. Billing cards wait for browser input
+        // before submitting a programmatically populated field.
+        const bulk = (event.data || "").length > 1 || input.value.length > previousLength + 1;
+        if (replacement || (bulk && (drawn || event.inputType || event.isTrusted))) {
+          const code = readCode(event.data || "", config.code_length);
+          fill(code || readCode(input.value, config.code_length));
+        } else {
+          fill("");
+        }
+      });
+    }
+
     async function verify(code, button) {
       if (isBusy(button)) return;
+      const token = readCode(code, config.code_length);
+      if (!token) return fail("err_code_wrong");
       setBusy(button, true);
       try {
         const client = await loadClient();
-        const result = await client.auth.verifyOtp({ email: state.email, token: code.replace(/\s/g, ""), type: "email" });
+        const result = await client.auth.verifyOtp({ email: state.email, token, type: "email" });
         if (result.error) {
           fail(errorKey(result.error, "err_code_wrong"));
           return;
@@ -942,6 +987,7 @@
         back();
         box.querySelector("#signin-email").focus();
       });
+      bindCode(input, () => verify(input.value, submit));
       [label, input].concat(errorLine(state.error), [el("p", { class: "pay-actions" }, [submit, other])]).forEach((node) => form.appendChild(node));
       form.addEventListener("submit", (event) => {
         event.preventDefault();
@@ -1049,19 +1095,7 @@
         if (expired()) expireCode();
         else verify(input.value, submit);
       };
-      let digits = state.code.replace(/\D/g, "").length;
-      input.addEventListener("paste", () => { digits = 0; });
-      input.addEventListener("input", (event) => {
-        const now = input.value.replace(/\D/g, "");
-        // A whole code at once, pasted or filled in, goes by itself. Typed digit by digit, it waits for Continue.
-        const replacement = config.code_sign_up_open &&
-          (event.inputType === "insertReplacementText" || (event.data || "").length >= config.code_length);
-        const whole = !over && now.length === config.code_length && (digits < config.code_length - 1 || replacement);
-        digits = now.length;
-        if (whole) input.value = now;
-        state.code = input.value;
-        if (whole) send();
-      });
+      if (!over) bindCode(input, send);
       form.addEventListener("submit", (event) => {
         event.preventDefault();
         if (over) resend.click();
@@ -1301,6 +1335,7 @@
       }
       if (destinations.has(from)) choice = from;
     }
+    const fromBuy = choice === "pro" || choice === "max";
     const methodKey = "ownflow_account_method";
     let method = "";
     function rememberMethod(session, provider) {
@@ -1399,9 +1434,9 @@
           planBox.appendChild(planTitle(t("plan_free")));
           planBox.appendChild(included());
           if (config.sales_open) {
-            actions.appendChild(el("a", { class: "btn o", href: "buy", "data-cta-id": ctaId("get_pro"), text: t("get_pro") }));
+            actions.appendChild(el("a", { class: "btn o", href: fromBuy ? destinations.get("pro") : "buy", "data-cta-id": ctaId("get_pro"), text: t("get_pro") }));
             if (maxHere && status.max_prices.some((p) => formatPrice(p))) {
-              actions.appendChild(el("a", { class: "btn o", href: "buy?plan=max", "data-cta-id": ctaId("get_max"), text: t("get_max") }));
+              actions.appendChild(el("a", { class: "btn o", href: fromBuy ? destinations.get("max") : "buy?plan=max", "data-cta-id": ctaId("get_max"), text: t("get_max") }));
             }
           } else {
             planBox.appendChild(line(t("payments_closed"), "plan-closed"));
