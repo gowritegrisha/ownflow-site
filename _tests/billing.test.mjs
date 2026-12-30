@@ -157,8 +157,12 @@ describe("words and publishing", () => {
   });
 
   test("no price is written in the site's scripts or these pages", () => {
+    // The one price written: the list price /buy shows a signed-out visitor, who has no status to read it from.
+    // buy.test.mjs holds it to the pricing page's.
+    const listPrice = /<span data-buy-list-price [^>]*>€\d+<\/span>/g;
+    assert.equal((fs.readFileSync(path.join(SITE, "buy.html"), "utf8").match(listPrice) || []).length, 1);
     for (const file of ["billing.js", ...pages, "billing/words.en.json", "billing/words.es.json"]) {
-      assert.doesNotMatch(fs.readFileSync(path.join(SITE, file), "utf8"), /[€$]\s?\d/, file);
+      assert.doesNotMatch(fs.readFileSync(path.join(SITE, file), "utf8").replace(listPrice, ""), /[€$]\s?\d/, file);
     }
   });
 });
@@ -223,12 +227,12 @@ describe("account and done", { skip }, () => {
   test("signed out: Google or email, back to /account, and no billing call", async () => {
     await t.fresh();
     await t.open("account");
-    await t.sees(word("account_signed_out_lead"));
+    await t.sees(word("welcome_lead"));
     assert.equal(await t.visible("#signin-email"), true);
     const mark = "[data-action=sign_in_google] svg[aria-hidden=true]";
     assert.equal(await t.page.js(`document.querySelector('${mark}')?.querySelectorAll("path").length`), 4, "Google's mark");
     assert.equal(await t.visible(mark), true);
-    assert.equal(await t.text("[data-action=sign_in_google]"), word("sign_in_google"));
+    assert.equal(await t.text("[data-action=sign_in_google]"), word("continue_google"));
     await t.click("[data-action=sign_in_google]");
     assert.ok(await t.page.until("window.__sb && window.__sb.calls.some((c) => c[0] === 'signInWithOAuth')"));
     assert.equal(await t.page.js("window.__sb.calls.find((c) => c[0] === 'signInWithOAuth')[1].options.redirectTo"), `${t.base}/account`);
@@ -513,21 +517,630 @@ describe("account and done", { skip }, () => {
 
   test("the language buttons and Sign out are at least 44 px high, on both pages", async () => {
     await account({ sub: PRO, width: 390 });
-    for (const page of ["account", "billing/done"]) {
+    for (const [page, out] of [["account", "log_out"], ["billing/done", "sign_out"]]) {
       await t.open(page);
-      await t.sees(word("sign_out"));
-      const low = await t.page.js("[...document.querySelectorAll('[data-lang], [data-action=sign_out]')].map((n) => n.getBoundingClientRect().height).filter((h) => h < 43.5)");
+      await t.sees(word(out), "body");
+      // /account keeps the languages in the footer's menu
+      await t.page.js("document.querySelector('.lang-menu')?.setAttribute('open', '')");
+      const low = await t.page.js("[...document.querySelectorAll('[data-lang], [data-action=sign_out]')].filter((n) => n.checkVisibility()).map((n) => n.getBoundingClientRect().height).filter((h) => h < 43.5)");
       assert.deepEqual(low, [], page);
     }
   });
 
-  test("keyboard only: the language switch and Manage billing", async () => {
+  test("keyboard only: the language menu and Manage billing", async () => {
     await account({ sub: PRO });
+    await t.tabTo(".lang-menu summary");
+    await t.key("Enter");
     await t.tabTo("[data-lang=es]");
     await t.key("Enter");
     await t.sees(word("account_link_line", {}, "es"));
+    assert.equal(await t.page.js("document.querySelector('.lang-menu').open"), false, "the menu closed");
     await t.tabTo("[data-action=portal]");
     await t.key("Enter");
     assert.ok(await t.page.until("location.host === 'billing.stripe.test'", 5000));
+  });
+});
+
+// The drawn screens of /account: the two signed-out views, the code, what /auth/admit answers and the Mac link.
+describe("/account as drawn", { skip }, () => {
+  let t;
+  let agent;
+  before(async () => {
+    t = await setup();
+    agent = await t.page.js("navigator.userAgent");
+    // With its cache on, Chrome makes a request wait for one to the same address that the server still holds, so a
+    // library held back in one test would hold it back in the next.
+    await t.page.send("Network.enable");
+    await t.page.send("Network.setCacheDisabled", { cacheDisabled: true });
+  });
+  after(async () => t?.close());
+
+  const CODE = "1234567890";
+  const GOOGLE = { ...SESSION, user: { ...SESSION.user, app_metadata: { provider: "google", providers: ["google"] } } };
+  const h1 = () => t.text("h1");
+  const way = () => t.text(".site-header .way");
+  const sb = (name) => t.page.js(`window.__sb.calls.filter((c) => c[0] === ${JSON.stringify(name)}).length`);
+  const codeShown = () => t.page.until("document.querySelector('#signin-code')");
+
+  async function signedOut(address = "account", options = {}) {
+    await t.fresh({ width: 390, ...options });
+    await t.open(address);
+  }
+
+  async function signedIn({ session = GOOGLE, admit = null, sub = null, extra = {}, ...options } = {}) {
+    await t.fresh({ width: 390, session, ...options });
+    Object.assign(t.srv.state, { sub, extra });
+    if (admit) t.srv.state.fail["POST /auth/admit"] = admit;
+    await t.open("account");
+    assert.ok(await t.page.until("document.querySelector('[data-account-body]').checkVisibility()"), await t.text("main"));
+  }
+
+  async function codeStep() {
+    await signedOut();
+    await t.type("#signin-email", "name@example.com");
+    await t.click("[data-signin] button[type=submit]");
+    assert.ok(await codeShown(), await t.text("main"));
+    await t.page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+    await t.page.js("document.querySelector('#signin-code').focus()");
+  }
+
+  /** As a paste or an AutoFill suggestion arrives: everything at once. */
+  const insert = (text) => t.page.send("Input.insertText", { text });
+
+  test("Welcome back at /account, Create an account at /account#sign-up, and the link between them", async () => {
+    for (const [language, lang] of [["en-GB", "en"], ["es-ES", "es"]]) {
+      await signedOut("account", { language });
+      assert.equal(await h1(), word("welcome_title", {}, lang));
+      assert.equal(await way(), word("sign_up_link", {}, lang));
+      assert.equal(await t.visible("#signin-email"), true);
+      assert.equal(await t.visible("[data-cta-id=account-share_mac_link]"), false);
+      await t.click("[data-way=sign_up]");
+      assert.ok(await t.page.until(`document.querySelector('h1').textContent === ${JSON.stringify(word("sign_up_title", {}, lang))}`));
+      assert.equal(await t.page.js("location.hash"), "#sign-up");
+      assert.equal(await way(), word("log_in_link", {}, lang));
+      // A new person has Google only, and the Mac without an account.
+      assert.equal(await t.visible("#signin-email"), false);
+      assert.equal(await t.text("[data-action=sign_in_google]"), word("continue_google", {}, lang));
+      assert.equal(await t.text("[data-signin] .mac-link"), word("share_mac_link", {}, lang));
+      await t.click("[data-way=log_in]");
+      assert.ok(await t.page.until(`document.body.hasAttribute('data-billing-ready') && location.hash === '' && document.querySelector('h1')?.textContent === ${JSON.stringify(word("welcome_title", {}, lang))}`));
+    }
+    assert.deepEqual(t.calls(), []);
+  });
+
+  test("a computer downloads instead of sharing", async () => {
+    await signedOut("account#sign-up", { width: 1440 });
+    assert.equal(await t.visible("[data-cta-id=account-share_mac_link]"), false);
+    assert.equal(await t.page.js("document.querySelector('[data-cta-id=account-download]').getAttribute('href')"), "download");
+  });
+
+  test("a Google sign-in that fails on Create an account comes back to it", async () => {
+    await signedOut("account#sign-up");
+    await t.click("[data-action=sign_in_google]");
+    assert.ok(await t.page.until("window.__sb && window.__sb.calls.some((c) => c[0] === 'signInWithOAuth')"));
+    await t.open("account?error=access_denied");
+    assert.equal(await h1(), word("sign_up_title"));
+    await t.sees(word("err_sign_in_failed"));
+    // Once: the next failure, started elsewhere, lands on Welcome back.
+    await t.open("account?error=access_denied");
+    assert.equal(await h1(), word("welcome_title"));
+  });
+
+  test("the code: the address stays through Back and Change email, and a new code says so", async () => {
+    await codeStep();
+    assert.equal(await h1(), word("code_title"));
+    await t.sees("name@example.com");
+    assert.equal(await way(), word("back_link"));
+    await t.click("[data-way=back]");
+    assert.equal(await t.page.js("document.querySelector('#signin-email').value"), "name@example.com");
+    await t.click("[data-signin] button[type=submit]");
+    assert.ok(await codeShown());
+    await t.click("[data-cta-id=account-resend_code]");
+    await t.sees(word("sign_in_code_sent", { email: "name@example.com" }));
+    assert.equal(await sb("signInWithOtp"), 3);
+    await t.click("[data-cta-id=account-other_email]");
+    assert.equal(await h1(), word("welcome_title"));
+    assert.equal(await t.page.js("document.querySelector('#signin-email').value"), "name@example.com");
+  });
+
+  test("a code typed waits for Continue, and six of its ten digits send nothing", async () => {
+    await codeStep();
+    for (const digit of CODE.slice(0, 6)) await insert(digit);
+    assert.equal(await sb("verifyOtp"), 0);
+    for (const digit of CODE.slice(6)) await insert(digit);
+    await t.page.wait(200);
+    assert.equal(await sb("verifyOtp"), 0);
+    await t.click("[data-signin] button[type=submit]");
+    await t.sees("name@example.com", "[data-account-lead]");
+    assert.ok(await t.page.until("document.activeElement === document.querySelector('[data-account-heading]')"), "the heading");
+  });
+
+  test("a whole code pasted or filled in goes by itself, once", async () => {
+    await codeStep();
+    // as a mail shows it, with spaces
+    await insert("1234 567 890");
+    await t.sees("name@example.com", "[data-account-lead]");
+    assert.equal(await sb("verifyOtp"), 1);
+    assert.equal(await t.page.js("window.__sb.calls.find((c) => c[0] === 'verifyOtp')[1].token"), CODE);
+  });
+
+  test("a wrong code and a lost connection say different things, and the field keeps what was typed", async () => {
+    for (const [code, key] of [["1111111111", "err_code_wrong"], ["0000000000", "err_network"]]) {
+      await codeStep();
+      await insert(code);
+      await t.sees(word(key));
+      assert.equal(await t.page.js("document.querySelector('#signin-code').value"), code);
+    }
+  });
+
+  test("a code past its hour has expired, and Resend code takes Continue's place", async () => {
+    await codeStep();
+    await t.page.js("{ const real = Date.now; Date.now = () => real() + 3600001; }");
+    for (const digit of CODE) await insert(digit);
+    await t.click("[data-signin] button[type=submit]");
+    await t.sees(word("code_expired"));
+    assert.equal(await sb("verifyOtp"), 0, "not asked");
+    assert.equal(await t.visible("[data-cta-id=account-verify_code]"), false);
+    assert.equal(await t.text("[data-signin] .btn"), word("resend_code"));
+    await t.click("[data-cta-id=account-resend_code]");
+    assert.ok(await t.page.until("document.querySelector('[data-cta-id=account-verify_code]')"), "a new code");
+    assert.equal(await sb("signInWithOtp"), 2);
+  });
+
+  test("an admitted account: admission first, then billing, with what Free includes", async () => {
+    await signedIn();
+    await t.sees(word("inc_rewrites_value"));
+    assert.deepEqual(t.calls().map((c) => [c.method, c.route]), [["POST", "/auth/admit"], ["GET", "/billing/status"]]);
+    assert.equal(t.calls()[0].auth, "Bearer stub-token");
+    assert.equal(await h1(), word("account_title"));
+    assert.equal(await t.text("[data-account-lead]"), "name@example.com");
+    assert.equal(await t.text(".mac-how"), word("mac_sign_in_google"));
+    assert.equal(await way(), word("log_out"));
+    assert.equal(await t.visible("[data-billing-message]"), false);
+    await signedIn({ session: SESSION });
+    assert.equal(await t.text(".mac-how"), word("mac_sign_in_email", { email: "name@example.com" }));
+    await t.click("[data-way=log_out]");
+    assert.ok(await t.page.until("document.body.hasAttribute('data-billing-ready') && document.querySelector('[data-signin] h1')"));
+  });
+
+  /** What an account without admission must not show, and what stays for everybody. */
+  async function unadmitted(label) {
+    assert.equal(await h1(), word("account_title"), label);
+    assert.equal(await t.visible(".included"), false, label);
+    assert.equal(await t.visible(".mac-how"), false, label);
+    assert.equal(await t.visible("[data-cta-id=account-get_pro]"), false, label);
+    assert.equal(await t.visible("[data-cta-id=account-share_mac_link]"), true, label);
+    assert.equal(await t.visible("[data-action=portal]"), true, label);
+    assert.equal(await t.visible("[data-cta-id=account-withdraw]"), true, label);
+  }
+
+  test("an admission that gets no answer or fails says so, with no Free, sign-in line or Get Pro", async () => {
+    for (const [admit, key] of [["down", "err_network"], [{ status: 503, code: "unavailable" }, "err_fallback"],
+      [{ status: 500, code: "internal" }, "err_fallback"], [{ status: 404, code: "not_found" }, "err_fallback"]]) {
+      await signedIn({ admit });
+      await t.sees(word(key), "[data-billing-message]");
+      await unadmitted(JSON.stringify(admit));
+    }
+    // A plan that was bought or given stays.
+    await signedIn({ admit: "down", sub: PRO });
+    assert.equal(await t.text(".plan-name"), word("plan_pro"));
+    assert.equal(await t.visible("[data-action=portal]"), true);
+    await signedIn({ admit: "down", extra: { granted_plan_id: "pro" } });
+    await t.sees(word("account_given_pro"), "[data-plan-box]");
+  });
+
+  test("full or paused is said also when the billing status does not come", async () => {
+    for (const [admit, key] of [[{ status: 409, code: "beta_full" }, "signups_full"], [{ status: 403, code: "admission_paused" }, "signups_paused"]]) {
+      for (const status of ["down", { status: 500, code: "internal" }]) {
+        await t.fresh({ width: 390, session: GOOGLE });
+        t.srv.state.fail["POST /auth/admit"] = admit;
+        t.srv.state.fail["GET /billing/status"] = status;
+        await t.open("account");
+        await t.sees(word("account_load_failed"), "[data-plan-box]");
+        assert.equal(await h1(), word(key));
+        assert.equal(await t.text("[data-account-lead]"), word("mac_without_account"));
+        assert.equal(await t.visible(".mac-how"), false);
+        assert.equal(await t.visible("[data-cta-id=account-withdraw]"), true);
+      }
+    }
+    await t.fresh({ width: 390, session: GOOGLE });
+    t.srv.state.fail["POST /auth/admit"] = { status: 403, code: "beta_not_invited" };
+    t.srv.state.fail["GET /billing/status"] = "down";
+    await t.open("account");
+    await t.sees(word("account_load_failed"), "[data-plan-box]");
+    await t.sees(`${word("err_fallback")} support@ownflow.ai`, "[data-billing-message]");
+  });
+
+  /** Tab to "Skip to content" and press it, as a keyboard user does. */
+  async function skipToContent() {
+    await t.page.js("document.activeElement?.blur(); window.scrollTo(0, 0)");
+    await t.page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+    await t.tabTo(".skip");
+    await t.key("Enter");
+    assert.ok(await t.page.until("location.hash === '#content'"));
+    await t.page.wait(200);
+  }
+
+  test("Skip to content leaves the screen as it is, and Back from it too", async () => {
+    await signedOut("account#sign-up");
+    await skipToContent();
+    assert.equal(await h1(), word("sign_up_title"));
+    // Drawn again in the other language, it is still the same screen.
+    await t.click('[data-lang="es"]');
+    assert.ok(await t.page.until(`document.querySelector('h1').textContent === ${JSON.stringify(word("sign_up_title", {}, "es"))}`));
+    await t.page.js("history.back()");
+    assert.ok(await t.page.until("location.hash === '#sign-up'"));
+    assert.equal(await h1(), word("sign_up_title", {}, "es"));
+    await codeStep();
+    await skipToContent();
+    assert.equal(await h1(), word("code_title"));
+    assert.equal(await t.visible("#signin-code"), true);
+  });
+
+  test("a new code that cannot be sent says so, also after the old one expired", async () => {
+    for (const [error, key] of [["{ status: 429 }", "err_too_many_emails"], ['{ name: "AuthRetryableFetchError", status: 0 }', "err_network"]]) {
+      await codeStep();
+      await t.page.js("{ const real = Date.now; Date.now = () => real() + 3600001; }");
+      for (const digit of CODE) await insert(digit);
+      await t.click("[data-signin] button[type=submit]");
+      await t.sees(word("code_expired"));
+      await t.page.js(`window.__sb.otpError = ${error}`);
+      await t.click("[data-cta-id=account-resend_code]");
+      await t.sees(word(key), "#signin-error");
+      assert.equal(await t.text("[data-signin] .btn"), word("resend_code"));
+    }
+  });
+
+  test("the code screen names the address the code went to, whatever was typed meanwhile", async () => {
+    await signedOut();
+    await t.type("#signin-email", "name@example.com");
+    // Loads the library's stand-in, so that its answer can be held back.
+    await t.click("[data-signin] button[type=submit]");
+    assert.ok(await codeShown());
+    await t.click("[data-way=back]");
+    await t.page.js("window.__sb.otpDelay = 600");
+    await t.click("[data-signin] button[type=submit]");
+    await t.type("#signin-email", "other@example.com");
+    assert.ok(await codeShown());
+    assert.equal(await t.text("[data-signin] .lead strong"), "name@example.com");
+    await t.page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+    await t.page.js("document.querySelector('#signin-code').focus()");
+    await insert(CODE);
+    await t.sees("name@example.com", "[data-account-lead]");
+    assert.equal(await t.page.js("window.__sb.calls.find((c) => c[0] === 'verifyOtp')[1].email"), "name@example.com");
+  });
+
+  test("sign-ups full or paused: the sentence, the Mac without an account and billing, nothing to buy", async () => {
+    for (const [admit, key] of [[{ status: 409, code: "beta_full" }, "signups_full"], [{ status: 403, code: "admission_paused" }, "signups_paused"]]) {
+      for (const [language, lang] of [["en-GB", "en"], ["es-ES", "es"]]) {
+        await signedIn({ admit, language });
+        assert.equal(await h1(), word(key, {}, lang));
+        assert.equal(await t.text("[data-account-lead]"), word("mac_without_account", {}, lang));
+        assert.equal(await t.visible("[data-cta-id=account-share_mac_link]"), true);
+        assert.equal(await t.visible(".mac-how"), false);
+        assert.equal(await t.visible(".included"), false);
+        assert.equal(await t.visible("[data-cta-id=account-get_pro]"), false);
+        assert.equal(await t.visible("[data-action=portal]"), true);
+        assert.equal(await t.visible("[data-cta-id=account-withdraw]"), true);
+      }
+    }
+    // Somebody who bought keeps the account page, with the sentence above it.
+    await signedIn({ admit: { status: 409, code: "beta_full" }, sub: PRO });
+    assert.equal(await h1(), word("account_title"));
+    await t.sees(`${word("signups_full")} ${word("mac_without_account")}`, "[data-billing-message]");
+    assert.equal(await t.visible("[data-action=portal]"), true);
+  });
+
+  test("a disabled, an uninvited and an expired sign-in", async () => {
+    await signedIn({ admit: { status: 403, code: "account_disabled" } });
+    await t.sees(word("err_account_disabled"));
+    assert.equal(await t.visible("[data-mac]"), false);
+    await signedIn({ admit: { status: 403, code: "beta_not_invited" } });
+    await t.sees(`${word("err_fallback")} support@ownflow.ai`, "[data-billing-message]");
+    assert.equal(await t.visible("[data-mac]"), false);
+    assert.equal(await t.visible(".included"), false);
+    await t.fresh({ session: GOOGLE });
+    t.srv.state.fail["POST /auth/admit"] = { status: 401, code: "unauthorized" };
+    await t.open("account");
+    await t.sees(word("err_unauthorized"));
+    assert.equal(await h1(), word("welcome_title"));
+    assert.deepEqual(t.calls("/billing/status"), []);
+  });
+
+  /** Puts a stand-in share sheet and clipboard into the open page. */
+  const stubShare = (share, clipboard) =>
+    t.page.js(`Object.defineProperty(navigator, "share", { value: ${share}, configurable: true });
+      Object.defineProperty(navigator, "clipboard", { value: { writeText: ${clipboard} }, configurable: true }); window.__copied = null;`);
+  const COPIES = "async (text) => { window.__copied = text; }";
+  const SHARE = "[data-mac-share] [data-cta-id=account-share_mac_link]";
+
+  test("Share Mac link opens the share sheet, and copies the address without one", async () => {
+    await signedIn();
+    await stubShare("async (data) => { window.__shared = data; }", COPIES);
+    await t.click(SHARE);
+    assert.deepEqual(await t.page.js("window.__shared"), { url: "https://ownflow.ai/download" });
+    assert.equal(await t.page.js("window.__copied"), null);
+    // Closed by the person: nothing is copied behind their back.
+    await stubShare("async () => { throw new DOMException('closed', 'AbortError'); }", COPIES);
+    await t.click(SHARE);
+    await t.page.wait(200);
+    assert.equal(await t.page.js("window.__copied"), null);
+    assert.equal(await t.text(".mac-status"), "");
+    for (const share of ["undefined", "async () => { throw new DOMException('no', 'NotAllowedError'); }"]) {
+      await stubShare(share, COPIES);
+      await t.click(SHARE);
+      await t.sees(word("link_copied"), "[data-mac-share]");
+      assert.equal(await t.page.js("window.__copied"), "https://ownflow.ai/download");
+    }
+  });
+
+  test("with no clipboard either, the address is on the screen, marked", async () => {
+    await signedOut("account#sign-up");
+    await stubShare("undefined", "async () => { throw new Error('refused'); }");
+    await t.click("[data-signin] [data-cta-id=account-share_mac_link]");
+    await t.sees("ownflow.ai/download", "[data-signin] .mac-link");
+    assert.equal(await t.page.js("String(window.getSelection())"), "ownflow.ai/download");
+    assert.ok(!(await t.text("main")).includes(word("link_copied")));
+  });
+
+  test("inside another app's browser: the sentence instead of Google, and the rest stays", async () => {
+    const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
+    try {
+      for (const [userAgent, inside] of [
+        [`${IPHONE} Instagram 350.0.0`, true],
+        [`${IPHONE} [FBAN/FBIOS;FBAV/480.0]`, true],
+        [`${IPHONE} [LinkedInApp]`, true],
+        ["Mozilla/5.0 (Linux; Android 15; Pixel 9; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0 Mobile Safari/537.36", true],
+        [IPHONE, true],
+        [`${IPHONE} Safari/604.1`, false],
+        ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/140.0 Mobile/15E148 Safari/604.1", false],
+        ["Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36", false],
+      ]) {
+        await t.page.send("Emulation.setUserAgentOverride", { userAgent });
+        await signedOut("account#sign-up");
+        assert.equal(await t.visible("[data-action=sign_in_google]"), !inside, userAgent);
+        assert.equal((await t.text("main")).includes(word("in_app_browser")), inside, userAgent);
+        assert.equal(await t.visible("[data-cta-id=account-share_mac_link]"), true, userAgent);
+      }
+      await t.page.send("Emulation.setUserAgentOverride", { userAgent: `${IPHONE} Instagram 350.0.0` });
+      await signedOut();
+      assert.equal(await t.visible("#signin-email"), true, "the code still works there");
+    } finally {
+      await t.page.send("Emulation.setUserAgentOverride", { userAgent: agent });
+    }
+  });
+
+  /** The loading ring now: "absent" from the page, "gone" (not drawn), "waiting" (not shown yet) or "shown". */
+  const ringState = () =>
+    t.page.js(`(() => {
+      const ring = document.querySelector("[data-loading-ring]");
+      if (!ring) return "absent";
+      if (!ring.getClientRects().length) return "gone";
+      return getComputedStyle(ring).visibility === "visible" ? "shown" : "waiting";
+    })()`);
+  const busy = () => t.page.js("document.querySelector('main').getAttribute('aria-busy')");
+  /** Puts the ring's animations `ms` after their start, so that no test waits for a real second. */
+  async function ringAt(ms) {
+    await t.page.js(`document.querySelector("[data-loading-ring]")?.getAnimations().forEach((a) => { a.pause(); a.currentTime = ${ms}; })`);
+    return ringState();
+  }
+
+  /** /account with nothing drawn yet: a stored sign-in, and the library that reads it held back. */
+  async function stillLoading({ reduceMotion = false, ...options } = {}) {
+    await t.fresh({ width: 390, session: GOOGLE, ...options });
+    if (reduceMotion) await t.page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    t.srv.state.libraryDelay = 20000;
+    // Not t.open: it waits for the page's load, which waits for the library.
+    await t.page.send("Page.navigate", { url: `${t.base}/account` });
+    assert.ok(await t.page.until("location.pathname === '/account' && document.body?.hasAttribute('data-billing-ready')"), "billing.js runs");
+  }
+
+  test("while nothing is drawn, a ring stands between header and footer, shown only after one second", async () => {
+    for (const [width, language] of [[320, "en-GB"], [390, "es-ES"], [1440, "en-GB"]]) {
+      await stillLoading({ width, language });
+      assert.equal(await busy(), "true");
+      assert.equal(await ringAt(0), "waiting");
+      assert.equal(await ringAt(999), "waiting", "the usual load is over before this");
+      assert.equal(await ringAt(1000), "shown");
+      // The graphic alone: no words, nothing for VoiceOver, and the focus stays where it was.
+      assert.equal(await t.page.js("document.querySelector('main').innerText.trim()"), "");
+      assert.equal(await t.page.js("document.querySelector('[data-loading-ring]').getAttribute('aria-hidden')"), "true");
+      assert.equal(await t.page.js("document.activeElement === document.body"), true);
+      assert.equal(await t.page.js("!!document.querySelector('[role=status] [data-account-loading][hidden]')"), true, "a status box, silent");
+      const ring = await t.page.js(`(() => {
+        const node = document.querySelector("[data-loading-ring]");
+        const style = getComputedStyle(node);
+        const box = node.getBoundingClientRect();
+        const header = document.querySelector(".site-header").getBoundingClientRect();
+        const footer = document.querySelector(".site-footer").getBoundingClientRect();
+        return {
+          size: [node.offsetWidth, node.offsetHeight, style.borderRadius, style.borderTopWidth, style.borderLeftWidth],
+          arc: style.borderTopColor,
+          track: [style.borderRightColor, style.borderBottomColor, style.borderLeftColor],
+          off: [(box.left + box.right) / 2 - document.documentElement.clientWidth / 2, (box.top + box.bottom) / 2 - (header.bottom + footer.top) / 2],
+        };
+      })()`);
+      assert.deepEqual(ring.size, [28, 28, "50%", "3px", "3px"]);
+      assert.equal(ring.arc, "rgb(255, 255, 255)");
+      assert.deepEqual(ring.track, Array(3).fill("rgba(255, 255, 255, 0.25)"));
+      assert.ok(ring.off.every((px) => Math.abs(px) <= 1), `${width}: off centre by ${ring.off}`);
+      await t.fits(`the ring at ${width}`);
+    }
+  });
+
+  test("the ring turns once a second, and stands still with Reduce Motion", async () => {
+    const turns = () =>
+      t.page.js(`document.querySelector("[data-loading-ring]")?.getAnimations()
+        .map((a) => a.effect.getTiming()).filter((time) => time.iterations === Infinity).map((time) => [time.duration, time.easing])`);
+    await stillLoading();
+    assert.deepEqual(await turns(), [[1000, "linear"]]);
+    await stillLoading({ reduceMotion: true });
+    assert.deepEqual(await turns(), []);
+    assert.equal(await ringAt(999), "waiting");
+    assert.equal(await ringAt(1000), "shown");
+  });
+
+  /** What a screen reader is told: the words of every status on the page. */
+  const said = () =>
+    t.page.js("[...document.querySelectorAll('[role=status]')].filter((n) => n.checkVisibility()).map((n) => n.innerText).filter(Boolean)");
+  /** Waits for the result, then reads the ring, main's busy state and whether the loading words are still said. */
+  async function result() {
+    assert.ok(await t.page.until("!document.querySelector('main').hasAttribute('aria-busy')", 10000), await t.text("main"));
+    return [await ringState(), await busy(), await t.visible("[data-account-loading]")];
+  }
+  const OVER = ["gone", null, false];
+  const sectionOpen = () => t.page.until("document.querySelector('[data-way=log_out]').checkVisibility()", 10000);
+
+  test("signed out, the first screen takes the ring away and main is busy no longer", async () => {
+    await signedOut();
+    assert.deepEqual([await ringState(), await busy(), await said()], ["gone", null, []]);
+  });
+
+  test("signed in, the ring waits on through Loading your plan, and its second is not counted again", async () => {
+    await t.fresh({ width: 390, session: GOOGLE });
+    t.srv.state.libraryDelay = 2000;
+    t.srv.state.routeDelay = { "POST /auth/admit": 4000 };
+    await t.page.send("Page.navigate", { url: `${t.base}/account` });
+    assert.ok(await t.page.until("location.pathname === '/account' && document.body?.hasAttribute('data-billing-ready')"), "billing.js runs");
+    assert.deepEqual(await said(), [], "nothing to say before the sign-in is read");
+    // The animation that counts the second, from the start of the page.
+    await t.page.js("window.__show = document.querySelector('[data-loading-ring]').getAnimations().find((a) => a.animationName === 'loading-ring-show')");
+    assert.ok(await sectionOpen(), "the signed-in section");
+    assert.notEqual(await ringState(), "gone");
+    assert.equal(await busy(), "true");
+    assert.equal(await t.page.js("document.querySelector('[data-loading-ring]').getAnimations().includes(window.__show)"), true, "the same second");
+    // The words: said from outside the busy main, and not to be seen.
+    assert.deepEqual(await said(), [word("account_loading")]);
+    assert.equal(await t.page.js("!!document.querySelector('[data-account-loading]').closest('main')"), false);
+    assert.deepEqual(await t.page.js("(() => { const box = document.querySelector('[data-account-loading]').parentElement.getBoundingClientRect(); return [box.width, box.height]; })()"), [1, 1]);
+    assert.equal(await t.page.js("document.querySelector('main').innerText.trim()"), "");
+    assert.deepEqual(await result(), OVER);
+    assert.equal(await h1(), word("account_title"));
+  });
+
+  test("sign-ups full: admission alone shows nothing, so the ring waits for the billing status", async () => {
+    await t.fresh({ width: 390, session: GOOGLE });
+    t.srv.state.fail["POST /auth/admit"] = { status: 409, code: "beta_full" };
+    t.srv.state.routeDelay = { "GET /billing/status": 4000 };
+    await t.open("account");
+    for (let i = 0; i < 80 && !t.calls("/billing/status").length; i += 1) await t.page.wait(50);
+    assert.equal(t.calls("/billing/status").length, 1);
+    assert.notEqual(await ringState(), "gone");
+    assert.equal(await busy(), "true");
+    assert.deepEqual(await said(), [word("account_loading")]);
+    assert.deepEqual(await result(), OVER);
+    assert.equal(await h1(), word("signups_full"));
+  });
+
+  test("every admission outcome and error ends the wait: ring and busy go together", async () => {
+    for (const [name, fail] of [
+      ["no answer", { "POST /auth/admit": "down" }],
+      ["a server error", { "POST /auth/admit": { status: 500, code: "internal" } }],
+      ["disabled", { "POST /auth/admit": { status: 403, code: "account_disabled" } }],
+      ["not invited", { "POST /auth/admit": { status: 403, code: "beta_not_invited" } }],
+      ["an expired sign-in", { "POST /auth/admit": { status: 401, code: "unauthorized" } }],
+      ["no billing status", { "GET /billing/status": "down" }],
+      ["paused, no billing status", { "POST /auth/admit": { status: 403, code: "admission_paused" }, "GET /billing/status": "down" }],
+    ]) {
+      await t.fresh({ width: 390, session: GOOGLE });
+      Object.assign(t.srv.state.fail, fail);
+      await t.open("account");
+      assert.deepEqual(await result(), OVER, name);
+    }
+  });
+
+  test("a sign-in by code waits under the ring too, with a second of its own", async () => {
+    await codeStep();
+    t.srv.state.routeDelay = { "POST /auth/admit": 4000 };
+    await insert(CODE);
+    assert.ok(await sectionOpen(), "the signed-in section");
+    assert.equal(await busy(), "true");
+    assert.equal(await ringAt(999), "waiting");
+    assert.equal(await ringAt(1000), "shown");
+    assert.deepEqual(await said(), [word("account_loading")]);
+    assert.deepEqual(await result(), OVER);
+    assert.ok(await t.page.until("document.activeElement === document.querySelector('[data-account-heading]')"), "the heading");
+  });
+
+  test("a sign-in library that does not come ends the wait with its error", async () => {
+    await t.fresh({ width: 390, session: GOOGLE });
+    await t.page.send("Network.enable");
+    await t.page.send("Network.setBlockedURLs", { urls: ["*/sb/supabase.js"] });
+    try {
+      await t.open("account");
+      await t.sees(word("err_sign_in_unavailable"), "[data-billing-message]");
+      assert.deepEqual([await ringState(), await busy()], ["gone", null]);
+    } finally {
+      await t.page.send("Network.setBlockedURLs", { urls: [] });
+    }
+  });
+
+  test("billing.js that does not come ends the wait: no ring that turns for ever", async () => {
+    // Alone, and with the site's other script lost on the same dropped connection.
+    for (const urls of [["*/billing.js"], ["*/billing.js", "*/site.js"]]) {
+      await t.fresh({ width: 390, session: GOOGLE });
+      await t.page.send("Network.setBlockedURLs", { urls });
+      try {
+        await t.page.open(`${t.base}/account`);
+        assert.deepEqual([await ringState(), await busy()], ["gone", null], urls.join(" and "));
+      } finally {
+        await t.page.send("Network.setBlockedURLs", { urls: [] });
+      }
+    }
+  });
+
+  test("billing.js that throws before it draws anything ends the wait too", async () => {
+    for (const [where, sabotage] of [
+      // As the file is read: without URL, its own first `new URL` throws. In the middle of its start: on the language.
+      ["as it is read", "window.URL = undefined;"],
+      ["while it starts", "Object.defineProperty(Navigator.prototype, 'language', { get() { throw new Error('no language'); } });"],
+    ]) {
+      await t.fresh({ width: 390, session: GOOGLE });
+      const { identifier } = await t.page.send("Page.addScriptToEvaluateOnNewDocument", { source: sabotage });
+      try {
+        await t.page.open(`${t.base}/account`);
+        assert.ok(t.page.problems.some((p) => p.includes("/billing.js:")), `${where}: billing.js did throw`);
+        assert.equal(await t.visible("[data-account-signed-out], [data-account-signed-in]"), false, `${where}: nothing drawn`);
+        assert.deepEqual([await ringState(), await busy()], ["gone", null], where);
+      } finally {
+        await t.page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+      }
+    }
+  });
+
+  test("without JavaScript: the sentence, outside the busy main, and no ring", async () => {
+    await t.fresh({ width: 390 });
+    await t.page.send("Emulation.setScriptExecutionDisabled", { value: true });
+    try {
+      await t.page.open(`${t.base}/account`);
+      assert.equal(await ringState(), "gone");
+      assert.equal(await t.text("noscript p"), "This page needs JavaScript to sign in.");
+      assert.equal(await t.page.js("document.querySelector('main').innerText.trim()"), "", "nothing to read is marked busy");
+      // In the column, as before: centred, at most 320 px wide.
+      const [left, wide, align] = await t.page.js(`(() => { const p = document.querySelector("noscript p"); const box = p.getBoundingClientRect(); return [box.left, box.width, getComputedStyle(p).textAlign]; })()`);
+      assert.deepEqual([left, wide, align], [35, 320, "center"]);
+    } finally {
+      await t.page.send("Emulation.setScriptExecutionDisabled", { value: false });
+    }
+  });
+
+  test("ten digits fit at 320 px, and nothing sticks out on any screen", async () => {
+    for (const [language] of [["en-GB"], ["es-ES"]]) {
+      await t.fresh({ width: 320, language });
+      await t.open("account");
+      await t.fits(`log in ${language}`);
+      await t.type("#signin-email", "name@example.com");
+      await t.click("[data-signin] button[type=submit]");
+      assert.ok(await codeShown());
+      await t.type("#signin-code", CODE.slice(0, 9));
+      const [wide, room] = await t.page.js("[document.querySelector('#signin-code').scrollWidth, document.querySelector('#signin-code').clientWidth]");
+      assert.ok(wide <= room, `the code: ${wide} > ${room}`);
+      await t.fits(`code ${language}`);
+      for (const sub of [null, PRO]) {
+        await signedIn({ width: 320, language, sub });
+        await t.fits(`account ${language}`);
+      }
+    }
+    assert.deepEqual(t.page.problems, []);
   });
 });

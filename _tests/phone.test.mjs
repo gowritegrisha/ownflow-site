@@ -49,7 +49,21 @@ describe("on a phone", { skip }, () => {
 
   const done = { account: "account", "billing/done": "billing_done" };
 
-  for (const [name, id] of Object.entries(done)) {
+  test("/account in Spanish: the header link, the footer and the terms link", async () => {
+    await phone(t, { language: "es-ES" });
+    await t.open("account");
+    const say = (slot) => t.text(`[data-cta-id=account-${slot}]`);
+    for (const [slot, expected] of [["header_sign_up", "Regístrate"], ["footer_support", "Soporte"], ["footer_privacy", "Privacidad"],
+      ["footer_terms", "Condiciones"], ["footer_legal", "Aviso legal"], ["footer_withdraw", "Desistir del contrato aquí"]]) {
+      assert.equal(await say(slot), expected, slot);
+    }
+    const terms = await t.page.js(`(() => { const a = document.querySelector("[data-cta-id=account-footer_terms]"); return [new URL(a.href).pathname, new URL(a.href).hash]; })()`);
+    assert.deepEqual(terms, ["/terms", "#es"]);
+    await t.fits("account");
+  });
+
+  // /account has its own screens (above); the site's header and signed-in line stay on /billing/done.
+  for (const [name, id] of [["billing/done", "billing_done"]]) {
     test(`/${name} in Spanish: the header button, the footer and the terms link`, async () => {
       await phone(t, { session: SESSION, language: "es-ES" });
       await t.open(name);
@@ -79,13 +93,6 @@ describe("on a phone", { skip }, () => {
     });
   }
 
-  test("/account: the plan heading stands 20 px under the signed-in line", async () => {
-    await phone(t, { session: SESSION });
-    await t.open("account");
-    await t.sees(word("account_plan_heading"));
-    await t.page.until(`document.querySelector("[data-billing-who] .who-links")`);
-    assert.equal(await t.page.js(`getComputedStyle(document.querySelector("[data-billing-who] + h2")).marginTop`), "20px");
-  });
 
   test("/account: the Manage billing sentence comes and goes with the button", async () => {
     const sentence = "[data-portal-line]";
@@ -98,7 +105,8 @@ describe("on a phone", { skip }, () => {
     await phone(t, { session: SESSION });
     t.srv.state.delay = 2000;
     await t.open("account");
-    await t.sees(word("account_loading"));
+    // Said, not shown: the words stand outside main.
+    await t.sees(word("account_loading"), "body");
     assert.equal(await t.visible(sentence), false, "loading");
 
     await phone(t, { session: SESSION });

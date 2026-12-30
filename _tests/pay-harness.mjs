@@ -2,7 +2,7 @@
 // fake supabase-js, a pretend billing server and headless Chrome.
 //
 // The pretend server follows the voice-app api's /v1/billing routes (terms,
-// checkout, portal, status, withdraw, withdraw_form). The fields it adds to the
+// checkout, portal, status, withdraw, withdraw_form) and /v1/auth/admit. The fields it adds to the
 // status answer (prices, price, refund_until, withdrawal) are what the site
 // reads and the server does not send yet; without prices nothing is sold.
 
@@ -57,10 +57,18 @@ window.supabase = {
         async signInWithOAuth(args) { window.__sb.calls.push(["signInWithOAuth", args]); return { data: {}, error: null }; },
         async signInWithOtp(args) {
           window.__sb.calls.push(["signInWithOtp", args]);
-          return { data: {}, error: args.email.startsWith("limit@") ? { status: 429 } : null };
+          // A test may hold the answer back, or make this request fail.
+          if (window.__sb.otpDelay) await new Promise((done) => setTimeout(done, window.__sb.otpDelay));
+          if (window.__sb.otpError) return { data: {}, error: window.__sb.otpError };
+          if (args.email.startsWith("limit@")) return { data: {}, error: { status: 429 } };
+          // "stranger@" has no account. Asked to create none, Supabase Auth refuses it and sends nothing.
+          const refused = args.email.startsWith("stranger@") && args.options.shouldCreateUser === false;
+          return { data: {}, error: refused ? { status: 422, code: "otp_disabled" } : null };
         },
         async verifyOtp(args) {
           window.__sb.calls.push(["verifyOtp", args]);
+          // "0000000000" stands for a connection that drops, as supabase-js reports one.
+          if (args.token === "0000000000") return { data: {}, error: { name: "AuthRetryableFetchError", status: 0 } };
           if (args.token !== "${CODE}") return { data: {}, error: { status: 403 } };
           signIn(args.email);
           return { data: {}, error: null };
@@ -80,9 +88,10 @@ window.supabase = {
 
 // Answers at once, a new answer for every widget.
 const FAKE_TURNSTILE = `
-window.__ts = { rendered: [], removed: [] };
+window.__ts = { rendered: [], removed: [], options: [] };
 window.turnstile = {
   render(node, options) {
+    window.__ts.options.push(options);
     const id = window.__ts.rendered.push(options.sitekey);
     setTimeout(() => options.callback("captcha-answer-" + id), 50);
     return id;
@@ -116,7 +125,10 @@ export const switches = (salesOpen, maxOpen) => [
   [/max_open: (?:false|true),/g, `max_open: ${maxOpen},`],
 ];
 
-function copySite(dest, port, salesOpen, words, banner, captcha, maxOpen) {
+/** Sets the switch for new accounts by emailed code, whichever way the repository has it. */
+const codeSignUp = (code, open) => code.replace(/code_sign_up_open: (?:false|true),/, `code_sign_up_open: ${open},`);
+
+function copySite(dest, port, salesOpen, words, banner, captcha, maxOpen, codeSignUpOpen) {
   fs.cpSync(SITE, dest, {
     recursive: true,
     filter: (src) => {
@@ -141,7 +153,7 @@ function copySite(dest, port, salesOpen, words, banner, captcha, maxOpen) {
     [/turnstile_site_key: "",/g, `turnstile_site_key: "${captcha ? "test-site-key" : ""}",`],
     [/turnstile_src: "[^"]*",/g, `turnstile_src: "http://127.0.0.1:${port}/ts/api.js",`],
   ];
-  fs.writeFileSync(file, swapped(fs.readFileSync(file, "utf8"), swaps));
+  fs.writeFileSync(file, codeSignUp(swapped(fs.readFileSync(file, "utf8"), swaps), codeSignUpOpen));
   if (words) {
     for (const lang of ["en", "es"]) fs.writeFileSync(path.join(dest, `billing/words.${lang}.json`), JSON.stringify(words(lang, WORDS[lang])));
   }
@@ -159,6 +171,8 @@ function freshState() {
     /** "METHOD /route" → { status, code, message } or "down". */
     fail: {},
     delay: 0,
+    /** "METHOD /route" → ms, for a route that is late on its own. */
+    routeDelay: {},
     /** How late the sign-in library comes. */
     libraryDelay: 0,
     withdrawals: new Set(),
@@ -178,6 +192,8 @@ function answer(state, method, route, auth, body) {
   if (!open && auth !== "Bearer stub-token") return error(401, "unauthorized");
   const ok = (value) => ({ status: 200, body: value });
   switch (`${method} ${route}`) {
+    case "POST /auth/admit":
+      return ok({ user_id: "u1", cohort: "beta", membership: "active" });
     case "GET /billing/status":
       return ok({
         subscription: state.sub,
@@ -227,7 +243,7 @@ function answer(state, method, route, auth, body) {
  * `banner` leaves the analytics question on, under a key of no project: nothing
  * loads unless a test presses "Allow", and what it then sends stays here.
  */
-export async function setup({ salesOpen = true, words = null, banner = false, captcha = false, maxOpen = false } = {}) {
+export async function setup({ salesOpen = true, words = null, banner = false, captcha = false, maxOpen = false, codeSignUpOpen = false } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ownflow-pay-site-"));
   const srv = { log: [], state: freshState() };
   const server = http.createServer((req, res) => {
@@ -261,7 +277,8 @@ export async function setup({ salesOpen = true, words = null, banner = false, ca
           return;
         }
         const out = answer(srv.state, req.method, route, auth, body);
-        setTimeout(() => res.writeHead(out.status, { "content-type": "application/json" }).end(JSON.stringify(out.body)), srv.state.delay);
+        const late = srv.state.routeDelay[`${req.method} ${route}`] ?? srv.state.delay;
+        setTimeout(() => res.writeHead(out.status, { "content-type": "application/json" }).end(JSON.stringify(out.body)), late);
         return;
       }
       let file = path.join(root, decodeURIComponent(url.pathname).replace(/^\/+/, "") || "index.html");
@@ -277,7 +294,7 @@ export async function setup({ salesOpen = true, words = null, banner = false, ca
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = server.address().port;
-  copySite(root, port, salesOpen, words, banner, captcha, maxOpen);
+  copySite(root, port, salesOpen, words, banner, captcha, maxOpen, codeSignUpOpen);
   const base = `http://127.0.0.1:${port}`;
   const chrome = await launchChrome("ownflow-pay-chrome-");
   const page = chrome.page;
