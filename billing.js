@@ -404,7 +404,7 @@
     if (!loaded[which]) {
       try {
         // account.html's number for this script: a browser may hold an older word file, without this script's words.
-        const response = await fetch(siteRoot() + "billing/words." + which + ".json?v=4", { credentials: "omit" });
+        const response = await fetch(siteRoot() + "billing/words." + which + ".json?v=4", { credentials: "omit", cache: "no-cache" });
         if (!response.ok) return null;
         loaded[which] = await response.json();
       } catch (e) {
@@ -834,7 +834,7 @@
         const result = await client.auth.signInWithOtp({ email: email, options: options });
         if (result.error) {
           // otp_disabled is Supabase's answer for an address with no account when it may create none.
-          if (result.error.code === "otp_disabled") fail("err_no_account");
+          if (result.error.code === "otp_disabled") fail(config.providers_open ? "err_no_account_providers" : "err_no_account");
           else fail(errorKey(result.error, "err_sign_in_failed"));
           return;
         }

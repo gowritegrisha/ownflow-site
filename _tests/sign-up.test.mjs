@@ -426,7 +426,11 @@ describe("Apple and GitHub available before email registration", { skip }, () =>
       assert.ok(await t.page.until("location.pathname === '/account' && document.querySelector('.relay')"));
       await t.type("#signin-email", "stranger@example.com");
       await t.click(SEND);
-      await t.sees(NO_ACCOUNT.en);
+      await t.sees("If you don’t have an Ownflow account yet, sign up with Google, Apple or GitHub.", "#signin-error");
+      await t.click("[data-action=language][data-lang=es]");
+      await t.sees("Si aún no tienes una cuenta de Ownflow, regístrate con Google, Apple o GitHub.", "#signin-error");
+      await t.click("[data-action=language][data-lang=en]");
+      assert.ok(await t.page.until("document.documentElement.lang === 'en'"));
       assert.deepEqual(await asked(t), [false]);
       assert.equal(await t.visible("#signin-code"), false);
       await t.click("[data-way=sign_up]");
