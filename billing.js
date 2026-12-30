@@ -1416,9 +1416,12 @@
       const google = [meta.provider].concat(meta.providers || []).indexOf("google") >= 0;
       const named = { email: emailOf(state.session) };
       const provider = config.code_sign_up_open ? method || meta.provider : google ? "google" : "email";
-      const route = ["apple", "github", "google"].includes(provider) ? provider : "email";
-      fill("[data-mac-how]", t("mac_sign_in_" + route, named));
-      fill("[data-mac-in-app]", t("mac_in_app_" + route, named));
+      const [how, inApp] = provider === "apple" ? [t("mac_sign_in_apple"), t("mac_in_app_apple")]
+        : provider === "github" ? [t("mac_sign_in_github"), t("mac_in_app_github")]
+        : provider === "google" ? [t("mac_sign_in_google"), t("mac_in_app_google")]
+        : [t("mac_sign_in_email", named), t("mac_in_app_email", named)];
+      fill("[data-mac-how]", how);
+      fill("[data-mac-in-app]", inApp);
       all("[data-mac-how], [data-mac-in-app]").forEach((node) => show(node, !declined && member()));
       drawTestflight();
       if (copyNote) copyNote.textContent = state.copied ? t("link_copied") : "";
