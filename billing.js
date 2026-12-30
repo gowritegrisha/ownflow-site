@@ -861,12 +861,28 @@
     function readCode(text, length) {
       // Convert Arabic-Indic, Eastern Arabic-Indic and full-width digits before counting.
       text = text.replace(/[٠-٩۰-۹０-９]/g, (digit) => String(digit.charCodeAt(0) % 16));
-      for (const [group] of text.matchAll(/\d(?:[ .-]?\d)*/g)) {
-        const digits = group.replace(/\D/g, "");
-        if (digits.length === length) return digits;
+      // Keep timestamps and labeled order numbers separate from nearby digits.
+      text = text.replace(/\b(?:order|pedido) *[:#]? *\d+|\b\d+(?:[.:]\d+)+/gi, "|");
+      let candidate = "";
+      const compact = text.replace(/ /g, "").replace(/\r\n/g, "\n");
+      for (const [group] of compact.matchAll(/\d(?:[-\n]?\d)*/g)) {
+        // A complete line stands alone. Join consecutive short lines only as a whole.
+        let wrapped = "";
+        for (const line of [...group.split("\n"), ""]) {
+          const digits = line.replace(/\D/g, "");
+          if (digits && digits.length < length) {
+            wrapped += digits;
+            continue;
+          }
+          for (const code of [wrapped, digits]) {
+            if (code.length !== length) continue;
+            if (candidate) return "";
+            candidate = code;
+          }
+          wrapped = "";
+        }
       }
-      const digits = text.replace(/\D/g, "");
-      return digits.length === length ? digits : "";
+      return candidate;
     }
 
     function bindCode(input, send) {
@@ -880,14 +896,19 @@
       input.addEventListener("paste", (event) => {
         if (!event.clipboardData) return;
         const code = readCode(event.clipboardData.getData("text/plain"), config.code_length);
-        // Leave partial text to the browser so it respects the caret and selection.
-        if (!code) return;
+        // An invalid or ambiguous paste must not replace the typed digits.
         event.preventDefault();
-        fill(code);
+        if (code) fill(code);
       });
       input.addEventListener("input", (event) => {
+        if (event.inputType === "insertFromPaste") {
+          const code = readCode(event.data ?? input.value, config.code_length);
+          input.value = state.code;
+          fill(code);
+          return;
+        }
         // A keyboard suggestion may replace even a nearly complete code.
-        const replacement = event.inputType === "insertReplacementText" || event.inputType === "insertFromPaste";
+        const replacement = event.inputType === "insertReplacementText";
         // Account also accepts a value-only fill. Billing cards wait for browser input
         // before submitting a programmatically populated field.
         const bulk = (event.data || "").length > 1 || input.value.length > previousLength + 1;
