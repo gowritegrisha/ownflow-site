@@ -8,7 +8,7 @@
 // them is not a pass. The pages run against the pretend server of
 // pay-harness.mjs; nothing leaves this machine.
 
-import { after, before, describe, test } from "node:test";
+import { after, afterEach, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -590,6 +590,11 @@ describe("/account as drawn", { skip }, () => {
   });
   after(async () => t?.close());
 
+  // The address and Copy Mac link go to a phone or tablet. A narrow window on a computer is still a computer.
+  const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
+  const onIPhone = () => t.page.send("Emulation.setUserAgentOverride", { userAgent: IPHONE });
+  afterEach(() => t.page.send("Emulation.setUserAgentOverride", { userAgent: agent }));
+
   const CODE = "1234567890";
   const GOOGLE = { ...SESSION, user: { ...SESSION.user, app_metadata: { provider: "google", providers: ["google"] } } };
   const h1 = () => t.text("h1");
@@ -677,29 +682,30 @@ describe("/account as drawn", { skip }, () => {
     assert.equal(await t.page.js("document.querySelector('.help')"), null);
   });
 
-  test("Your account: a computer gets the download and the way in, a phone the address and Copy Mac link", async () => {
-    for (const [width, computer] of [[1440, true], [601, true], [600, false], [390, false]]) {
-      await signedIn({ width });
-      assert.equal(await t.visible("[data-cta-id=account-download]"), computer, `${width}`);
-      assert.equal(await t.visible(".mac-route"), !computer, `${width}`);
-      if (computer) {
-        assert.equal(await t.page.js("document.querySelector('[data-cta-id=account-download]').getAttribute('href')"), "download");
-        assert.equal(await t.text("[data-mac-in-app]"), word("mac_in_app_google"));
-      } else {
-        assert.deepEqual((await t.text(".mac-route")).split("\n").filter(Boolean), [word("mac_open"), "ownflow.ai/download", word("mac_sign_in_google"), word("copy_mac_link")]);
-      }
-    }
-    // A phone or tablet held sideways is wider than 600 px and installs no Mac app either.
+  test("Your account: a Mac gets the download at any width, a phone or tablet the address and Copy Mac link", async () => {
+    const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
     const DEVICES = [
-      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
+      IPHONE,
       "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36",
     ];
     try {
+      // Width changes the layout, never the way to install.
+      await t.page.send("Emulation.setUserAgentOverride", { userAgent: MAC });
+      for (const width of [1440, 600, 390, 320]) {
+        await signedIn({ width });
+        assert.equal(await t.visible("[data-cta-id=account-download]"), true, `Mac ${width}`);
+        assert.equal(await t.visible(".mac-route"), false, `Mac ${width}`);
+        assert.equal(await t.page.js("document.querySelector('[data-cta-id=account-download]').getAttribute('href')"), "download");
+        assert.equal(await t.text("[data-mac-in-app]"), word("mac_in_app_google"));
+      }
+      // Upright and sideways.
       for (const userAgent of DEVICES) {
         await t.page.send("Emulation.setUserAgentOverride", { userAgent });
-        await signedIn({ width: 844, height: 390 });
-        assert.equal(await t.visible("[data-cta-id=account-download]"), false, userAgent);
-        assert.equal(await t.visible("[data-cta-id=account-copy_mac_link]"), true, userAgent);
+        for (const size of [{ width: 390 }, { width: 844, height: 390 }]) {
+          await signedIn(size);
+          assert.equal(await t.visible("[data-cta-id=account-download]"), false, `${size.width}: ${userAgent}`);
+          assert.deepEqual((await t.text(".mac-route")).split("\n").filter(Boolean), [word("mac_open"), "ownflow.ai/download", word("mac_sign_in_google"), word("copy_mac_link")], `${size.width}: ${userAgent}`);
+        }
       }
       // An iPad calls itself a Mac and has a touch screen.
       await t.page.send("Emulation.setUserAgentOverride", { userAgent: agent });
@@ -816,6 +822,7 @@ describe("/account as drawn", { skip }, () => {
   });
 
   test("an admitted account: admission first, then billing, with what Free includes", async () => {
+    await onIPhone();
     await signedIn();
     await t.sees(word("inc_rewrites_value"));
     assert.deepEqual(t.calls().map((c) => [c.method, c.route]), [["POST", "/auth/admit"], ["GET", "/billing/status"]]);
@@ -845,6 +852,7 @@ describe("/account as drawn", { skip }, () => {
   }
 
   test("an admission that gets no answer or fails says so, with no Free, sign-in line or Get Pro", async () => {
+    await onIPhone();
     for (const [admit, key] of [["down", "err_network"], [{ status: 503, code: "unavailable" }, "err_fallback"],
       [{ status: 500, code: "internal" }, "err_fallback"], [{ status: 404, code: "not_found" }, "err_fallback"]]) {
       await signedIn({ admit });
@@ -941,6 +949,7 @@ describe("/account as drawn", { skip }, () => {
   });
 
   test("sign-ups full or paused: the sentence, the Mac without an account and billing, nothing to buy", async () => {
+    await onIPhone();
     for (const [admit, key] of [[{ status: 409, code: "beta_full" }, "signups_full"], [{ status: 403, code: "admission_paused" }, "signups_paused"]]) {
       for (const [language, lang] of [["en-GB", "en"], ["es-ES", "es"]]) {
         await signedIn({ admit, language });
@@ -985,6 +994,7 @@ describe("/account as drawn", { skip }, () => {
   const COPY = "[data-cta-id=account-copy_mac_link]";
 
   test("Copy Mac link copies the address and says so, with no share sheet", async () => {
+    await onIPhone();
     await signedIn();
     await stubClipboard("async (text) => { window.__copied = text; }");
     await t.click(COPY);
@@ -998,6 +1008,7 @@ describe("/account as drawn", { skip }, () => {
   });
 
   test("with no clipboard, the address is on the screen, marked", async () => {
+    await onIPhone();
     await signedIn();
     await stubClipboard("async () => { throw new Error('refused'); }");
     await t.click(COPY);
