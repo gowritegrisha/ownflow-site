@@ -14,7 +14,8 @@
  *   "Allow". "Don't allow" is remembered and nothing loads.
  *   On the home and pricing pages a first visit's banner waits, in the page but
  *   invisible, until the section it must not cover is above the screen: the
- *   five jobs (#jobs) on the home page, the plans (#plans) on the pricing page.
+ *   two stories (#jobs) on the home page, at 600 px and below the keyboard
+ *   section after them (#iphone), the plans (#plans) on the pricing page.
  *   Tab or a screen reader reaches it at once, and it shows when it takes focus.
  *   On the pages of a purchase (data-billing-page, pricing apart) the banner
  *   does not float: it stands in the page after the content and before the
@@ -829,17 +830,22 @@
     if (banner) banner.classList.remove("analytics-banner-wait");
   }
 
-  // A first visit's banner shows only while this section of the page is above the screen: the five jobs on the home page,
+  // A first visit's banner shows only while this section of the page is above the screen: the two stories on the home page,
   // the plans and their prices on the pricing page. So it covers neither that section nor what stands over it, also for a
   // visitor who scrolls back up. A page opened at an anchor below the section asks at once. Nothing is counted or stored
   // while it waits, as before.
   const BANNER_WAITS_FOR = { home: "jobs", pricing: "plans" };
+  // At 600 px and below the home page's keyboard demo follows the stories, and the banner would lie over its keys.
+  const PHONE_BANNER_WAITS_FOR = { home: "iphone" };
 
   function waitForSection() {
-    const section = document.getElementById(BANNER_WAITS_FOR[pageName()]);
-    if (!section) return;
+    const name = pageName();
+    const phone = window.matchMedia("(max-width: 600px)");
+    // asked again each time: a turned phone has another width
+    const section = () => document.getElementById((phone.matches && PHONE_BANNER_WAITS_FOR[name]) || BANNER_WAITS_FOR[name]);
+    if (!section()) return;
     sectionWatch = () => {
-      if (banner) banner.classList.toggle("analytics-banner-wait", section.getBoundingClientRect().bottom > 1);
+      if (banner) banner.classList.toggle("analytics-banner-wait", section().getBoundingClientRect().bottom > 1);
     };
     window.addEventListener("scroll", sectionWatch, { passive: true });
     window.addEventListener("resize", sectionWatch);
