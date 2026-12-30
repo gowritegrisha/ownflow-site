@@ -54,8 +54,7 @@
     // Max, on top of sales_open. The server has its own switch for it too.
     max_open: true,
     // New accounts by emailed code and more providers on /account. Keep off until a released Mac app
-    // accepts all four methods and reaches the same account with each. First close the duplicate-account
-    // risk on /buy and /withdraw for signed-out Apple users with hidden addresses (see README).
+    // accepts all four methods and reaches the same account with each.
     code_sign_up_open: false,
     // "Try it on this iPhone" on "Your account": the public TestFlight link, and its switch. Open it only while the
     // beta takes new people and the link works.
@@ -146,6 +145,7 @@
   const CURRENCY_KEY = "ownflow_currency";
   const LANG_KEY = "ownflow_lang";
   const DONE_SENT_KEY = "ownflow_checkout_done";
+  const BUY_EXPIRED_KEY = "ownflow_buy_expired";
   const BUY_PLAN_KEY = "ownflow_buy_plan";
   const PLANS_HEADERS = { "x-ownflow-plans": "max" };
   const REQUEST_TIMEOUT_MS = 20000;
@@ -172,6 +172,7 @@
     const out = {
       code: url.searchParams.get("code"),
       error: url.searchParams.get("error_description") || url.searchParams.get("error"),
+      from: url.searchParams.get("from"),
       plan: url.searchParams.get("plan"),
       currency: url.searchParams.get("currency"),
     };
@@ -402,7 +403,7 @@
     if (!loaded[which]) {
       try {
         // account.html's number for this script: a browser may hold an older word file, without this script's words.
-        const response = await fetch(siteRoot() + "billing/words." + which + ".json?v=3", { credentials: "omit" });
+        const response = await fetch(siteRoot() + "billing/words." + which + ".json?v=4", { credentials: "omit" });
         if (!response.ok) return null;
         loaded[which] = await response.json();
       } catch (e) {
@@ -825,7 +826,7 @@
       if (again) say(null);
       try {
         const client = await loadClient();
-        const options = { emailRedirectTo: returnUrl(), shouldCreateUser: config.code_sign_up_open };
+        const options = { emailRedirectTo: returnUrl(), shouldCreateUser: page === "account" && config.code_sign_up_open };
         // Here too, after the wait: for a field never focused, and for a form drawn again while the library loaded.
         startCheck();
         if (captcha) options.captchaToken = await captcha.token();
@@ -842,6 +843,7 @@
         state.error = "";
         state.code = "";
         state.sentAt = Date.now();
+        if (drawn && config.code_sign_up_open) drawn.codeSent(state.sentAt);
         clearTimeout(expiry);
         // The page says so by itself when the code runs out while it is open.
         if (drawn) expiry = setTimeout(expireCode, config.code_ttl_ms);
@@ -1007,7 +1009,7 @@
     /** One line under the form, to the other screen. */
     function otherWay(creating) {
       const link = el("a", {
-        href: creating ? "account" : "#sign-up",
+        href: creating ? drawn.loginHref : "#sign-up",
         "data-way": creating ? "log_in" : "sign_up",
         "data-cta-id": ctaId(creating ? "form_log_in" : "form_sign_up"),
         text: t(creating ? "log_in_action" : "sign_up_action"),
@@ -1271,6 +1273,34 @@
   function accountPage() {
     // The primary linked identity can differ from the method just used.
     const pendingKey = "ownflow_pending_provider";
+    // Providers return in the same tab. The email button can open a different one.
+    // Only the fixed paths below may be used, even if storage has been edited.
+    const returnKey = "ownflow_billing_return";
+    const emailKey = "ownflow_email_return";
+    // An empty src tells buySource the original link is unknown. Replacing this
+    // entry can otherwise make an unrelated pricing page look like the source.
+    const destinations = new Map([["pro", "buy?src="], ["max", "buy?plan=max&src="], ["withdraw", "withdraw"]]);
+    let choice = null;
+    let emailRecord = null;
+    let buyExpired = false;
+    if (config.code_sign_up_open) {
+      document.body.setAttribute("data-billing-return", "");
+      buyExpired = storageGet(window.sessionStorage, BUY_EXPIRED_KEY) === landing.from && !!landing.from;
+      storageSet(window.sessionStorage, BUY_EXPIRED_KEY, null);
+      const provider = storageGet(window.sessionStorage, pendingKey);
+      let from = landing.code || landing.error ? storageGet(window.sessionStorage, returnKey) : landing.from;
+      storageSet(window.sessionStorage, returnKey, null);
+      if ((landing.code || landing.error) && !from && !provider) {
+        const record = storageGet(window.localStorage, emailKey);
+        storageSet(window.localStorage, emailKey, null);
+        const match = /^(\d+)\|([a-z]+)$/.exec(record || "");
+        if (match) {
+          const age = Date.now() - Number(match[1]);
+          if (age >= 0 && age < config.code_ttl_ms) from = match[2];
+        }
+      }
+      if (destinations.has(from)) choice = from;
+    }
     const methodKey = "ownflow_account_method";
     let method = "";
     function rememberMethod(session, provider) {
@@ -1635,7 +1665,12 @@
       }
     }
 
-    async function signedIn(session) {
+    async function signedIn(session, fresh) {
+      // Back to an old sign-in screen with a stored session must not restart checkout.
+      if (session && fresh && choice) {
+        window.location.replace(destinations.get(choice));
+        return;
+      }
       state.session = session;
       state.admission = null;
       state.status = null;
@@ -1653,17 +1688,30 @@
 
     // A typed code signs in without a new page, so the heading takes the focus, as after a load.
     async function signedInByCode(session) {
+      if (emailRecord && storageGet(window.localStorage, emailKey) === emailRecord) {
+        storageSet(window.localStorage, emailKey, null);
+      }
       rememberMethod(session, "email");
-      await signedIn(session);
+      await signedIn(session, true);
       focusOn(one("[data-account-heading]"));
     }
 
     const panel = signInPanel(one("[data-signin]"), signedInByCode, {
       active: () => state.session === false,
       creating: creating,
+      loginHref: choice ? "#" : "account",
+      codeSent: (sentAt) => {
+        storageSet(window.sessionStorage, pendingKey, null);
+        storageSet(window.sessionStorage, returnKey, null);
+        emailRecord = sentAt + "|" + (choice || "none");
+        storageSet(window.localStorage, emailKey, emailRecord);
+      },
       leaving: (provider) => {
         storageSet(window.sessionStorage, SIGN_UP_KEY, creating() ? "1" : null);
-        if (config.code_sign_up_open) storageSet(window.sessionStorage, pendingKey, provider);
+        if (config.code_sign_up_open) {
+          storageSet(window.sessionStorage, pendingKey, provider);
+          storageSet(window.sessionStorage, returnKey, choice);
+        }
       },
     });
     renderers.push(draw);
@@ -1701,18 +1749,29 @@
       const back = landing.code || landing.error;
       const session = await startingSession();
       if (!session) {
+        if (back && choice) {
+          window.history.replaceState(window.history.state, "", window.location.pathname + "?from=" + choice + window.location.hash);
+        }
         if (back && storageGet(window.sessionStorage, SIGN_UP_KEY)) {
           window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search + "#sign-up");
           signingUp = true;
         }
         signedOut();
+        if (buyExpired && !back) sayKey("err_unauthorized", "error");
       }
       storageSet(window.sessionStorage, SIGN_UP_KEY, null);
       if (config.code_sign_up_open) {
         rememberMethod(session, landing.code && storageGet(window.sessionStorage, pendingKey));
         storageSet(window.sessionStorage, pendingKey, null);
       }
-      if (session) await signedIn(session);
+      // Back with an existing session ends the return trip, including across log-out.
+      if (session && !back && choice) {
+        choice = null;
+        const url = new URL(window.location.href);
+        url.searchParams.delete("from");
+        window.history.replaceState(window.history.state, "", url.href);
+      }
+      if (session) await signedIn(session, !!landing.code);
     };
   }
 
@@ -1959,7 +2018,13 @@
       if (box.checked) boxMissing(false);
     }
 
-    function view(name) {
+    function view(name, expired = false) {
+      if (name === "signed_out" && config.code_sign_up_open) {
+        const plan = maxAsked ? "max" : "pro";
+        storageSet(window.sessionStorage, BUY_EXPIRED_KEY, expired ? plan : null);
+        window.location.replace("account?from=" + plan);
+        return;
+      }
       state.view = name;
       draw();
     }
@@ -1974,7 +2039,7 @@
       } catch (e) {
         if (await handleAuthError(e)) {
           state.session = null;
-          view("signed_out");
+          view("signed_out", true);
           sayKey("err_unauthorized", "error");
           return;
         }
@@ -2025,7 +2090,7 @@
       box.checked = false;
       boxMissing(false);
       say(null);
-      panel.reset();
+      if (panel) panel.reset();
       view("signed_out");
       focusOn(one("[data-buy-signed-out-lead]"));
     }
@@ -2062,7 +2127,7 @@
         syncBox();
         if (await handleAuthError(e)) {
           state.session = null;
-          view("signed_out");
+          view("signed_out", true);
           sayKey("err_unauthorized", "error");
         } else if (e.code === "subscription_exists" && maxAsked) {
           // Which plan the account has decides the sentence, so it is read again.
@@ -2104,7 +2169,7 @@
       syncBox();
     });
     renderers.push(draw);
-    panel = signInPanel(one("[data-signin]"), signedIn);
+    if (!config.code_sign_up_open) panel = signInPanel(one("[data-signin]"), signedIn);
 
     return async function boot() {
       if (!config.sales_open || (maxAsked && !config.max_open) || !hasConditions()) {
@@ -2313,7 +2378,7 @@
       // The sign-in has no text of its own in the HTML; the form needs none of it.
       show(one("[data-withdraw-sign-in]"), !signedIn && haveWords());
       show(signInBox, state.signInOpen);
-      signInToggle.setAttribute("aria-expanded", String(state.signInOpen));
+      if (!config.code_sign_up_open) signInToggle.setAttribute("aria-expanded", String(state.signInOpen));
       inputs.account_email.required = !signedIn;
       if (haveWords()) {
         one("[data-withdraw-contract]").textContent = signedIn
@@ -2403,7 +2468,7 @@
           if (!inputs.account_email.value) inputs.account_email.value = emailOf(state.session);
           state.session = null;
           state.status = null;
-          panel.reset();
+          if (panel) panel.reset();
           draw();
           fail("withdraw_session_ended");
         } else if (e.status === 429) {
@@ -2446,7 +2511,15 @@
       loadStatus();
     }
 
+    if (config.code_sign_up_open) {
+      signInToggle.removeAttribute("aria-controls");
+      signInToggle.removeAttribute("aria-expanded");
+    }
     signInToggle.addEventListener("click", () => {
+      if (config.code_sign_up_open) {
+        window.location.assign("account?from=withdraw");
+        return;
+      }
       state.signInOpen = !state.signInOpen;
       draw();
       if (state.signInOpen) signInBox.querySelector("button").focus();
@@ -2458,10 +2531,12 @@
       send();
     });
     renderers.push(draw);
-    panel = signInPanel(signInBox, (session) => {
-      signedIn(session);
-      focusOn(title);
-    });
+    if (!config.code_sign_up_open) {
+      panel = signInPanel(signInBox, (session) => {
+        signedIn(session);
+        focusOn(title);
+      });
+    }
 
     return async function boot() {
       if (!config.sales_open) show(one("[data-withdraw-closed]"), true);

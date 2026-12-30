@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { CHROME, HAVE_CHROME } from "./chrome.mjs";
-import { SITE, setup, word } from "./pay-harness.mjs";
+import { SESSION, SITE, setup, word } from "./pay-harness.mjs";
 
 const skip = HAVE_CHROME ? false : `no Chrome at ${CHROME}`;
 const PAGES = ["account", "buy", "withdraw"];
@@ -84,6 +84,16 @@ describe("the emailed code, while it creates no account", { skip }, () => {
     });
   }
 
+  test("with registration closed, billing choices are stripped and ignored", async () => {
+    await t.fresh();
+    await t.open("account?from=max");
+    assert.equal(await t.page.js("location.search"), "");
+    await t.page.js("localStorage.setItem('ownflow_email_return', Date.now() + '|max')");
+    await t.open("account?code=mail");
+    await t.sees("name@example.com");
+    assert.equal(await t.page.js("location.pathname"), "/account");
+  });
+
   test("the code field takes all ten digits", async () => {
     await askForCode(t, "account", "name@example.com");
     assert.ok(await codeField(t), await t.text("main"));
@@ -95,7 +105,7 @@ describe("the emailed code, while it creates no account", { skip }, () => {
 
 describe("the emailed code, with the switch turned for Mac 0.12.0", { skip }, () => {
   let t;
-  before(async () => (t = await setup({ codeSignUpOpen: true })));
+  before(async () => (t = await setup({ codeSignUpOpen: true, maxOpen: true })));
   after(async () => t?.close());
 
   test("/account#sign-up offers the code too", async () => {
@@ -104,14 +114,231 @@ describe("the emailed code, with the switch turned for Mac 0.12.0", { skip }, ()
     assert.equal(await t.visible("#signin-email"), true);
   });
 
-  for (const name of PAGES) {
-    test(`/${name}: an address with no account gets a code, as before`, async () => {
-      await askForCode(t, name, "stranger@example.com");
-      assert.ok(await codeField(t), await t.text("main"));
-      assert.deepEqual(await asked(t), [true]);
-      assert.equal(await t.text("#signin-error"), "");
+  test("/account can send a code to a new address", async () => {
+    await askForCode(t, "account", "stranger@example.com");
+    assert.ok(await codeField(t), await t.text("main"));
+    assert.deepEqual(await asked(t), [true]);
+    assert.equal(await t.text("#signin-error"), "");
+  });
+
+  for (const lang of ["en", "es"]) {
+    for (const plan of ["pro", "max"]) {
+      test(`${lang}: Apple returns to ${plan} checkout with the relay account`, async () => {
+        await t.fresh({ language: lang });
+        t.srv.state.extra = { takes_purchase_source: true, max_prices: [{ amount: 6900, currency: "eur" }] };
+        const target = plan === "max" ? "buy?plan=max" : "buy";
+        await t.open(target);
+        await t.sees(word("apple_relay", {}, lang));
+        assert.equal(await t.page.js("location.pathname"), "/account");
+        await t.click("[data-action=sign_in_apple]");
+        assert.ok(await t.page.until("window.__sb?.calls.some(([name]) => name === 'signInWithOAuth')"));
+        const args = await t.page.js("window.__sb.calls.find(([name]) => name === 'signInWithOAuth')[1]");
+        assert.equal(args.provider, "apple");
+        assert.equal(args.options.redirectTo, t.base + "/account");
+        await t.open("account?code=relay");
+        await t.sees("relay@example.com");
+        assert.equal(await t.page.js("location.href"), t.base + (plan === "max" ? "/buy?plan=max&src=" : "/buy?src="));
+        assert.equal(await t.page.js("document.documentElement.lang"), lang);
+        await t.click("#buy-consent");
+        await t.click("[data-buy-continue]");
+        assert.ok(await t.page.until("location.hostname === 'checkout.stripe.test'"));
+        const [checkout] = t.calls("/billing/checkout");
+        assert.equal(checkout.auth, "Bearer relay-token");
+        assert.equal(checkout.body.plan_id, plan);
+        assert.equal(checkout.body.purchase_source, undefined);
+      });
+    }
+
+    test(`${lang}: withdrawal stays open, optional code sign-in returns without a redirect loop`, async () => {
+      await t.fresh({ language: lang });
+      await t.open("withdraw");
+      assert.equal(await t.visible("[data-withdraw-start]"), true);
+      assert.equal(await t.page.js("!!document.querySelector('#signin-email')"), false);
+      await t.click("[data-withdraw-sign-in-open]");
+      assert.ok(await t.page.until("location.pathname === '/account' && document.querySelector('.relay')"));
+      await t.sees(word("apple_relay", {}, lang));
+      await t.type("#signin-email", "name@example.com");
+      await t.click(SEND);
+      assert.ok(await codeField(t));
+      await enterCode(t, CODE);
+      assert.ok(await t.page.until("location.pathname === '/withdraw' && document.querySelector('[data-signed-in-only]')?.checkVisibility()"));
+      assert.equal(await t.page.js("document.documentElement.lang"), lang);
+      await t.page.js("history.back()");
+      await t.page.wait(300);
+      assert.equal(await t.page.js("location.pathname"), "/withdraw");
+      assert.deepEqual(t.calls("/billing/withdraw"), []);
     });
   }
+
+  test("a purchase through account cannot inherit an unrelated pricing source or default to website", async () => {
+    await t.fresh();
+    t.srv.state.extra = { takes_purchase_source: true };
+    // Both redirects replace the current entry. The previous pricing entry is unrelated.
+    await t.page.open(t.base + "/pricing?src=history_wall");
+    await t.open("buy?src=settings");
+    await t.sees(word("apple_relay"));
+    assert.equal(await t.page.js("location.search"), "?from=pro");
+    await t.type("#signin-email", "name@example.com");
+    await t.click(SEND);
+    assert.ok(await codeField(t));
+    await enterCode(t, CODE);
+    assert.ok(await t.page.until("document.querySelector('#buy-consent')?.checkVisibility()"));
+    await t.click("#buy-consent");
+    await t.click("[data-buy-continue]");
+    assert.ok(await t.page.until("location.hostname === 'checkout.stripe.test'"));
+    const [checkout] = t.calls("/billing/checkout");
+    assert.equal(checkout.body.plan_id, "pro");
+    assert.equal(checkout.body.purchase_source, undefined);
+  });
+
+  test("Back through sign-up history after Max sign-in does not reopen checkout", async () => {
+    await t.fresh();
+    t.srv.state.extra = { max_prices: [{ amount: 6900, currency: "eur" }] };
+    await t.open("withdraw");
+    await t.open("buy?plan=max");
+    await t.sees(word("apple_relay"));
+    await t.click("[data-way=sign_up]");
+    assert.ok(await t.page.until("document.querySelector('[data-way=log_in]')"));
+    await t.click("[data-way=log_in]");
+    assert.ok(await t.page.until("document.querySelector('[data-way=sign_up]')"));
+    await t.type("#signin-email", "name@example.com");
+    await t.click(SEND);
+    assert.ok(await codeField(t));
+    await enterCode(t, CODE);
+    assert.ok(await t.page.until("location.search === '?plan=max&src=' && document.querySelector('#buy-consent')?.checkVisibility()"));
+    await t.page.js("history.back()");
+    assert.ok(await t.page.until("location.pathname === '/account'"));
+    await t.page.wait(300);
+    assert.equal(await t.page.js("location.pathname"), "/account");
+  });
+
+  test("the public withdrawal form still submits without a session", async () => {
+    await t.fresh();
+    await t.open("withdraw");
+    await t.click("[data-withdraw-start]");
+    await t.type("#withdraw-name", "Ana Example");
+    await t.type("#withdraw-account-email", "name@example.com");
+    await t.click("[data-withdraw-confirm]");
+    assert.ok(await t.page.until("document.querySelector('[data-withdraw-step=done]').checkVisibility()"));
+    assert.deepEqual(t.calls().map(({ route, auth }) => [route, auth]), [["/billing/withdraw_form", null]]);
+  });
+
+  async function requestFromBilling(target) {
+    await t.fresh();
+    t.srv.state.extra = { max_prices: [{ amount: 6900, currency: "eur" }] };
+    await t.open(target);
+    if (target === "withdraw") await t.click("[data-withdraw-sign-in-open]");
+    assert.ok(await t.page.until("location.pathname === '/account' && document.querySelector('#signin-email')"));
+    await t.type("#signin-email", "name@example.com");
+    await t.click(SEND);
+    assert.ok(await codeField(t));
+  }
+
+  for (const target of ["buy?plan=max", "withdraw"]) {
+    test(`email button in a fresh tab returns to ${target} only once`, async () => {
+      await requestFromBilling(target);
+      await t.page.js("sessionStorage.clear()");
+      await t.open("account?code=mail");
+      assert.equal(await t.page.js("location.href"), t.base + (target === "withdraw" ? "/withdraw" : "/buy?plan=max&src="));
+      await t.open("account?code=another");
+      await t.sees("name@example.com");
+      assert.equal(await t.page.js("location.pathname"), "/account");
+    });
+  }
+
+  test("Back from Max and Log out leave the next person on their own account", async () => {
+    await requestFromBilling("buy?plan=max");
+    await t.open("account?code=mail");
+    assert.ok(await t.page.until("location.search === '?plan=max&src=' && document.querySelector('#buy-consent')?.checkVisibility()"));
+    await t.page.js("history.back()");
+    assert.ok(await t.page.until("location.pathname === '/account'"));
+    // Back can restore the pre-sign-in code form from the browser cache.
+    if (await t.visible("#signin-code")) await t.page.reload();
+    assert.ok(await t.page.until("document.querySelector('[data-way=log_out]')?.checkVisibility()"));
+    const afterBack = await t.page.js("location.href");
+    await t.click("[data-way=log_out]");
+    assert.ok(await t.page.until("document.querySelector('#signin-email')?.checkVisibility()"));
+    await t.type("#signin-email", "second@example.com");
+    await t.click(SEND);
+    assert.ok(await codeField(t));
+    await enterCode(t, CODE);
+    await t.sees("second@example.com");
+    assert.equal(await t.page.js("location.href"), t.base + "/account");
+    assert.equal(afterBack, t.base + "/account");
+  });
+
+  test("an emailed button error in a fresh tab keeps Max for a retry", async () => {
+    await requestFromBilling("buy?plan=max");
+    await t.page.js("sessionStorage.clear()");
+    await t.open("account?error=expired");
+    await t.sees(word("err_sign_in_failed"));
+    assert.equal(await t.page.js("location.search"), "?from=max");
+    assert.equal(await t.page.js("localStorage.getItem('ownflow_email_return')"), null);
+    await t.type("#signin-email", "name@example.com");
+    await t.click(SEND);
+    assert.ok(await codeField(t));
+    await enterCode(t, CODE);
+    assert.ok(await t.page.until("location.pathname === '/buy' && location.search === '?plan=max&src='"));
+  });
+
+  for (const cancelled of [false, true]) {
+    test(`reload before code sign-in keeps Max, provider cancelled: ${cancelled}`, async () => {
+      await t.fresh();
+      t.srv.state.extra = { max_prices: [{ amount: 6900, currency: "eur" }] };
+      await t.open("buy?plan=max");
+      await t.sees(word("apple_relay"));
+      if (cancelled) {
+        await t.click("[data-action=sign_in_apple]");
+        assert.ok(await t.page.until("window.__sb?.calls.some(([name]) => name === 'signInWithOAuth')"));
+        await t.open("account?error=cancelled");
+      }
+      await t.page.reload();
+      await t.type("#signin-email", "name@example.com");
+      await t.click(SEND);
+      assert.ok(await codeField(t));
+      await enterCode(t, CODE);
+      assert.ok(await t.page.until("location.pathname === '/buy' && location.search === '?plan=max&src='"));
+    });
+  }
+
+  test("a refused purchase session explains why sign-in is needed again", async () => {
+    await t.fresh({ session: SESSION, language: "es" });
+    t.srv.state.fail["GET /billing/status"] = { status: 401, code: "unauthorized" };
+    await t.open("buy");
+    await t.sees(word("err_unauthorized", {}, "es"));
+    assert.equal(await t.page.js("location.pathname"), "/account");
+  });
+
+  test("a later email requested outside billing clears the previous choice", async () => {
+    await requestFromBilling("buy?plan=max");
+    await t.open("account");
+    await t.type("#signin-email", "name@example.com");
+    await t.click(SEND);
+    assert.ok(await codeField(t));
+    await t.open("account?code=mail");
+    await t.sees("name@example.com");
+    assert.equal(await t.page.js("location.pathname"), "/account");
+  });
+
+  test("an expired email return is ignored, and only exact choices survive address cleanup", async () => {
+    await t.fresh();
+    await t.open("account?from=withdraw&from=unknown&from=//example.invalid&from=max123");
+    assert.equal(await t.page.js("location.search"), "?from=withdraw");
+    await t.page.js("localStorage.setItem('ownflow_email_return', (Date.now() - 3600000) + '|max')");
+    await t.open("account?code=mail");
+    await t.sees("name@example.com");
+    assert.equal(await t.page.js("location.pathname"), "/account");
+    assert.equal(await t.page.js("localStorage.getItem('ownflow_email_return')"), null);
+  });
+
+  test("a stored URL cannot redirect a provider callback", async () => {
+    await t.fresh();
+    await t.open("account");
+    await t.page.js("sessionStorage.setItem('ownflow_billing_return', '//example.invalid')");
+    await t.open("account?code=relay");
+    await t.sees("relay@example.com");
+    assert.equal(await t.page.js("location.href"), t.base + "/account");
+  });
 });
 
 test("billing.js holds the switch once, and it is off while the Mac download is older than 0.12.0", () => {
