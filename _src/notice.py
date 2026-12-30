@@ -24,7 +24,7 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGES = ("privacy.html", "notice.html", "dpa.html")
-RENDERER = "publish-2026-12-26.3"
+RENDERER = "publish-2026-12-29.1"
 EMAIL = "support@ownflow.ai"
 
 # The section ids of the privacy page, by heading. A new heading has to be added here and to its table of contents.
@@ -35,6 +35,7 @@ PRIVACY_IDS = {
     "What an account is used for": "purpose",
     "Connected apps": "connected-apps",
     "What stays on your Mac": "where",
+    "Ownflow on iPhone": "iphone",
     "Who receives data": "processors",
     "How long Ownflow keeps it": "retention",
     "Your rights": "rights",
