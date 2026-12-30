@@ -807,7 +807,7 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
       await answered("/");
       for (const name of pages) {
         for (const [selector, hash] of [[".site-header a.logo", ""], [".site-header nav a[href$='#jobs']", "#jobs"]]) {
-          // /account has the drawn header: the logo and one link between its own screens.
+          // /account has the drawn header: the logo, the language and, signed in, Log out.
           if (hash && name === "account") continue;
           await page.open(`${base}/${name}.html`);
           const at = await arrive(() => page.js(`document.querySelector(${JSON.stringify(selector)}).click()`));

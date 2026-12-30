@@ -229,8 +229,10 @@ describe("account and done", { skip }, () => {
     await t.open("account");
     await t.sees(word("welcome_lead"));
     assert.equal(await t.visible("#signin-email"), true);
-    const mark = "[data-action=sign_in_google] svg[aria-hidden=true]";
-    assert.equal(await t.page.js(`document.querySelector('${mark}')?.querySelectorAll("path").length`), 4, "Google's mark");
+    // Google's G as Google draws it now, from the site: the policy takes no picture from anywhere else.
+    const mark = "[data-action=sign_in_google] img";
+    assert.ok(await t.page.until(`document.querySelector('${mark}')?.naturalWidth === 80`), "Google's mark");
+    assert.match(await t.page.js(`document.querySelector('${mark}').getAttribute("src")`), /^assets\/pages\/google-g\.png$/);
     assert.equal(await t.visible(mark), true);
     assert.equal(await t.text("[data-action=sign_in_google]"), word("continue_google"));
     await t.click("[data-action=sign_in_google]");
@@ -520,7 +522,7 @@ describe("account and done", { skip }, () => {
     for (const [page, out] of [["account", "log_out"], ["billing/done", "sign_out"]]) {
       await t.open(page);
       await t.sees(word(out), "body");
-      // /account keeps the languages in the footer's menu
+      // /account keeps the languages in a menu in its header
       await t.page.js("document.querySelector('.lang-menu')?.setAttribute('open', '')");
       const low = await t.page.js("[...document.querySelectorAll('[data-lang], [data-action=sign_out]')].filter((n) => n.checkVisibility()).map((n) => n.getBoundingClientRect().height).filter((h) => h < 43.5)");
       assert.deepEqual(low, [], page);
@@ -591,27 +593,86 @@ describe("/account as drawn", { skip }, () => {
     for (const [language, lang] of [["en-GB", "en"], ["es-ES", "es"]]) {
       await signedOut("account", { language });
       assert.equal(await h1(), word("welcome_title", {}, lang));
-      assert.equal(await way(), word("sign_up_link", {}, lang));
+      // The header has the language only; the way to the other screen is one line under the form.
+      assert.equal(await way(), "");
+      assert.equal(await t.text("[data-signin] .switch"), `${word("new_here", {}, lang)} ${word("sign_up_action", {}, lang)}`);
       assert.equal(await t.visible("#signin-email"), true);
-      assert.equal(await t.visible("[data-cta-id=account-share_mac_link]"), false);
+      await nothingForTheMac();
       await t.click("[data-way=sign_up]");
       assert.ok(await t.page.until(`document.querySelector('h1').textContent === ${JSON.stringify(word("sign_up_title", {}, lang))}`));
       assert.equal(await t.page.js("location.hash"), "#sign-up");
-      assert.equal(await way(), word("log_in_link", {}, lang));
-      // A new person has Google only, and the Mac without an account.
+      assert.equal(await t.text("[data-signin] .switch"), `${word("have_account", {}, lang)} ${word("log_in_action", {}, lang)}`);
+      // A new person has Google only, and help for somebody without it.
       assert.equal(await t.visible("#signin-email"), false);
+      assert.equal(await t.text("[data-signin] .lead"), word("sign_up_lead", {}, lang));
       assert.equal(await t.text("[data-action=sign_in_google]"), word("continue_google", {}, lang));
-      assert.equal(await t.text("[data-signin] .mac-link"), word("share_mac_link", {}, lang));
+      assert.equal(await t.text("[data-signin] .help summary"), word("no_google", {}, lang));
+      await nothingForTheMac();
       await t.click("[data-way=log_in]");
       assert.ok(await t.page.until(`document.body.hasAttribute('data-billing-ready') && location.hash === '' && document.querySelector('h1')?.textContent === ${JSON.stringify(word("welcome_title", {}, lang))}`));
     }
     assert.deepEqual(t.calls(), []);
   });
 
-  test("a computer downloads instead of sharing", async () => {
-    await signedOut("account#sign-up", { width: 1440 });
-    assert.equal(await t.visible("[data-cta-id=account-share_mac_link]"), false);
-    assert.equal(await t.page.js("document.querySelector('[data-cta-id=account-download]').getAttribute('href')"), "download");
+  /** Signed out, the page offers no Mac file and names no Mac. */
+  async function nothingForTheMac() {
+    assert.equal(await t.visible("[data-mac], [data-cta-id=account-download], [data-cta-id=account-copy_mac_link]"), false);
+    assert.equal(await t.visible("main a[href='download']"), false);
+    assert.doesNotMatch(await t.text("main"), /ownflow\.ai\/download/);
+  }
+
+  test("No Google account? tells how to use the Mac without one, and stays open in the other language", async () => {
+    await signedOut("account#sign-up");
+    assert.equal(await t.visible("[data-signin] .help p"), false, "closed");
+    await t.click("[data-signin] .help summary");
+    await t.sees(word("no_google_help"));
+    assert.equal(await t.text("[data-signin] .help a"), "ownflow.ai/download");
+    assert.equal(await t.page.js("document.querySelector('[data-signin] .help a').getAttribute('href')"), "download");
+    await t.click('[data-lang="es"]');
+    await t.sees(word("no_google_help", {}, "es"));
+    assert.equal(await t.page.js("document.querySelector('[data-signin] .help').open"), true);
+    // "Welcome back" offers an emailed code instead, and no such help.
+    await signedOut();
+    assert.equal(await t.page.js("document.querySelector('.help')"), null);
+  });
+
+  test("Your account: a computer gets the download and the way in, a phone the address and Copy Mac link", async () => {
+    for (const [width, computer] of [[1440, true], [601, true], [600, false], [390, false]]) {
+      await signedIn({ width });
+      assert.equal(await t.visible("[data-cta-id=account-download]"), computer, `${width}`);
+      assert.equal(await t.visible(".mac-route"), !computer, `${width}`);
+      if (computer) {
+        assert.equal(await t.page.js("document.querySelector('[data-cta-id=account-download]').getAttribute('href')"), "download");
+        assert.equal(await t.text("[data-mac-in-app]"), word("mac_in_app_google"));
+      } else {
+        assert.deepEqual((await t.text(".mac-route")).split("\n").filter(Boolean), [word("mac_open"), "ownflow.ai/download", word("mac_sign_in_google"), word("copy_mac_link")]);
+      }
+    }
+    // A phone or tablet held sideways is wider than 600 px and installs no Mac app either.
+    const DEVICES = [
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
+      "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36",
+    ];
+    try {
+      for (const userAgent of DEVICES) {
+        await t.page.send("Emulation.setUserAgentOverride", { userAgent });
+        await signedIn({ width: 844, height: 390 });
+        assert.equal(await t.visible("[data-cta-id=account-download]"), false, userAgent);
+        assert.equal(await t.visible("[data-cta-id=account-copy_mac_link]"), true, userAgent);
+      }
+      // An iPad calls itself a Mac and has a touch screen.
+      await t.page.send("Emulation.setUserAgentOverride", { userAgent: agent });
+      const { identifier } = await t.page.send("Page.addScriptToEvaluateOnNewDocument", { source: 'Object.defineProperty(Navigator.prototype, "userAgent", { get: () => "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/26.0 Safari/605.1.15" }); Object.defineProperty(Navigator.prototype, "maxTouchPoints", { get: () => 5 });' });
+      try {
+        await signedIn({ width: 1024 });
+        assert.equal(await t.visible("[data-cta-id=account-download]"), false, "iPad");
+        assert.equal(await t.visible("[data-cta-id=account-copy_mac_link]"), true, "iPad");
+      } finally {
+        await t.page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+      }
+    } finally {
+      await t.page.send("Emulation.setUserAgentOverride", { userAgent: agent });
+    }
   });
 
   test("a Google sign-in that fails on Create an account comes back to it", async () => {
@@ -626,12 +687,12 @@ describe("/account as drawn", { skip }, () => {
     assert.equal(await h1(), word("welcome_title"));
   });
 
-  test("the code: the address stays through Back and Change email, and a new code says so", async () => {
+  test("the code: the address stays through Change email, and a new code says so", async () => {
     await codeStep();
     assert.equal(await h1(), word("code_title"));
-    await t.sees("name@example.com");
-    assert.equal(await way(), word("back_link"));
-    await t.click("[data-way=back]");
+    assert.equal(await t.text("[data-signin] .lead"), `${word("code_sentence", { address: "" }).replace(/\.$/, "").trim()}\nname@example.com.`);
+    assert.equal(await way(), "");
+    await t.click("[data-cta-id=account-other_email]");
     assert.equal(await t.page.js("document.querySelector('#signin-email').value"), "name@example.com");
     await t.click("[data-signin] button[type=submit]");
     assert.ok(await codeShown());
@@ -673,6 +734,32 @@ describe("/account as drawn", { skip }, () => {
     }
   });
 
+  // The server's codes have ten digits, and one may start with a zero.
+  test("a code that starts with a zero goes whole by a paste and by AutoFill, and typed digit by digit is not cut", async () => {
+    const sent = () => t.page.js("window.__sb.calls.filter((c) => c[0] === 'verifyOtp').map((c) => c[1].token)");
+    // AutoFill sets the value and says so once; a paste arrives as inserted text.
+    for (const arrive of [insert, (code) => t.type("#signin-code", code)]) {
+      await codeStep();
+      await arrive("0481625739");
+      assert.ok(await t.page.until("window.__sb.calls.some((c) => c[0] === 'verifyOtp')"));
+      assert.deepEqual(await sent(), ["0481625739"]);
+    }
+    for (const language of ["en-GB", "es-ES"]) {
+      await signedOut("account", { width: 320, height: 568, language });
+      await t.type("#signin-email", "name@example.com");
+      await t.click("[data-signin] button[type=submit]");
+      assert.ok(await codeShown());
+      await t.page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+      await t.page.js("document.querySelector('#signin-code').focus()");
+      for (const digit of "0481625739") await insert(digit);
+      const field = await t.page.js(`(() => { const n = document.querySelector('#signin-code');
+        return [n.value, n.getAttribute("inputmode"), n.getAttribute("autocomplete"), n.getAttribute("maxlength"), n.scrollWidth - n.clientWidth]; })()`);
+      assert.deepEqual(field, ["0481625739", "numeric", "one-time-code", null, 0], language);
+      await t.fits(`code ${language} 320`);
+    }
+    assert.deepEqual(await sent(), [], "typed, it waits for Continue");
+  });
+
   test("a code past its hour has expired, and Resend code takes Continue's place", async () => {
     await codeStep();
     await t.page.js("{ const real = Date.now; Date.now = () => real() + 3600001; }");
@@ -696,6 +783,8 @@ describe("/account as drawn", { skip }, () => {
     assert.equal(await t.text("[data-account-lead]"), "name@example.com");
     assert.equal(await t.text(".mac-how"), word("mac_sign_in_google"));
     assert.equal(await way(), word("log_out"));
+    // The next step is the page's one white button.
+    assert.equal(await t.page.js("document.querySelector('[data-cta-id=account-get_pro]').classList.contains('o')"), true);
     assert.equal(await t.visible("[data-billing-message]"), false);
     await signedIn({ session: SESSION });
     assert.equal(await t.text(".mac-how"), word("mac_sign_in_email", { email: "name@example.com" }));
@@ -707,9 +796,9 @@ describe("/account as drawn", { skip }, () => {
   async function unadmitted(label) {
     assert.equal(await h1(), word("account_title"), label);
     assert.equal(await t.visible(".included"), false, label);
-    assert.equal(await t.visible(".mac-how"), false, label);
+    assert.equal(await t.visible(".mac-how, [data-mac-in-app]"), false, label);
     assert.equal(await t.visible("[data-cta-id=account-get_pro]"), false, label);
-    assert.equal(await t.visible("[data-cta-id=account-share_mac_link]"), true, label);
+    assert.equal(await t.visible("[data-cta-id=account-copy_mac_link]"), true, label);
     assert.equal(await t.visible("[data-action=portal]"), true, label);
     assert.equal(await t.visible("[data-cta-id=account-withdraw]"), true, label);
   }
@@ -797,12 +886,12 @@ describe("/account as drawn", { skip }, () => {
     // Loads the library's stand-in, so that its answer can be held back.
     await t.click("[data-signin] button[type=submit]");
     assert.ok(await codeShown());
-    await t.click("[data-way=back]");
+    await t.click("[data-cta-id=account-other_email]");
     await t.page.js("window.__sb.otpDelay = 600");
     await t.click("[data-signin] button[type=submit]");
     await t.type("#signin-email", "other@example.com");
     assert.ok(await codeShown());
-    assert.equal(await t.text("[data-signin] .lead strong"), "name@example.com");
+    assert.equal(await t.text("[data-signin] .lead strong"), "name@example.com.");
     await t.page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
     await t.page.js("document.querySelector('#signin-code').focus()");
     await insert(CODE);
@@ -816,8 +905,8 @@ describe("/account as drawn", { skip }, () => {
         await signedIn({ admit, language });
         assert.equal(await h1(), word(key, {}, lang));
         assert.equal(await t.text("[data-account-lead]"), word("mac_without_account", {}, lang));
-        assert.equal(await t.visible("[data-cta-id=account-share_mac_link]"), true);
-        assert.equal(await t.visible(".mac-how"), false);
+        assert.equal(await t.visible("[data-cta-id=account-copy_mac_link]"), true);
+        assert.equal(await t.visible(".mac-how, [data-mac-in-app]"), false);
         assert.equal(await t.visible(".included"), false);
         assert.equal(await t.visible("[data-cta-id=account-get_pro]"), false);
         assert.equal(await t.visible("[data-action=portal]"), true);
@@ -844,42 +933,34 @@ describe("/account as drawn", { skip }, () => {
     await t.open("account");
     await t.sees(word("err_unauthorized"));
     assert.equal(await h1(), word("welcome_title"));
+    assert.ok(!(await t.page.js("document.querySelector('main').textContent")).includes("name@example.com"), "nothing of the account stays");
     assert.deepEqual(t.calls("/billing/status"), []);
   });
 
   /** Puts a stand-in share sheet and clipboard into the open page. */
-  const stubShare = (share, clipboard) =>
-    t.page.js(`Object.defineProperty(navigator, "share", { value: ${share}, configurable: true });
-      Object.defineProperty(navigator, "clipboard", { value: { writeText: ${clipboard} }, configurable: true }); window.__copied = null;`);
-  const COPIES = "async (text) => { window.__copied = text; }";
-  const SHARE = "[data-mac-share] [data-cta-id=account-share_mac_link]";
+  const stubClipboard = (writeText) =>
+    t.page.js(`Object.defineProperty(navigator, "share", { value: async () => { window.__shared = true; }, configurable: true });
+      Object.defineProperty(navigator, "clipboard", { value: { writeText: ${writeText} }, configurable: true }); window.__copied = null;`);
+  const COPY = "[data-cta-id=account-copy_mac_link]";
 
-  test("Share Mac link opens the share sheet, and copies the address without one", async () => {
+  test("Copy Mac link copies the address and says so, with no share sheet", async () => {
     await signedIn();
-    await stubShare("async (data) => { window.__shared = data; }", COPIES);
-    await t.click(SHARE);
-    assert.deepEqual(await t.page.js("window.__shared"), { url: "https://ownflow.ai/download" });
-    assert.equal(await t.page.js("window.__copied"), null);
-    // Closed by the person: nothing is copied behind their back.
-    await stubShare("async () => { throw new DOMException('closed', 'AbortError'); }", COPIES);
-    await t.click(SHARE);
-    await t.page.wait(200);
-    assert.equal(await t.page.js("window.__copied"), null);
-    assert.equal(await t.text(".mac-status"), "");
-    for (const share of ["undefined", "async () => { throw new DOMException('no', 'NotAllowedError'); }"]) {
-      await stubShare(share, COPIES);
-      await t.click(SHARE);
-      await t.sees(word("link_copied"), "[data-mac-share]");
-      assert.equal(await t.page.js("window.__copied"), "https://ownflow.ai/download");
-    }
+    await stubClipboard("async (text) => { window.__copied = text; }");
+    await t.click(COPY);
+    await t.sees(word("link_copied"), "[data-mac]");
+    assert.equal(await t.page.js("window.__copied"), "https://ownflow.ai/download");
+    assert.equal(await t.page.js("window.__shared ?? null"), null);
+    // Said again in the other language, not left in the first.
+    await t.click('[data-lang="es"]');
+    await t.sees(word("link_copied", {}, "es"), "[data-mac]");
+    assert.equal(await t.visible(".mac-how"), true);
   });
 
-  test("with no clipboard either, the address is on the screen, marked", async () => {
-    await signedOut("account#sign-up");
-    await stubShare("undefined", "async () => { throw new Error('refused'); }");
-    await t.click("[data-signin] [data-cta-id=account-share_mac_link]");
-    await t.sees("ownflow.ai/download", "[data-signin] .mac-link");
-    assert.equal(await t.page.js("String(window.getSelection())"), "ownflow.ai/download");
+  test("with no clipboard, the address is on the screen, marked", async () => {
+    await signedIn();
+    await stubClipboard("async () => { throw new Error('refused'); }");
+    await t.click(COPY);
+    assert.ok(await t.page.until("String(window.getSelection()) === 'ownflow.ai/download'"));
     assert.ok(!(await t.text("main")).includes(word("link_copied")));
   });
 
@@ -900,7 +981,7 @@ describe("/account as drawn", { skip }, () => {
         await signedOut("account#sign-up");
         assert.equal(await t.visible("[data-action=sign_in_google]"), !inside, userAgent);
         assert.equal((await t.text("main")).includes(word("in_app_browser")), inside, userAgent);
-        assert.equal(await t.visible("[data-cta-id=account-share_mac_link]"), true, userAgent);
+        assert.equal(await t.visible("[data-signin] .help summary"), true, userAgent);
       }
       await t.page.send("Emulation.setUserAgentOverride", { userAgent: `${IPHONE} Instagram 350.0.0` });
       await signedOut();
@@ -1099,7 +1180,7 @@ describe("/account as drawn", { skip }, () => {
       const { identifier } = await t.page.send("Page.addScriptToEvaluateOnNewDocument", { source: sabotage });
       try {
         await t.page.open(`${t.base}/account`);
-        assert.ok(t.page.problems.some((p) => p.includes("/billing.js:")), `${where}: billing.js did throw`);
+        assert.ok(t.page.problems.some((p) => /\/billing\.js(\?v=\d+)?:/.test(p)), `${where}: billing.js did throw`);
         assert.equal(await t.visible("[data-account-signed-out], [data-account-signed-in]"), false, `${where}: nothing drawn`);
         assert.deepEqual([await ringState(), await busy()], ["gone", null], where);
       } finally {
@@ -1142,5 +1223,74 @@ describe("/account as drawn", { skip }, () => {
       }
     }
     assert.deepEqual(t.page.problems, []);
+  });
+});
+
+// The iPhone beta has its own switch, off in the site. It is not one of the ways to sign in.
+describe("/account and TestFlight", { skip }, () => {
+  const LINK = "https://testflight.apple.com/join/Example1";
+  const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
+  const GOOGLE = { ...SESSION, user: { ...SESSION.user, app_metadata: { provider: "google", providers: ["google"] } } };
+
+  async function signedIn(t, userAgent, { admit = null, width = 390, language = "en-GB" } = {}) {
+    await t.page.send("Emulation.setUserAgentOverride", { userAgent });
+    await t.fresh({ width, session: GOOGLE, language });
+    if (admit) t.srv.state.fail["POST /auth/admit"] = admit;
+    await t.open("account");
+    assert.ok(await t.page.until("document.querySelector('[data-account-body]').checkVisibility()"), await t.text("main"));
+  }
+
+  const offered = (t) => t.visible("[data-cta-id=account-testflight]");
+  const outlined = (t) => t.page.js("document.querySelector('[data-cta-id=account-copy_mac_link]').classList.contains('o')");
+
+  test("the switch is off in the site, and nothing mentions TestFlight", async () => {
+    assert.match(fs.readFileSync(path.join(SITE, "billing.js"), "utf8"), /testflight_open: false,\s*testflight_url: "",/);
+    const t = await setup();
+    try {
+      await signedIn(t, IPHONE);
+      assert.equal(await offered(t), false);
+      assert.equal(await outlined(t), false);
+      assert.doesNotMatch(await t.text("main"), /TestFlight/);
+    } finally {
+      await t.close();
+    }
+  });
+
+  test("open: first on an iPhone with iOS 26, for a member only, with the Mac route below", async () => {
+    const t = await setup({ testflight: LINK });
+    try {
+      for (const [language, lang] of [["en-GB", "en"], ["es-ES", "es"]]) {
+        await signedIn(t, IPHONE, { language });
+        assert.equal(await t.text("[data-cta-id=account-testflight]"), word("testflight_try", {}, lang));
+        assert.equal(await t.text("[data-testflight] .under"), word("testflight_where", {}, lang));
+        assert.equal(await t.page.js("document.querySelector('[data-cta-id=account-testflight]').getAttribute('href')"), LINK);
+        assert.equal(await outlined(t), true, "one white button");
+        assert.equal(await t.visible("[data-cta-id=account-copy_mac_link]"), true, "the Mac route stays");
+        const [beta, mac] = await t.page.js("['[data-testflight]', '[data-mac]'].map((s) => document.querySelector(s).getBoundingClientRect().top)");
+        assert.ok(beta < mac, "the iPhone first");
+        await t.fits(`testflight ${lang}`);
+      }
+      const others = {
+        "iOS 18": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1",
+        "Android": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36",
+        "a Mac": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
+      };
+      for (const [name, userAgent] of Object.entries(others)) {
+        await signedIn(t, userAgent, { width: name === "a Mac" ? 1440 : 390 });
+        assert.equal(await offered(t), false, name);
+      }
+      // Not without a place in the beta.
+      for (const admit of [{ status: 409, code: "beta_full" }, { status: 403, code: "account_disabled" }, "down"]) {
+        await signedIn(t, IPHONE, { admit });
+        assert.equal(await offered(t), false, JSON.stringify(admit));
+      }
+      // And never before sign-in.
+      await t.fresh({ width: 390 });
+      await t.open("account");
+      assert.equal(await t.visible("[data-testflight]"), false);
+      assert.doesNotMatch(await t.text("main"), /TestFlight/);
+    } finally {
+      await t.close();
+    }
   });
 });

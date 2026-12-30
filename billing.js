@@ -33,7 +33,11 @@
  *   person signs up or buys with Google.
  * - /account is drawn as its own screens: "Welcome back", "Create an account"
  *   (at /account#sign-up), the code and "Your account". Before "Your account"
- *   it asks /v1/auth/admit, which takes a place for a new person.
+ *   it asks /v1/auth/admit, which takes a place for a new person. Signed out it
+ *   names no Mac and offers no file; signed in it gives a computer the download
+ *   and a phone the Mac's address.
+ * - testflight_open is the iPhone beta's own switch. While it is false, or
+ *   testflight_url is empty, no page mentions TestFlight.
  * - Nothing here grants a plan. The webhook does, when Stripe confirms.
  *
  * Events, only after the visitor allowed analytics (analytics.js):
@@ -48,9 +52,13 @@
     sales_open: true,
     // Max, on top of sales_open. The server has its own switch for it too.
     max_open: true,
-    // New accounts by emailed code. Off until Mac 0.11.0 is out: the released Mac apps have codes switched off, so an
+    // New accounts by emailed code. Off until Mac 0.12.0 is out: the released Mac apps have codes switched off, so an
     // account made with one has no way into them.
     code_sign_up_open: false,
+    // "Try it on this iPhone" on "Your account": the public TestFlight link, and its switch. Open it only while the
+    // beta takes new people and the link works.
+    testflight_open: false,
+    testflight_url: "",
     // The emailed code as the server sends it: its digits, and the longest it lives (mailer_otp_length and
     // mailer_otp_exp in Auth). Supabase answers the same for a wrong and an expired code, so only this clock can say
     // a code has expired.
@@ -103,6 +111,8 @@
   const CONFIRM_POLL_MS = 3000;
   const CONFIRM_WAIT_MS = 60000;
   const SUPPORT_EMAIL = "support@ownflow.ai";
+  // The iPhone app needs this iOS or later.
+  const IOS_NEEDED = 26;
   const MAC_URL = "https://ownflow.ai/download";
   const MAC_ADDRESS = "ownflow.ai/download";
   // Set while a Google sign-in started on "Create an account" is away, so that a failed one comes back to it.
@@ -217,8 +227,22 @@
     return /iPhone|iPad|iPod/.test(ua) && !/Safari\//.test(ua) && navigator.standalone !== true;
   }
 
-  /** Google's mark, on the sign-in button. */
-  const GOOGLE_MARK ='<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+  /** The chevron of a disclosure. */
+  const CHEVRON = '<svg width="10" height="5" viewBox="0 0 10 5" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M0 0l5 5 5-5"/></svg>';
+
+  /** A phone or tablet installs nothing from here: it gets the Mac's address. An iPad calls itself a Mac, with a touch screen. */
+  function handheld() {
+    const ua = navigator.userAgent || "";
+    return /iPhone|iPad|iPod|Android/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  }
+
+  /** An iPhone that can run the app. Safari on iOS 26 says "OS 18_…" and tells its version in "Version/". */
+  function iphoneRunsTheApp() {
+    const ua = navigator.userAgent || "";
+    if (!/iPhone|iPod/.test(ua)) return false;
+    const version = ua.match(/Version\/(\d+)/) || ua.match(/OS (\d+)_/);
+    return !!version && Number(version[1]) >= IOS_NEEDED;
+  }
 
   const one = (selector) => document.querySelector(selector);
   const all = (selector) => Array.from(document.querySelectorAll(selector));
@@ -647,10 +671,10 @@
    *
    * /account passes `drawn`, and then the block draws its own screens, title
    * and all: active() says whether it shows, creating() whether it is "Create
-   * an account", stepChanged() follows a redraw and leaving() a Google sign-in.
+   * an account", and leaving() follows a press on a Google sign-in.
    */
   function signInPanel(box, onSession, drawn) {
-    const state = { step: "start", email: "", error: "", code: "", sentAt: 0 };
+    const state = { step: "start", email: "", error: "", code: "", sentAt: 0, help: false };
     let captcha = null;
     // Where the check goes in the form now on screen; null when that form asks for no email.
     let captchaBox = null;
@@ -783,7 +807,7 @@
 
     function googleButton(cls, key) {
       const button = el("button", { type: "button", class: cls, "data-action": "sign_in_google", "data-cta-id": ctaId("sign_in"), text: t(key) });
-      button.insertAdjacentHTML("afterbegin", GOOGLE_MARK);
+      button.prepend(el("img", { src: siteRoot() + "assets/pages/google-g.png", alt: "", width: "20", height: "20" }));
       button.addEventListener("click", () => google(button));
       return button;
     }
@@ -850,14 +874,42 @@
         el("h1", { text: t(creating ? "sign_up_title" : "welcome_title") }),
         el("p", { class: "lead", text: t(creating ? "sign_up_lead" : "welcome_lead") })
       );
-      box.appendChild(inAppBrowser() ? el("p", { class: "in-app", text: t("in_app_browser") }) : googleButton("provider", "continue_google"));
-      // A new person has Google only while an emailed code creates no account. Without Google, the Mac needs none.
-      if (creating && !config.code_sign_up_open) {
-        box.appendChild(macLink());
-        return;
+      box.appendChild(
+        inAppBrowser() ? el("p", { class: "in-app", text: t("in_app_browser") }) : el("div", { class: "providers" }, [googleButton("provider", "continue_google")])
+      );
+      // A new person has Google only while an emailed code creates no account.
+      if (creating && !config.code_sign_up_open) box.appendChild(noGoogle());
+      else {
+        box.appendChild(el("p", { class: "or", text: t("or_divider") }));
+        box.appendChild(emailForm("email_label", "send_code", "btn", { placeholder: t("email_placeholder") }));
       }
-      box.appendChild(el("p", { class: "or", text: t("or_divider") }));
-      box.appendChild(emailForm("email_label", "send_code", "btn", { placeholder: t("email_placeholder") }));
+      box.appendChild(otherWay(creating));
+    }
+
+    /** For somebody with no Google account, who can't sign up here yet: the Mac needs no account. */
+    function noGoogle() {
+      const summary = el("summary", { "data-cta-id": ctaId("no_google") }, [el("span", { text: t("no_google") })]);
+      summary.insertAdjacentHTML("beforeend", CHEVRON);
+      const help = el("details", { class: "help" }, [
+        summary,
+        el("p", { text: t("no_google_help") }),
+        el("a", { href: "download", "data-cta-id": ctaId("no_google_download"), text: MAC_ADDRESS }),
+      ]);
+      // Open or closed, it stays so through a redraw in the other language.
+      help.open = state.help;
+      help.addEventListener("toggle", () => { state.help = help.open; });
+      return help;
+    }
+
+    /** One line under the form, to the other screen. */
+    function otherWay(creating) {
+      const link = el("a", {
+        href: creating ? "account" : "#sign-up",
+        "data-way": creating ? "log_in" : "sign_up",
+        "data-cta-id": ctaId(creating ? "form_log_in" : "form_sign_up"),
+        text: t(creating ? "log_in_action" : "sign_up_action"),
+      });
+      return el("p", { class: "switch" }, [t(creating ? "have_account" : "new_here") + " ", link]);
     }
 
     function drawCode() {
@@ -911,9 +963,11 @@
       [el("label", { for: "signin-code", class: "sr-only", text: t("sign_in_code_label") }), input]
         .concat(errorLine(problem), check || [], over ? [resend] : [submit, resend], [change])
         .forEach((node) => form.appendChild(node));
+      // The address has its own line, with the full stop of its sentence.
+      const [before, after] = t("code_sentence").split("{address}");
       box.append(
         el("h1", { text: t("code_title") }),
-        el("p", { class: "lead" }, [t("code_lead"), el("strong", { text: state.email })]),
+        el("p", { class: "lead" }, [before, el("strong", { text: state.email + (after || "") })]),
         form
       );
     }
@@ -930,7 +984,6 @@
       else if (drawn.active()) {
         if (state.step === "start") drawStart();
         else drawCode();
-        drawn.stepChanged();
       }
     }
 
@@ -939,7 +992,6 @@
     return {
       draw: draw,
       back: back,
-      step: () => state.step,
       reset() {
         state.step = "start";
         state.error = "";
@@ -952,41 +1004,17 @@
 
   // ---- the Mac link ---------------------------------------------------------
 
-  /**
-   * "Share Mac link" on a phone, "Download" on a computer. `address` is the
-   * address on the screen; without one, this shows its own when it has to.
-   */
-  function macLink(address) {
-    const own = address ? null : el("p", { class: "mac-address", text: MAC_ADDRESS });
-    if (own) own.hidden = true;
-    const share = el("button", { type: "button", class: "btn phn", "data-cta-id": ctaId("share_mac_link"), text: t("share_mac_link") });
-    const download = el("a", { class: "btn mac", href: "download", "data-cta-id": ctaId("download"), text: t("header_download") });
-    const note = el("p", { class: "mac-status", role: "status" });
-    share.addEventListener("click", () => shareMacLink(note, address || own));
-    return el("div", { class: "mac-link" }, [share, download, note].concat(own || []));
-  }
-
-  async function shareMacLink(note, address) {
-    note.textContent = "";
-    if (typeof navigator.share === "function") {
-      try {
-        await navigator.share({ url: MAC_URL });
-        return;
-      } catch (e) {
-        // Closed by the person: nothing to say, and nothing to copy behind their back.
-        if (e && e.name === "AbortError") return;
-      }
-    }
+  /** Copies the Mac's address. Without a clipboard the address on the screen is marked, to copy by hand. */
+  async function copyMacLink(address) {
     try {
       await navigator.clipboard.writeText(MAC_URL);
-      note.textContent = t("link_copied");
+      return true;
     } catch (e) {
-      // No share sheet and no clipboard: the address itself, marked, to copy by hand.
-      address.hidden = false;
       const range = document.createRange();
       range.selectNodeContents(address);
       window.getSelection().removeAllRanges();
       window.getSelection().addRange(range);
+      return false;
     }
   }
 
@@ -1137,11 +1165,18 @@
 
   function accountPage() {
     // session: null until it is known, false when signed out. failed: the code of a status that didn't come.
-    const state = { session: null, admission: null, status: null, failed: "" };
+    // copied: "Download link copied." stands under the button.
+    const state = { session: null, admission: null, status: null, failed: "", copied: false };
     const signedOutBox = one("[data-account-signed-out]");
     const signedInBox = one("[data-account-signed-in]");
     const planBox = one("[data-plan-box]");
     const withdrawalBox = one("[data-withdrawal-row]");
+    // Not in a copy of the page from before this script, which a browser may still hold: hence the guards.
+    const nextStep = one("[data-analytics-after]");
+    const testflightBox = one("[data-testflight]");
+    const copyButton = one("[data-copy-mac]");
+    const copyNote = one("[data-mac-status]");
+    const fill = (selector, text) => all(selector).forEach((node) => { node.textContent = text; });
     // "Create an account" at #sign-up, "Welcome back" at the bare address. Any other anchor, "Skip to content" among
     // them, leaves the screen as it is.
     let signingUp = window.location.hash === "#sign-up";
@@ -1212,7 +1247,7 @@
           planBox.appendChild(planTitle(t("plan_free")));
           planBox.appendChild(included());
           if (config.sales_open) {
-            actions.appendChild(el("a", { class: "btn", href: "buy", "data-cta-id": ctaId("get_pro"), text: t("get_pro") }));
+            actions.appendChild(el("a", { class: "btn o", href: "buy", "data-cta-id": ctaId("get_pro"), text: t("get_pro") }));
             if (maxHere && status.max_prices.some((p) => formatPrice(p))) {
               actions.appendChild(el("a", { class: "btn o", href: "buy?plan=max", "data-cta-id": ctaId("get_max"), text: t("get_max") }));
             }
@@ -1326,24 +1361,39 @@
 
     /** The Mac to install on, and how to sign in there. */
     function drawMac(declined) {
-      const box = one("[data-mac]");
       // Nobody is sent to a Mac with a sign-in the server turned down.
-      show(box, state.admission !== "disabled" && state.admission !== "refused" && state.failed !== "account_disabled");
+      const offered = state.admission !== "disabled" && state.admission !== "refused" && state.failed !== "account_disabled";
+      show(one("[data-mac]"), offered);
+      show(nextStep, offered);
       const user = state.session.user || {};
       const meta = user.app_metadata || {};
+      // The released Mac apps have no emailed code. So an account with Google is sent to its Google button, however it
+      // signed in here, and any other account gets in with its address.
       const google = [meta.provider].concat(meta.providers || []).indexOf("google") >= 0;
-      const how = one("[data-mac-how]");
-      how.textContent = google ? t("mac_sign_in_google") : t("mac_sign_in_email", { email: emailOf(state.session) });
-      show(how, !declined && member());
-      one("[data-mac-share]").replaceChildren(macLink(one("[data-mac-address]")));
+      const named = { email: emailOf(state.session) };
+      fill("[data-mac-how]", t(google ? "mac_sign_in_google" : "mac_sign_in_email", named));
+      fill("[data-mac-in-app]", t(google ? "mac_in_app_google" : "mac_in_app_email", named));
+      all("[data-mac-how], [data-mac-in-app]").forEach((node) => show(node, !declined && member()));
+      drawTestflight();
+      if (copyNote) copyNote.textContent = state.copied ? t("link_copied") : "";
+    }
+
+    /** The iPhone app first, for a member on an iPhone that can run it, while its switch is on. */
+    function drawTestflight() {
+      const open = config.testflight_open && !!config.testflight_url && member() && iphoneRunsTheApp();
+      // It is then the page's one white button.
+      if (copyButton) copyButton.classList.toggle("o", open);
+      if (!testflightBox) return;
+      testflightBox.replaceChildren();
+      show(testflightBox, open);
+      if (!open) return;
+      testflightBox.append(
+        el("a", { class: "btn", href: config.testflight_url, rel: "noopener", "data-cta-id": ctaId("testflight"), text: t("testflight_try") }),
+        el("p", { class: "under", text: t("testflight_where") })
+      );
     }
 
     function drawHeader() {
-      const out = state.session === false;
-      const code = out && panel.step() === "code";
-      show(one('[data-way="back"]'), code);
-      show(one('[data-way="sign_up"]'), out && !code && !creating());
-      show(one('[data-way="log_in"]'), out && !code && creating());
       show(one('[data-way="log_out"]'), !!state.session);
     }
 
@@ -1357,11 +1407,14 @@
       else one("main").removeAttribute("aria-busy");
       // The same wait in words, for a screen reader. They stand outside main.
       show(one("[data-account-loading]"), waiting);
+      // The sign-in stands in the middle of the free height, "Your account" starts at its top.
+      one("main").classList.toggle("long", !!state.session && !waiting);
       panel.draw();
       drawHeader();
       if (!state.session) {
         // Nothing of an account stays in the page, hidden or not.
-        one("[data-mac-share]").replaceChildren();
+        fill("[data-account-lead], [data-mac-how], [data-mac-in-app], [data-mac-status]", "");
+        if (testflightBox) testflightBox.replaceChildren();
         planBox.replaceChildren();
         withdrawalBox.replaceChildren();
         return;
@@ -1385,6 +1438,7 @@
       state.admission = null;
       state.status = null;
       state.failed = "";
+      state.copied = false;
       draw();
     }
 
@@ -1479,16 +1533,20 @@
     const panel = signInPanel(one("[data-signin]"), signedInByCode, {
       active: () => state.session === false,
       creating: creating,
-      stepChanged: () => drawHeader(),
       leaving: () => storageSet(window.sessionStorage, SIGN_UP_KEY, creating() ? "1" : null),
     });
     renderers.push(draw);
 
-    one('[data-way="back"]').addEventListener("click", () => {
-      panel.back();
-      focusOn(one("[data-signin] h1"));
-    });
     one('[data-way="log_out"]').addEventListener("click", signOutAndReload);
+    if (copyButton) {
+      copyButton.addEventListener("click", async () => {
+        // Emptied first, so that a second press is announced again.
+        state.copied = false;
+        if (copyNote) copyNote.textContent = "";
+        state.copied = await copyMacLink(one("[data-mac-address]"));
+        if (state.copied && copyNote) copyNote.textContent = t("link_copied");
+      });
+    }
     // "Sign up" and back again, without loading the page anew.
     window.addEventListener("hashchange", () => {
       const hash = window.location.hash;
@@ -1507,6 +1565,8 @@
     });
 
     return async function boot() {
+      // billing/account.css then gives the Mac's address in place of the download, whatever the window's width.
+      if (handheld()) document.body.setAttribute("data-handheld", "");
       const back = landing.code || landing.error;
       const session = await startingSession();
       if (!session) {

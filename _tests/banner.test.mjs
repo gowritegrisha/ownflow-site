@@ -1,6 +1,7 @@
 // The analytics question, in headless Chrome against the pretend server of
 // pay-harness.mjs. It stands in the page and never floats: just above the footer
-// on the pages of a purchase, after a section of the page on the longer ones. So
+// on the pages of a purchase, after the next step on "Your account", after a
+// section of the page on the longer ones. So
 // at no size of window does it lie over a button or a field, wherever the page is
 // scrolled to, and answering it moves nothing above it.
 //
@@ -50,9 +51,10 @@ const MEASURE = `(() => {
   return { controls: controls.length, covered: [...covered] };
 })()`;
 
-// Where the box stands on a page of one screen: in the document after main and before the footer, static, without a
-// shadow, centred with 16 px at least at each side and no wider than the design's 416 px (780 on a computer), 20 px at
-// least below the last action and 12 above the footer.
+// Where the box stands on a page of one screen: in the document after main and before the footer, or, on "Your
+// account", in main right after the next step and before the plan. Static, without a shadow, centred with 16 px at
+// least at each side and no wider than the design's 416 px (780 on a computer), 20 px at least below the last action
+// above it and 12 above what follows.
 const PLACE = `(() => {
   const panel = document.querySelector("[data-analytics-banner]"), box = panel.querySelector(".analytics-panel-box");
   const main = document.querySelector("main"), footer = document.querySelector(".site-footer");
@@ -60,11 +62,15 @@ const PLACE = `(() => {
   const r = box.getBoundingClientRect();
   const width = document.documentElement.clientWidth;
   const left = r.left, right = width - r.right;
-  const actions = [...main.querySelectorAll("a, button, input, select, textarea")].filter((n) => n.checkVisibility());
+  const inside = main.contains(panel);
+  const plan = document.querySelector("[data-plan-box]");
+  const actions = [...main.querySelectorAll("a, button, input, select, textarea, summary")]
+    .filter((n) => n.checkVisibility() && !panel.contains(n) && follows(n, panel));
   const above = r.top - Math.max(0, ...actions.map((n) => n.getBoundingClientRect().bottom));
-  const below = footer.getBoundingClientRect().top - r.bottom;
+  const below = (inside ? plan : footer).getBoundingClientRect().top - r.bottom;
   const wrong = [];
-  if (!follows(main, panel) || !follows(panel, footer) || main.contains(panel) || footer.contains(panel)) wrong.push("not between main and the footer");
+  if (inside && (document.querySelector("[data-analytics-after]").nextElementSibling !== panel || !follows(panel, plan))) wrong.push("not after the next step");
+  if (!inside && (!follows(main, panel) || !follows(panel, footer) || footer.contains(panel))) wrong.push("not between main and the footer");
   if (getComputedStyle(panel).position !== "static") wrong.push("position " + getComputedStyle(panel).position);
   if (getComputedStyle(box).boxShadow !== "none") wrong.push("a shadow");
   if (r.width > (innerWidth >= 720 ? 780 : 416) + 0.5) wrong.push("width " + r.width);
@@ -137,7 +143,7 @@ describe("the analytics question covers no button or field", { skip }, () => {
 
   const shown = (selector) => t.page.until(`document.querySelector(${JSON.stringify(selector)})?.checkVisibility()`);
 
-  const PAGES = [["buy", SESSION], ["account", null], ["withdraw", null], ["billing/done", SESSION]];
+  const PAGES = [["buy", SESSION], ["account", null], ["account", SESSION], ["withdraw", null], ["billing/done", SESSION]];
   const TWO_SIZES = [[1440, 707], [390, 844]];
 
   /** Every size on the page as it stands. */
@@ -183,7 +189,32 @@ describe("the analytics question covers no button or field", { skip }, () => {
     t.srv.state.sub = PRO;
     await t.open("account");
     assert.ok(await shown("[data-plan-box] button"), "the plan");
+    assert.equal(await t.page.js(AFTER_NEXT_STEP), true);
     await measure();
+  });
+
+  const AFTER_NEXT_STEP = "document.querySelector('[data-analytics-after]').nextElementSibling === document.querySelector('[data-analytics-banner]')";
+  const BEFORE_FOOTER = "document.querySelector('.site-footer').previousElementSibling === document.querySelector('[data-analytics-banner]')";
+
+  // /account draws its screen after the script runs: the question waits for it, so that nothing lands on a button
+  // somebody is about to press, and it follows a sign-in without a new page.
+  test("/account: the question waits for the first screen, and follows a sign-in by code", async () => {
+    await t.fresh({ session: SESSION, width: 390, height: 844 });
+    t.srv.state.routeDelay = { "POST /auth/admit": 1500 };
+    await t.open("account");
+    assert.equal(await t.page.js("document.querySelector('[data-analytics-banner]')"), null, "not yet asked");
+    assert.ok(await shown("[data-analytics-banner]"), "asked");
+    assert.equal(await t.page.js(AFTER_NEXT_STEP), true);
+
+    await t.fresh({ width: 390, height: 844 });
+    await t.open("account");
+    assert.ok(await shown("[data-analytics-banner]"), "asked signed out");
+    assert.equal(await t.page.js(BEFORE_FOOTER), true);
+    await t.type("#signin-email", "name@example.com");
+    await t.click("[data-signin] button[type=submit]");
+    assert.ok(await shown("#signin-code"), "the code");
+    await t.type("#signin-code", "1234567890");
+    assert.ok(await t.page.until(AFTER_NEXT_STEP), "with the account");
   });
 
   test("/withdraw, first step with the sign-in open", async () => {

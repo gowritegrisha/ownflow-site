@@ -2,7 +2,7 @@
 <html lang="en" data-pages>
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js https://challenges.cloudflare.com 'sha256-BvA+AFONlF6NXQ6LCFSWR6s2Mv6G/wRCzKmuh09k2vw='; style-src 'self' 'sha256-KpzZg+aH1/W213sJpEPlvfvkGOavD6mXCul9HBstAnE='; font-src 'self'; img-src 'self'; connect-src 'self' https://vppwhrhiegiqijxupxvn.supabase.co https://eu.i.posthog.com https://eu-assets.i.posthog.com; frame-src https://challenges.cloudflare.com; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js https://challenges.cloudflare.com 'sha256-vmBoldv8/m2g40vk5ldJ336wDAVcVs/+gZMjwu2jwGI='; style-src 'self' 'sha256-KpzZg+aH1/W213sJpEPlvfvkGOavD6mXCul9HBstAnE='; font-src 'self'; img-src 'self'; connect-src 'self' https://vppwhrhiegiqijxupxvn.supabase.co https://eu.i.posthog.com https://eu-assets.i.posthog.com; frame-src https://challenges.cloudflare.com; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Your Ownflow account</title>
   <meta name="description" content="Your Ownflow plan and billing.">
@@ -17,13 +17,14 @@
   addEventListener("error", function (event) {
     // A script that did not load names itself; one that threw is named by the error.
     var from = event.target && event.target.getAttribute ? event.target.getAttribute("src") : event.filename;
-    if (/(^|\/)billing\.js$/.test(from || "")) document.querySelector("main").removeAttribute("aria-busy");
+    if (/(^|\/)billing\.js(\?|$)/.test(from || "")) document.querySelector("main").removeAttribute("aria-busy");
   }, true);
   </script>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="pages.css">
-  <link rel="stylesheet" href="billing/account.css">
+  <!-- The number goes up with a change that an older copy of the other file can't serve. -->
+  <link rel="stylesheet" href="billing/account.css?v=2">
   <noscript><link rel="stylesheet" href="billing/account-noscript.css"></noscript>
 </head>
 <body class="account" data-billing-page="account">
@@ -35,10 +36,11 @@
   <header class="site-header">
     <div class="w">
       <a class="logo" href="./" data-cta-id="account-header_logo"><img src="lockup-dark.svg" alt="Ownflow" width="122" height="18"></a>
-      <a class="way" href="#sign-up" data-way="sign_up" data-cta-id="account-header_sign_up" data-word="sign_up_link" hidden>Sign up</a>
-      <a class="way" href="account" data-way="log_in" data-cta-id="account-header_log_in" data-word="log_in_link" hidden>Log in</a>
-      <button type="button" class="way" data-way="back" data-cta-id="account-header_back" data-word="back_link" hidden>Back</button>
       <button type="button" class="way" data-way="log_out" data-action="sign_out" data-cta-id="account-sign_out" data-word="log_out" hidden>Log out</button>
+      <details class="nav-menu lang-menu">
+        <summary data-cta-id="account-language"><span data-lang-current>EN</span><svg width="10" height="5" viewBox="0 0 10 5" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M0 0l5 5 5-5"/></svg><span class="sr-only">Language · Idioma</span></summary>
+        <div role="group" aria-label="Language · Idioma" data-lang-switch></div>
+      </details>
     </div>
   </header>
   <!-- Outside main: without JavaScript main stays marked busy, and this sentence has to be read. -->
@@ -47,25 +49,40 @@
        from the start, so that the words are announced when they come into it. -->
   <div class="sr-only" role="status"><p data-account-loading data-word="account_loading" hidden>Loading your plan…</p></div>
   <main id="content" aria-busy="true">
-    <div class="billing-message" data-billing-message role="status" aria-live="polite" hidden></div>
+    <div class="billing-message col" data-billing-message role="status" aria-live="polite" hidden></div>
     <section data-account-signed-out hidden>
-      <div data-signin></div>
+      <div class="col" data-signin></div>
     </section>
     <section data-account-signed-in hidden>
       <div data-account-body hidden>
-        <h1 data-account-heading></h1>
-        <p class="lead" data-account-lead></p>
-        <div data-mac>
-          <p class="mac-open" data-word="mac_open">On your Mac, open</p>
-          <p class="mac-address" data-mac-address>ownflow.ai/download</p>
-          <p class="mac-how" data-mac-how></p>
-          <div data-mac-share></div>
+        <div class="col">
+          <h1 data-account-heading></h1>
+          <p class="lead" data-account-lead></p>
         </div>
-        <h2 class="sr-only" data-word="account_plan_heading">Plan</h2>
-        <div class="plan-box" data-plan-box></div>
-        <p class="fine" data-word="account_portal_line" data-portal-line hidden></p>
-        <h2 class="small-heading" data-word="account_withdrawal_heading"></h2>
-        <div class="withdrawal" data-withdrawal-row></div>
+        <!-- The next step. analytics.js asks its question right after it. -->
+        <div class="col" data-analytics-after>
+          <div class="next" data-testflight hidden></div>
+          <div data-mac>
+            <div class="next on-computer">
+              <a class="btn" href="download" data-cta-id="account-download" data-word="download_for_mac">Download for Mac</a>
+              <p class="under" data-mac-in-app></p>
+            </div>
+            <div class="mac-route on-phone">
+              <p class="mac-open" data-word="mac_open">On your Mac, open</p>
+              <p class="mac-address" data-mac-address>ownflow.ai/download</p>
+              <p class="mac-how" data-mac-how></p>
+              <button type="button" class="btn" data-copy-mac data-cta-id="account-copy_mac_link" data-word="copy_mac_link">Copy Mac link</button>
+              <p class="mac-status" role="status" data-mac-status></p>
+            </div>
+          </div>
+        </div>
+        <div class="col">
+          <h2 class="sr-only" data-word="account_plan_heading">Plan</h2>
+          <div class="plan-box" data-plan-box></div>
+          <p class="fine" data-word="account_portal_line" data-portal-line hidden></p>
+          <h2 class="small-heading" data-word="account_withdrawal_heading"></h2>
+          <div class="withdrawal" data-withdrawal-row></div>
+        </div>
       </div>
     </section>
     <!-- billing/account.css shows it while main is busy. -->
@@ -77,10 +94,6 @@
         <a href="terms" data-cta-id="account-footer_terms" data-terms-link data-word="terms_link">Terms</a>
         <a href="privacy" data-cta-id="account-footer_privacy" data-word="privacy_link">Privacy</a>
         <a href="support" data-cta-id="account-footer_support" data-word="support_link">Support</a>
-        <details class="nav-menu lang-menu">
-          <summary data-cta-id="account-language"><span data-lang-current>EN</span><svg width="10" height="5" viewBox="0 0 10 5" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M0 0l5 5 5-5"/></svg><span class="sr-only">Language · Idioma</span></summary>
-          <div role="group" aria-label="Language · Idioma" data-lang-switch></div>
-        </details>
       </div>
       <ul class="foot-legal">
         <li><a href="legal" data-cta-id="account-footer_legal" data-word="legal_link">Legal notice</a></li>
@@ -90,7 +103,7 @@
   </footer>
   </div>
   <script src="site.js"></script>
-  <script src="billing.js"></script>
+  <script src="billing.js?v=2"></script>
   <script src="analytics.js"></script>
 </body>
 </html>

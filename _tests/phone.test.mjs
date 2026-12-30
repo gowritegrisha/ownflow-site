@@ -53,7 +53,7 @@ describe("on a phone", { skip }, () => {
     await phone(t, { language: "es-ES" });
     await t.open("account");
     const say = (slot) => t.text(`[data-cta-id=account-${slot}]`);
-    for (const [slot, expected] of [["header_sign_up", "Regístrate"], ["footer_support", "Soporte"], ["footer_privacy", "Privacidad"],
+    for (const [slot, expected] of [["form_sign_up", "Regístrate"], ["footer_support", "Soporte"], ["footer_privacy", "Privacidad"],
       ["footer_terms", "Condiciones"], ["footer_legal", "Aviso legal"], ["footer_withdraw", "Desistir del contrato aquí"]]) {
       assert.equal(await say(slot), expected, slot);
     }
