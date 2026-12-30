@@ -206,7 +206,7 @@
   "log_out": "Log out",
   "continue_google": "Continue with Google",
   "no_google": "No Google account?",
-  "no_google_help": "New accounts currently require Google. You can still dictate and transcribe calls on a Mac without an account.",
+  "no_google_help": "For now, you need Google to sign up on this website. In the Mac app, you can sign up with your email and a password. You can still dictate and transcribe calls on a Mac without an account.",
   "in_app_browser": "To sign in with Google, open this page in your phone’s browser.",
   "or_divider": "or",
   "email_label": "Email address",
