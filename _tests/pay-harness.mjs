@@ -76,7 +76,11 @@ window.supabase = {
         async exchangeCodeForSession(code) {
           window.__sb.calls.push(["exchangeCodeForSession", code, location.href]);
           if (code === "bad") return { data: {}, error: { message: "bad code" } };
-          if (code === "linked") {
+          if (code === "relay") {
+            localStorage.setItem(KEY, JSON.stringify({
+              access_token: "relay-token", user: { email: "relay@example.com", app_metadata: { provider: "apple" } }
+            }));
+          } else if (code === "linked") {
             signIn("name@example.com", {
               last_sign_in_at: new Date().toISOString(),
               app_metadata: { provider: "google", providers: ["google", "apple"] },
@@ -197,7 +201,7 @@ function answer(state, method, route, auth, body) {
   const failing = state.fail[`${method} ${route}`];
   if (failing) return error(failing.status, failing.code, failing.message);
   const open = route === "/billing/withdraw_form";
-  if (!open && auth !== "Bearer stub-token") return error(401, "unauthorized");
+  if (!open && auth !== "Bearer stub-token" && auth !== "Bearer relay-token") return error(401, "unauthorized");
   const ok = (value) => ({ status: 200, body: value });
   switch (`${method} ${route}`) {
     case "POST /auth/admit":

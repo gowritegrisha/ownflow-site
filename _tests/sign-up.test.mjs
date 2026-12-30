@@ -95,7 +95,7 @@ describe("the emailed code, while it creates no account", { skip }, () => {
 
 describe("the emailed code, with the switch turned for Mac 0.12.0", { skip }, () => {
   let t;
-  before(async () => (t = await setup({ codeSignUpOpen: true })));
+  before(async () => (t = await setup({ codeSignUpOpen: true, maxOpen: true })));
   after(async () => t?.close());
 
   test("/account#sign-up offers the code too", async () => {
@@ -104,14 +104,101 @@ describe("the emailed code, with the switch turned for Mac 0.12.0", { skip }, ()
     assert.equal(await t.visible("#signin-email"), true);
   });
 
-  for (const name of PAGES) {
-    test(`/${name}: an address with no account gets a code, as before`, async () => {
-      await askForCode(t, name, "stranger@example.com");
-      assert.ok(await codeField(t), await t.text("main"));
-      assert.deepEqual(await asked(t), [true]);
-      assert.equal(await t.text("#signin-error"), "");
+  test("/account can send a code to a new address", async () => {
+    await askForCode(t, "account", "stranger@example.com");
+    assert.ok(await codeField(t), await t.text("main"));
+    assert.deepEqual(await asked(t), [true]);
+    assert.equal(await t.text("#signin-error"), "");
+  });
+
+  for (const lang of ["en", "es"]) {
+    for (const plan of ["pro", "max"]) {
+      test(`${lang}: Apple returns to ${plan} checkout with the relay account`, async () => {
+        await t.fresh({ language: lang });
+        t.srv.state.extra = { max_prices: [{ amount: 6900, currency: "eur" }] };
+        const target = plan === "max" ? "buy?plan=max" : "buy";
+        await t.open(target);
+        await t.sees(word("apple_relay", {}, lang));
+        assert.equal(await t.page.js("location.pathname"), "/account");
+        await t.click("[data-action=sign_in_apple]");
+        assert.ok(await t.page.until("window.__sb?.calls.some(([name]) => name === 'signInWithOAuth')"));
+        const args = await t.page.js("window.__sb.calls.find(([name]) => name === 'signInWithOAuth')[1]");
+        assert.equal(args.provider, "apple");
+        assert.equal(args.options.redirectTo, t.base + "/account");
+        await t.open("account?code=relay");
+        await t.sees("relay@example.com");
+        assert.equal(await t.page.js("location.href"), t.base + "/" + target);
+        assert.equal(await t.page.js("document.documentElement.lang"), lang);
+        await t.click("#buy-consent");
+        await t.click("[data-buy-continue]");
+        assert.ok(await t.page.until("location.hostname === 'checkout.stripe.test'"));
+        const [checkout] = t.calls("/billing/checkout");
+        assert.equal(checkout.auth, "Bearer relay-token");
+        assert.equal(checkout.body.plan_id, plan);
+      });
+    }
+
+    test(`${lang}: withdrawal stays open, optional code sign-in returns without a redirect loop`, async () => {
+      await t.fresh({ language: lang });
+      await t.open("withdraw");
+      assert.equal(await t.visible("[data-withdraw-start]"), true);
+      assert.equal(await t.page.js("!!document.querySelector('#signin-email')"), false);
+      await t.click("[data-withdraw-sign-in-open]");
+      assert.ok(await t.page.until("location.pathname === '/account' && document.querySelector('.relay')"));
+      await t.sees(word("apple_relay", {}, lang));
+      await t.type("#signin-email", "name@example.com");
+      await t.click(SEND);
+      assert.ok(await codeField(t));
+      await enterCode(t, CODE);
+      assert.ok(await t.page.until("location.pathname === '/withdraw' && document.querySelector('[data-signed-in-only]')?.checkVisibility()"));
+      assert.equal(await t.page.js("document.documentElement.lang"), lang);
+      await t.page.js("history.back()");
+      await t.page.wait(300);
+      assert.equal(await t.page.js("location.pathname"), "/withdraw");
+      assert.deepEqual(t.calls("/billing/withdraw"), []);
     });
   }
+
+  test("Back through sign-up history after Max sign-in does not reopen checkout", async () => {
+    await t.fresh();
+    t.srv.state.extra = { max_prices: [{ amount: 6900, currency: "eur" }] };
+    await t.open("withdraw");
+    await t.open("buy?plan=max");
+    await t.sees(word("apple_relay"));
+    await t.click("[data-way=sign_up]");
+    assert.ok(await t.page.until("document.querySelector('[data-way=log_in]')"));
+    await t.click("[data-way=log_in]");
+    assert.ok(await t.page.until("document.querySelector('[data-way=sign_up]')"));
+    await t.type("#signin-email", "name@example.com");
+    await t.click(SEND);
+    assert.ok(await codeField(t));
+    await enterCode(t, CODE);
+    assert.ok(await t.page.until("location.search === '?plan=max' && document.querySelector('#buy-consent')?.checkVisibility()"));
+    await t.page.js("history.back()");
+    assert.ok(await t.page.until("location.pathname === '/account'"));
+    await t.page.wait(300);
+    assert.equal(await t.page.js("location.pathname"), "/account");
+  });
+
+  test("the public withdrawal form still submits without a session", async () => {
+    await t.fresh();
+    await t.open("withdraw");
+    await t.click("[data-withdraw-start]");
+    await t.type("#withdraw-name", "Ana Example");
+    await t.type("#withdraw-account-email", "name@example.com");
+    await t.click("[data-withdraw-confirm]");
+    assert.ok(await t.page.until("document.querySelector('[data-withdraw-step=done]').checkVisibility()"));
+    assert.deepEqual(t.calls().map(({ route, auth }) => [route, auth]), [["/billing/withdraw_form", null]]);
+  });
+
+  test("a stored URL cannot redirect a provider callback", async () => {
+    await t.fresh();
+    await t.open("account");
+    await t.page.js("sessionStorage.setItem('ownflow_billing_return', '//example.invalid')");
+    await t.open("account?code=relay");
+    await t.sees("relay@example.com");
+    assert.equal(await t.page.js("location.href"), t.base + "/account");
+  });
 });
 
 test("billing.js holds the switch once, and it is off while the Mac download is older than 0.12.0", () => {
