@@ -47,7 +47,8 @@ const TEST_KEY = "1x00000000000000000000AA";
 const TEST_KEY_INTERACTIVE = "3x00000000000000000000FF";
 const SOURCE_LINES = {
   parent: 'var MAC_PARENT = "tauri://localhost";',
-  key: 'var SITE_KEY = "";',
+  // whatever key the file holds, or none
+  key: /var SITE_KEY = "[^"]*";/,
 };
 const TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -64,11 +65,14 @@ function read(rel, root = SITE) {
   return fs.readFileSync(path.join(root, rel), "utf8");
 }
 
-// captcha.js with test values in place of the shipped constants.
+// captcha.js with test values in place of the shipped constants. A key of "" empties the slot.
 function source({ parent = null, key = null } = {}) {
   let js = read("captcha.js");
   if (parent) js = js.replace(SOURCE_LINES.parent, `var MAC_PARENT = ${JSON.stringify(parent)};`);
-  if (key) js = js.replace(SOURCE_LINES.key, `var SITE_KEY = ${JSON.stringify(key)};`);
+  if (key !== null) {
+    assert.match(js, SOURCE_LINES.key);
+    js = js.replace(SOURCE_LINES.key, `var SITE_KEY = ${JSON.stringify(key)};`);
+  }
   return js;
 }
 
@@ -278,8 +282,8 @@ describe("captcha page: message contract", () => {
     ["framed twice, the inner page the Mac app's", { framing: "grandchild", ancestors: [MAC_PARENT, "https://example.com"] }],
     ["framed in a browser with no ancestorOrigins", { framing: "no-ancestor-origins" }],
     ["framed by another origin, with the iPhone handler present", { framing: "child", ancestors: ["https://example.com"], handler: true }],
-    ["framed by the Mac app's page, with the shipped empty site key", { framing: "child", ancestors: [MAC_PARENT], key: "" }],
-    ["top-level with the handler, with the shipped empty site key", { framing: "top", handler: true, key: "" }],
+    ["framed by the Mac app's page, with an empty site key", { framing: "child", ancestors: [MAC_PARENT], key: "" }],
+    ["top-level with the handler, with an empty site key", { framing: "top", handler: true, key: "" }],
   ]) {
     test(`${name}: no Turnstile script, no widget, no message`, () => {
       const out = run(setup);

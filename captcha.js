@@ -28,8 +28,9 @@
   var MAC_PARENT = "tauri://localhost";
   /* The iPhone app's script message handler. */
   var IPHONE_HANDLER = "ownflow_captcha";
-  /* The production Turnstile site key. A site key is public by design. It stays empty
-     until the Turnstile site exists, and while it is empty the page does nothing. */
+  /* The production Turnstile site key. A site key is public by design. billing.js holds
+     the same one (turnstile_site_key), so set both together. While it is empty the page
+     does nothing. */
   var SITE_KEY = "";
   /* Explicit rendering, so nothing renders until a host has been found. */
   var ON_TURNSTILE_LOAD = "ownflowCaptchaReady";

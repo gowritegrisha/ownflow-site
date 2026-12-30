@@ -88,19 +88,24 @@ describe("in a browser", { skip: HAVE_CHROME ? false : "Google Chrome is not her
     assert.equal(await open("updates"), false, "one at a time");
   });
 
-  test("the analytics question opens with what is sent, and More holds the rest", async () => {
+  test("the analytics question is one line, and Details holds the rest", async () => {
     await page.open(`${base}/terms`);
     await page.js("localStorage.clear()");
     await page.open(`${base}/terms`);
-    assert.ok(await page.until("document.querySelector('[data-analytics-banner] summary')"));
+    assert.ok(await page.until("document.querySelector('[data-analytics-banner]')"));
     const banner = "document.querySelector('[data-analytics-banner]')";
-    assert.equal(await page.js(`${banner}.querySelector('b').textContent`), "Can we count this visit?");
-    assert.equal(await page.js(`${banner}.querySelector('details').open`), false);
-    assert.match(await page.js(`${banner}.querySelector('details p').textContent`), /^This browser keeps random IDs.*Privacy$/);
-    assert.deepEqual(await page.js(`[...${banner}.querySelectorAll('button')].map((b) => b.textContent)`), ["Allow", "Don't allow"]);
+    const texts = (selector) => page.js(`[...${banner}.querySelectorAll('${selector}')].filter((n) => n.checkVisibility()).map((n) => n.textContent)`);
+    assert.deepEqual(await texts("h2, p, a"), ["Allow site analytics?", "Visits on some pages may be recorded."]);
+    assert.deepEqual(await texts("button"), ["Details", "Allow", "Don’t allow"]);
+    await page.js(`${banner}.querySelector('[aria-expanded="false"]').click()`);
+    const open = await texts("h2, p, a");
+    assert.equal(open.length, 5);
+    assert.match(open[1], /^If you allow it, PostHog in the EU receives /);
+    assert.equal(open[4], "Privacy");
+    assert.equal(await page.js(`${banner}.querySelector('[aria-controls]').getAttribute('aria-expanded')`), "true");
   });
 
-  test("the question covers under 30% of a 393 by 760 screen", async () => {
+  test("the question takes under 30% of a 393 by 760 screen", async () => {
     await page.send("Emulation.setDeviceMetricsOverride", { width: 393, height: 760, deviceScaleFactor: 1, mobile: true });
     await page.open(`${base}/download`);
     assert.ok(await page.until("document.querySelector('[data-analytics-banner]')"));

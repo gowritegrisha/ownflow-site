@@ -18,6 +18,9 @@ import { PRO, SESSION, SITE, setup, word } from "./pay-harness.mjs";
 const PAGES = ["account.html", "billing/done.html", "buy.html", "withdraw.html"];
 const read = (name) => fs.readFileSync(path.join(SITE, name), "utf8");
 const skip = HAVE_CHROME ? false : `no Chrome at ${CHROME}`;
+// What the site key slot may hold: nothing, or a real site key. A secret key starts with the same 0x and is
+// longer, so the length is what keeps one out of this public repository.
+const SITE_KEY_SLOT = /^(0x[A-Za-z0-9_-]{18,28})?$/;
 
 /** The page's policy as { directive: [sources] }. */
 function policy(name) {
@@ -41,22 +44,35 @@ describe("the files", () => {
     }
   });
 
-  // buy.html and withdraw.html draw the analytics question with the style that analytics.js writes into the page.
-  test("the pages that take analytics.js's own style allow exactly that style", () => {
-    const style = read("analytics.js").split("const STYLE = `")[1].split("`;")[0];
-    const hash = `'sha256-${crypto.createHash("sha256").update(style).digest("base64")}'`;
-    for (const name of PAGES) {
-      const own = !/<html lang="en" data-pages>/.test(read(name));
-      assert.deepEqual(policy(name)["style-src"], own ? ["'self'", hash] : ["'self'"], name);
-    }
+  // /account ends its own wait with a script written into the page, which no lost download can take away.
+  test("account.html has one script of its own, and its policy names it by hash", () => {
+    const own = [...read("account.html").matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+    assert.equal(own.length, 1);
+    const hash = `'sha256-${crypto.createHash("sha256").update(own[0]).digest("base64")}'`;
+    assert.ok(policy("account.html")["script-src"].includes(hash), `script-src names ${hash}`);
   });
 
-  test("CAPTCHA is off, and the key is the one the apps' page has", () => {
+  // Each of them draws the analytics question with the style that analytics.js writes into the page.
+  test("each page's policy allows exactly the style that analytics.js writes", () => {
+    const style = read("analytics.js").split("const STYLE = `")[1].split("`;")[0];
+    const hash = `'sha256-${crypto.createHash("sha256").update(style).digest("base64")}'`;
+    for (const name of PAGES) assert.deepEqual(policy(name)["style-src"], ["'self'", hash], name);
+  });
+
+  // Cloudflare's test keys start with 1x, 2x or 3x and check nobody, so they never belong in the site.
+  test("the site key slot is empty or holds a real key, the same one the apps' page has", () => {
     const site = read("billing.js").match(/turnstile_site_key: "([^"]*)"/)[1];
     assert.equal(site, read("captcha.js").match(/var SITE_KEY = "([^"]*)"/)[1]);
-    assert.equal(site, "");
+    assert.match(site, SITE_KEY_SLOT);
     assert.match(read("billing.js"), /stripe_domain: "stripe\.com",/);
     assert.match(read("billing.js"), /sales_open: true,/);
+  });
+
+  // Made-up values with the shape of each kind, so the check is tried while the slot is empty.
+  test("the site key slot takes a site key and refuses a secret or a test key", () => {
+    const shaped = (length) => "0x4" + "A".repeat(length - 3);
+    for (const value of ["", shaped(24), shaped(25)]) assert.match(value, SITE_KEY_SLOT);
+    for (const value of [shaped(34), shaped(37), "0x4", "1x00000000000000000000AA"]) assert.doesNotMatch(value, SITE_KEY_SLOT);
   });
 });
 
@@ -129,10 +145,74 @@ describe("the emailed code with a site key set", { skip }, () => {
     await t.click("[data-signin] button[type=submit]");
   }
 
+  /** The person's first touch of the email field, which starts the check. */
+  async function touch() {
+    // headless Chrome has no system focus, and without it focus() fires no event
+    await t.page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+    await t.page.js("document.querySelector('#signin-email').focus()");
+    assert.ok(await t.page.until("window.__ts?.rendered.length > 0"), "a widget");
+  }
+
+  test("the check starts with the email field, not with the page or the Google button", async () => {
+    await t.fresh();
+    await t.open("account");
+    await t.page.wait(300);
+    assert.equal(await t.page.js("window.__ts?.rendered.length ?? 0"), 0, "none on the page as it opens");
+    await t.click("[data-action=sign_in_google]");
+    assert.ok(await t.page.until("window.__sb && window.__sb.calls.some((c) => c[0] === 'signInWithOAuth')"));
+    assert.equal(await t.page.js("window.__ts?.rendered.length ?? 0"), 0, "none for Google");
+  });
+
+  test("the newest answer goes with the request, and one that ran out does not", async () => {
+    await t.fresh();
+    await t.open("account");
+    await touch();
+    await t.page.wait(200);
+    await t.page.js("window.__ts.options[0].callback('captcha-renewed')");
+    await ask("limit@example.com");
+    await t.sees(word("err_too_many_emails"));
+    assert.deepEqual(await sent(), ["captcha-renewed"]);
+    // the widget after a refusal is a new one; its answer runs out, and the request waits for the next
+    assert.ok(await t.page.until("window.__ts.options.length > 1"), "a new widget");
+    await t.page.wait(200);
+    await t.page.js("window.__ts.options.at(-1)['expired-callback']()");
+    await ask("name@example.com");
+    await t.page.wait(300);
+    assert.equal((await sent()).length, 1, "nothing sent while there is no answer");
+    await t.page.js("window.__ts.options.at(-1).callback('captcha-after')");
+    assert.ok(await t.page.until("document.querySelector('#signin-code')"));
+    assert.deepEqual((await sent()).at(-1), "captcha-after");
+  });
+
+  test("a change of language while the sign-in library loads still sends an answer", async () => {
+    await t.fresh();
+    t.srv.state.libraryDelay = 1500;
+    await t.open("account");
+    await touch();
+    await ask("name@example.com");
+    await t.click("[data-action=language][data-lang=es]");
+    assert.ok(await t.page.until("document.documentElement.lang === 'es'"), "the form is drawn again in Spanish");
+    assert.equal(await t.page.js("window.__sb?.calls.length ?? 0"), 0, "before the library came");
+    assert.ok(await t.page.until("document.querySelector('#signin-code')"));
+    const answers = await sent();
+    assert.equal(answers.length, 1);
+    assert.match(String(answers[0]), /^captcha-answer-\d+$/);
+  });
+
+  test("a code asked for without focus on the email field carries an answer", async () => {
+    await t.fresh();
+    await t.open("account");
+    // as a browser's autofill leaves it: filled and sent, never focused
+    await t.page.js("document.querySelector('#signin-email').value = 'name@example.com'; document.querySelector('[data-signin] form').requestSubmit()");
+    assert.ok(await t.page.until("document.querySelector('#signin-code')"));
+    assert.equal(await t.page.js("window.__ts.rendered.length"), 1, "one widget");
+    assert.deepEqual(await sent(), ["captcha-answer-1"]);
+  });
+
   test("each request carries a fresh CAPTCHA answer", async () => {
     await t.fresh();
     await t.open("account");
-    assert.ok(await t.page.until("window.__ts?.rendered.length > 0"), "a widget");
+    await touch();
     await ask("limit@example.com");
     await t.sees(word("err_too_many_emails"));
     await ask("name@example.com");
@@ -145,20 +225,23 @@ describe("the emailed code with a site key set", { skip }, () => {
   });
 });
 
-describe("the emailed code with no site key (the site as it is)", { skip }, () => {
+describe("the emailed code with no site key", { skip }, () => {
   let t;
   before(async () => (t = await setup()));
   after(async () => t?.close());
 
-  test("no widget is loaded and no answer is sent", async () => {
+  test("no widget is loaded, Cloudflare is asked nothing, and no answer is sent", async () => {
     await t.fresh();
     await t.open("account");
+    // the first use of the email field is what starts the check when there is a key
+    await t.page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+    await t.page.js("document.querySelector('#signin-email').focus()");
     await t.type("#signin-email", "name@example.com");
     await t.click("[data-signin] button[type=submit]");
     assert.ok(await t.page.until("document.querySelector('#signin-code')"));
     assert.deepEqual(await t.page.js("window.__sb.calls.filter((c) => c[0] === 'signInWithOtp').map((c) => 'captchaToken' in c[1].options)"), [false]);
     assert.equal(await t.page.js("document.querySelector('[data-captcha]') === null"), true);
-    assert.equal(t.srv.log.filter((r) => r.path === "/ts/api.js").length, 0);
+    assert.deepEqual(t.cloudflare, []);
   });
 });
 

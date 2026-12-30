@@ -96,8 +96,6 @@ main p a:not([class])~a:not([class]){padding-block:1px 25px}
 /* footer, on night and on paper */
 .site-footer{color:#ccd2e2;font-size:15.5px;border-top:1px solid #ffffff21;padding:20px 0 26px;background:var(--night)}.site-footer nav,.site-footer div,.site-footer ul{display:flex;flex-wrap:wrap;gap:0 26px;align-items:center}.site-footer nav{justify-content:space-between}.site-footer h2{font:inherit;font-weight:600;letter-spacing:0;color:#fff}.site-footer a,.site-footer .analytics-footer-button{display:flex;align-items:center;min-height:44px;height:auto;text-decoration:none;color:inherit}.site-footer [aria-current]{text-decoration:underline;text-underline-offset:5px}
 .on-paper{background:var(--paper);color:var(--soft);border-color:var(--line)}.on-paper h2{color:var(--ink)}
-/* the question about analytics */
-.analytics-banner{position:fixed;z-index:30;left:20px;bottom:20px;width:min(440px,100vw - 40px);padding:20px;border-radius:22px;background:#17181c;color:#f2f1ed;font-size:15px;line-height:1.45;box-shadow:inset 0 0 0 1px #ffffff29,0 26px 70px -14px #000000b3}.analytics-banner b{display:block;font-size:18px;font-weight:600;letter-spacing:-.015em;margin-bottom:4px}.analytics-banner summary{display:inline-flex;align-items:center;min-height:44px;font-weight:600;text-decoration:underline;text-underline-offset:4px}.analytics-banner details p{padding-bottom:10px}.analytics-banner details[open] summary{display:none}.analytics-banner details[open]{padding-top:8px}.analytics-banner-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}.analytics-banner button{min-height:46px;border-radius:24px;background:#f2f1ed;color:#12151f;font-weight:600;font-size:16px}
 @media(max-width:900px){.two,.split,.split.flip{grid-template-columns:minmax(0,1fr)}.split figure,.split.flip figure{order:0}.intro,.row,.tell,.where dl div{grid-template-columns:minmax(0,1fr)}.intro .txt{grid-column:1}.row>h2{position:static}.fold>.fold-body{margin-left:0}}
 @media(max-width:600px){
 body{font-size:17px}.site-header nav,.mac{display:none!important}.phn{display:inline-flex!important}
@@ -110,10 +108,9 @@ body{font-size:17px}.site-header nav,.mac{display:none!important}.phn{display:in
 .desk{margin-inline:-6px;padding:22px 12px}.stage{margin-top:8px}.one h1{font-size:40px}
 .lost .pill{scale:1.2;margin-bottom:40px}.pill{height:60px;padding:0 9px 0 16px;gap:11px;font-size:17px}.mt i:nth-child(n+8){display:none}
 .split{margin-top:44px}.split figure{margin-top:4px}
-.analytics-banner{left:10px;right:10px;bottom:10px;width:auto;padding:14px 16px;font-size:14.5px;line-height:1.4}.analytics-banner b{font-size:17px;margin-bottom:2px}.analytics-banner button{min-height:44px}.analytics-banner details[open]{max-height:40vh;overflow:auto}
 .site-footer nav{display:block}.site-footer>nav>div{gap:0 22px}.on-paper nav div+div{margin-top:4px}}
 @media(prefers-reduced-motion:no-preference){.btn{transition:opacity .15s}.btn:hover{opacity:.88}}
-@media print{.site-header,.site-footer,.analytics-banner{display:none}.band{background:none;color:#000;padding:0 0 20px}.paper{background:none}}
+@media print{.site-header,.site-footer{display:none}.band{background:none;color:#000;padding:0 0 20px}.paper{background:none}}
 /* fixes after the first look */
 .site-header .btn{background:#fff;color:var(--ink)}
 .sky:not(.full){padding-bottom:clamp(170px,15vw,220px)}.sky:not(.full):after{content:"";position:absolute;inset:auto 0 0;height:clamp(130px,12vw,180px);pointer-events:none;background:linear-gradient(#a9708f00 0,#a9708f8c 30%,#cf9bacd9 55%,#e6c4ca 76%,var(--paper) 100%)}.sky>.w{position:relative;z-index:1}
@@ -132,6 +129,3 @@ h1,h2,h3,.btn,.fold>summary{overflow-wrap:anywhere;min-width:0}.btn{max-width:10
 .hero-fine{margin-top:14px;color:#fff}
 .paper.paper-meetings{padding-bottom:0}.paper-meetings>.w{padding-top:clamp(28px,4vw,56px)}
 .card p:not([hidden])+h2.big,.card .billing-who:not([hidden])~h2.big{margin-top:24px}
-/* on the pages of a purchase the question stands in the page, after the content, so it never lies over a button */
-.analytics-banner.analytics-banner-inline{position:static;width:min(28rem,100% - 2rem);margin:2rem auto;box-shadow:none;border:1px solid #ffffff29}
-.analytics-banner-inline details[open]{max-height:none}

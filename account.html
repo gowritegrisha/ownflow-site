@@ -2,72 +2,108 @@
 <html lang="en" data-pages>
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js https://challenges.cloudflare.com; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://vppwhrhiegiqijxupxvn.supabase.co https://eu.i.posthog.com https://eu-assets.i.posthog.com; frame-src https://challenges.cloudflare.com; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js https://challenges.cloudflare.com 'sha256-vmBoldv8/m2g40vk5ldJ336wDAVcVs/+gZMjwu2jwGI='; style-src 'self' 'sha256-KpzZg+aH1/W213sJpEPlvfvkGOavD6mXCul9HBstAnE='; font-src 'self'; img-src 'self'; connect-src 'self' https://vppwhrhiegiqijxupxvn.supabase.co https://eu.i.posthog.com https://eu-assets.i.posthog.com; frame-src https://challenges.cloudflare.com; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Your Ownflow account</title>
   <meta name="description" content="Your Ownflow plan and billing.">
   <meta name="robots" content="noindex">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta name="color-scheme" content="light">
+  <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0a0f1f">
+  <!-- Written into the page, so that no lost download takes it away (the policy above allows this text by its hash).
+       Without it a billing.js that does not load, or throws as it is read, leaves main busy and the ring turning.
+       It stands above the stylesheets so that it waits for none of them and holds nothing else back. -->
+  <script>
+  addEventListener("error", function (event) {
+    // A script that did not load names itself; one that threw is named by the error.
+    var from = event.target && event.target.getAttribute ? event.target.getAttribute("src") : event.filename;
+    if (/(^|\/)billing\.js(\?|$)/.test(from || "")) document.querySelector("main").removeAttribute("aria-busy");
+  }, true);
+  </script>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="pages.css">
-  <link rel="stylesheet" href="billing/pay.css">
+  <!-- The number goes up with a change that an older copy of the other file can't serve. -->
+  <link rel="stylesheet" href="billing/account.css?v=4">
+  <noscript><link rel="stylesheet" href="billing/account-noscript.css"></noscript>
 </head>
-<body data-billing-page="account">
+<body class="account" data-billing-page="account">
+  <!-- /account#sign-up opens "Create an account". -->
+  <span id="sign-up"></span>
   <a class="skip" href="#content" data-cta-id="account-skip_link" data-word="skip_link">Skip to content</a>
+  <!-- The column is this element's, not body's: analytics.js lengthens body after its question is answered. -->
+  <div class="page">
   <header class="site-header">
     <div class="w">
       <a class="logo" href="./" data-cta-id="account-header_logo"><img src="lockup-dark.svg" alt="Ownflow" width="122" height="18"></a>
-      <nav aria-label="Main"><a href="./#jobs" data-cta-id="account-header_jobs" data-word="jobs_link">What it does</a><a href="pricing" data-cta-id="account-header_pricing" data-word="price_link">Price</a><a href="account" data-cta-id="account-header_log_in" aria-current="page" data-word="log_in_link">Log in</a></nav>
-      <a class="btn mac" href="download" data-cta-id="account-header_download" data-word="header_download">Download</a>
-      <a class="btn phn" href="mailto:?subject=Ownflow%20for%20Mac&body=https%3A%2F%2Fownflow.ai%2Fdownload" data-cta-id="account-header_send_link" data-word="header_send_link">Get the link</a>
+      <button type="button" class="way" data-way="log_out" data-action="sign_out" data-cta-id="account-sign_out" data-word="log_out" hidden>Log out</button>
+      <details class="nav-menu lang-menu">
+        <summary data-cta-id="account-language"><span data-lang-current>EN</span><svg width="10" height="5" viewBox="0 0 10 5" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M0 0l5 5 5-5"/></svg><span class="sr-only">Language · Idioma</span></summary>
+        <div role="group" aria-label="Language · Idioma" data-lang-switch></div>
+      </details>
     </div>
   </header>
-  <main id="content">
-    <div class="sky full"><div class="w"><div class="one">
-    <div class="lang-switch" role="group" aria-label="Language · Idioma" data-lang-switch></div>
-    <h1 data-word="account_title">Your account</h1>
-    <div class="billing-message" data-billing-message role="status" aria-live="polite" hidden></div>
-    <div class="card">
+  <!-- Outside main: without JavaScript main stays marked busy, and this sentence has to be read. -->
+  <noscript><p class="lead">This page needs JavaScript to sign in.</p></noscript>
+  <!-- Outside main too: what a screen reader is told while a signed-in person's account is on its way. The box is there
+       from the start, so that the words are announced when they come into it. -->
+  <div class="sr-only" role="status"><p data-account-loading data-word="account_loading" hidden>Loading your plan…</p></div>
+  <main id="content" aria-busy="true">
+    <div class="billing-message col" data-billing-message role="status" aria-live="polite" hidden></div>
     <section data-account-signed-out hidden>
-      <p data-word="account_signed_out_lead"></p>
-      <div data-signin></div>
+      <div class="col" data-signin></div>
     </section>
     <section data-account-signed-in hidden>
-      <div class="billing-who" data-billing-who hidden></div>
-      <h2 data-word="account_plan_heading">Plan</h2>
-      <div class="plan-box" data-plan-box></div>
-      <p class="fine" data-word="account_portal_line" data-portal-line hidden></p>
-      <h2 data-word="account_withdrawal_heading"></h2>
-      <div class="plan-box" data-withdrawal-row></div>
+      <div data-account-body hidden>
+        <div class="col">
+          <h1 data-account-heading></h1>
+          <p class="lead" data-account-lead></p>
+        </div>
+        <!-- The next step. analytics.js asks its question right after it. -->
+        <div class="col" data-analytics-after>
+          <div class="next" data-testflight hidden></div>
+          <div data-mac>
+            <div class="next on-computer">
+              <a class="btn" href="download" data-cta-id="account-download" data-word="download_for_mac">Download for Mac</a>
+              <p class="under" data-mac-in-app></p>
+            </div>
+            <div class="mac-route on-phone">
+              <p class="mac-open" data-word="mac_open">On your Mac, open</p>
+              <p class="mac-address" data-mac-address>ownflow.ai/download</p>
+              <p class="mac-how" data-mac-how></p>
+              <button type="button" class="btn" data-copy-mac data-cta-id="account-copy_mac_link" data-word="copy_mac_link">Copy Mac link</button>
+              <p class="mac-status" role="status" data-mac-status></p>
+            </div>
+          </div>
+        </div>
+        <div class="col">
+          <h2 class="sr-only" data-word="account_plan_heading">Plan</h2>
+          <div class="plan-box" data-plan-box></div>
+          <p class="fine" data-word="account_portal_line" data-portal-line hidden></p>
+          <h2 class="small-heading" data-word="account_withdrawal_heading"></h2>
+          <div class="withdrawal" data-withdrawal-row></div>
+        </div>
+      </div>
     </section>
-    <noscript><p>This page needs JavaScript to sign in.</p></noscript>
-    </div>
-    </div></div></div>
+    <!-- billing/account.css shows it while main is busy. -->
+    <div data-loading-ring aria-hidden="true"></div>
   </main>
   <footer class="site-footer">
-    <nav class="w" aria-label="Footer">
-      <div>
-        <a href="pricing" data-cta-id="account-footer_pricing" data-word="pricing_link">Pricing</a>
+    <nav aria-label="Footer">
+      <div class="foot-row">
+        <a href="terms" data-cta-id="account-footer_terms" data-terms-link data-word="terms_link">Terms</a>
+        <a href="privacy" data-cta-id="account-footer_privacy" data-word="privacy_link">Privacy</a>
         <a href="support" data-cta-id="account-footer_support" data-word="support_link">Support</a>
-        <a href="https://github.com/gowritegrisha/ownflow-releases/releases/latest" data-cta-id="account-footer_changelog" data-word="changelog_link">Changelog</a>
-        <a href="account" data-cta-id="account-footer_log_in" aria-current="page" data-word="log_in_link">Log in</a>
       </div>
-      <div>
-        <h2>Legal</h2>
-        <ul>
-          <li><a href="privacy" data-cta-id="account-footer_privacy" data-word="privacy_link">Privacy</a></li>
-          <li><a href="terms" data-cta-id="account-footer_terms" data-terms-link data-word="terms_link">Terms</a></li>
-          <li><a href="legal" data-cta-id="account-footer_legal" data-word="legal_link">Legal notice</a></li>
-          <li><a href="withdraw" data-cta-id="account-footer_withdraw" data-word="withdraw_here">Withdraw from contract here</a></li>
-        </ul>
-      </div>
+      <ul class="foot-legal">
+        <li><a href="legal" data-cta-id="account-footer_legal" data-word="legal_link">Legal notice</a></li>
+        <li><a href="withdraw" data-cta-id="account-footer_withdraw" data-word="withdraw_here">Withdraw from contract here</a></li>
+      </ul>
     </nav>
   </footer>
+  </div>
   <script src="site.js"></script>
-  <script src="billing.js"></script>
+  <script src="billing.js?v=4"></script>
   <script src="analytics.js"></script>
 </body>
 </html>

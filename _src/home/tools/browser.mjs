@@ -1,6 +1,7 @@
-// The browsers of the checks that try the page (try-home, steady-home, touch-home). Headless; the recordings play at
-// volume 0, so a run is silent while everything else about the sound stays as it is. The analytics banner is answered
-// with "no" beforehand. PLAYWRIGHT_MODULE names Playwright, as for check-home-v6.
+// The browsers of the checks that try the page (check-home-v7). Headless; the recordings play at volume 0, so a run is
+// silent while everything else about the sound stays as it is. The analytics banner is answered with "no" beforehand.
+// PLAYWRIGHT_MODULE names Playwright (default: playwright for Chrome, playwright-core for WebKit; Chrome is the installed
+// Google Chrome, WebKit the build that package ships with).
 import { createRequire } from 'node:module';
 
 export const [url, ...args] = process.argv.slice(2);
@@ -26,14 +27,5 @@ export const newPage = async (browser, options = {}) => {
   }, denied);
   return { context, page: await context.newPage() };
 };
-
-// Brings scene n to the screen. On a phone every job is a block with its own window, which is scrolled to; where the
-// five share one place, the position in the section picks the scene. At is where in that scene's stretch to stop
-export const toScene = (page, n, at = 0.5) => page.evaluate(([n, at]) => {
-  const d = document.querySelectorAll('.desk')[n];
-  if (d.closest('li')) return d.scrollIntoView({ block: 'center', behavior: 'instant' });
-  const J = document.querySelector('.jobs');
-  scrollTo({ top: J.offsetTop + (J.offsetHeight - innerHeight) * (n + at) / 5, behavior: 'instant' });
-}, [n, at]);
 
 export const close = browser => Promise.race([browser.close(), new Promise(done => setTimeout(done, 3000))]);

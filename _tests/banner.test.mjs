@@ -1,7 +1,9 @@
-// The analytics question on the pages of a purchase, in headless Chrome against
-// the pretend server of pay-harness.mjs. It stands in the page after the content
-// and before the footer, so that at no size of window does it lie over a button
-// or a field, wherever the page is scrolled to, and answering it moves nothing.
+// The analytics question, in headless Chrome against the pretend server of
+// pay-harness.mjs. It stands in the page and never floats: just above the footer
+// on the pages of a purchase, after the next step on "Your account", after a
+// section of the page on the longer ones. So
+// at no size of window does it lie over a button or a field, wherever the page is
+// scrolled to, and answering it moves nothing above it.
 //
 //   node --test _tests/banner.test.mjs
 //
@@ -49,46 +51,62 @@ const MEASURE = `(() => {
   return { controls: controls.length, covered: [...covered] };
 })()`;
 
-// Where the box stands: in the document after main and before the footer, static,
-// without a shadow, centred and no wider than 28rem, with room around it.
+// Where the box stands on a page of one screen: in the document after main and before the footer, or, on "Your
+// account", in main right after the next step and before the plan. Static, without a shadow, centred with 16 px at
+// least at each side and no wider than the design's 416 px (780 on a computer), 20 px at least below the last action
+// above it and 12 above what follows.
 const PLACE = `(() => {
-  const box = document.querySelector("[data-analytics-banner]");
+  const panel = document.querySelector("[data-analytics-banner]"), box = panel.querySelector(".analytics-panel-box");
   const main = document.querySelector("main"), footer = document.querySelector(".site-footer");
   const follows = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-  const r = box.getBoundingClientRect(), style = getComputedStyle(box);
-  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const r = box.getBoundingClientRect();
   const width = document.documentElement.clientWidth;
   const left = r.left, right = width - r.right;
-  const above = r.top - box.previousElementSibling.getBoundingClientRect().bottom;
-  const below = footer.getBoundingClientRect().top - r.bottom;
+  const inside = main.contains(panel);
+  const plan = document.querySelector("[data-plan-box]");
+  const actions = [...main.querySelectorAll("a, button, input, select, textarea, summary")]
+    .filter((n) => n.checkVisibility() && !panel.contains(n) && follows(n, panel));
+  const above = r.top - Math.max(0, ...actions.map((n) => n.getBoundingClientRect().bottom));
+  const below = (inside ? plan : footer).getBoundingClientRect().top - r.bottom;
   const wrong = [];
-  if (!follows(main, box) || !follows(box, footer) || main.contains(box) || footer.contains(box)) wrong.push("not between main and the footer");
-  if (style.position !== "static") wrong.push("position " + style.position);
-  if (style.boxShadow !== "none") wrong.push("a shadow");
-  if (r.width > 28 * rem + 0.5) wrong.push("width " + r.width);
-  if (left < rem - 0.5 || right < rem - 0.5 || Math.abs(left - right) > 1.5) wrong.push("sides " + left + " and " + right);
-  if (above < 2 * rem - 0.5) wrong.push("above " + above);
-  if (below < 2 * rem - 0.5) wrong.push("below " + below);
+  if (inside && (document.querySelector("[data-analytics-after]").nextElementSibling !== panel || !follows(panel, plan))) wrong.push("not after the next step");
+  if (!inside && (!follows(main, panel) || !follows(panel, footer) || footer.contains(panel))) wrong.push("not between main and the footer");
+  if (getComputedStyle(panel).position !== "static") wrong.push("position " + getComputedStyle(panel).position);
+  if (getComputedStyle(box).boxShadow !== "none") wrong.push("a shadow");
+  if (r.width > (innerWidth >= 720 ? 780 : 416) + 0.5) wrong.push("width " + r.width);
+  if (left < 15.5 || right < 15.5 || Math.abs(left - right) > 1.5) wrong.push("sides " + left + " and " + right);
+  if (above < 19.5) wrong.push("above " + above);
+  if (below < 11.5) wrong.push("below " + below);
   return wrong;
 })()`;
 
-// The words of the box, as accepted (the Spanish: item 354, e11280).
+// The words of the box, as the design gives them; the last four are the ones it had before.
 const WORDS = {
   en: {
-    text: "Can we count this visit? If you allow it, PostHog in the EU gets your pages and clicks, page speed, heatmaps and a recording kept 30 days, with typed text hidden. This browser keeps random IDs and details of your visit (the page you arrived on, the site that sent you and campaign tags), and for 90 days how you first found us. Change it later under Analytics.",
+    question: "Allow site analytics?",
+    short: "Visits on some pages may be recorded.",
+    sends: "If you allow it, PostHog in the EU receives page views, clicks, scrolling, page speed, checkout events, campaign tags and browser details. It uses your IP address to estimate your location, then discards it.",
+    limits: "Heatmaps and session recordings are off on pricing, account and checkout pages. Elsewhere, recordings hide what you type in fields, but can show other page text. Recordings are kept for 30 days and events for one year.",
+    keeps: "This browser stores random IDs, visit details and how you found us. Your choice lasts 12 months. Change it anytime under Analytics.",
+    details: "Details",
+    less: "Less",
     privacy: "Privacy",
-    more: "More",
     allow: "Allow",
-    deny: "Don't allow",
+    deny: "Don’t allow",
     allowed: "Your choice now: allowed.",
     denied: "Your choice now: not allowed.",
     footer: "Analytics",
     region: "Analytics choice",
   },
   es: {
-    text: "¿Podemos contar esta visita? Si lo permites, PostHog recibe en la UE las páginas que abres y tus clics, la velocidad de las páginas, mapas de calor y una grabación de la visita que se guarda 30 días, con el texto que escribes oculto. Este navegador guarda identificadores aleatorios y datos de tu visita (la página a la que llegaste, el sitio desde el que viniste y las etiquetas de campaña) y, durante 90 días, cómo nos encontraste por primera vez. Puedes cambiar tu elección más adelante en «Analítica».",
+    question: "¿Permitir analítica web?",
+    short: "En algunas páginas se puede grabar tu visita.",
+    sends: "Si lo permites, PostHog recibe en la UE las páginas que visitas, los clics, el desplazamiento, la velocidad de carga, los eventos de pago, las etiquetas de campaña y datos del navegador. Usa tu IP para estimar tu ubicación y luego la descarta.",
+    limits: "No hay mapas de calor ni grabaciones en las páginas de precios, cuenta o pago. En las demás se oculta lo que escribes en los campos, pero puede verse el resto del texto. Las grabaciones se guardan 30 días y los eventos, un año.",
+    keeps: "Este navegador guarda identificadores aleatorios, datos de tu visita y cómo nos encontraste. Tu elección dura 12 meses. Puedes cambiarla en Analítica.",
+    details: "Detalles",
+    less: "Menos",
     privacy: "Privacidad",
-    more: "Más",
     allow: "Permitir",
     deny: "No permitir",
     allowed: "Tu elección actual: permitido.",
@@ -103,12 +121,12 @@ const SAID = `(() => {
   const box = document.querySelector("[data-analytics-banner]"), footer = document.querySelector(".analytics-footer-button");
   const out = { footer: footer.textContent, footerLang: footer.lang };
   if (!box) return out;
-  const link = box.querySelector("a"), summary = box.querySelector("summary");
-  const [allow, deny] = box.querySelectorAll("button");
+  const link = box.querySelector("a");
+  const [allow, deny] = box.querySelectorAll("[data-analytics-choice]");
   const worded = (word) => box.querySelector('[data-analytics-word="' + word + '"]')?.textContent.trim() ?? "";
   return { ...out, lang: box.lang, region: box.getAttribute("aria-label"), privacy: link.textContent,
-    text: ["question", "what", "keeps"].map(worded).join(" "), now: worded("allowed") + worded("denied"),
-    more: summary ? summary.textContent : null,
+    question: worded("question"), short: worded("short"), sends: worded("sends"), limits: worded("limits"), keeps: worded("keeps"),
+    toggle: worded("details") + worded("less"), now: worded("allowed") + worded("denied"),
     allow: allow.textContent, deny: deny.textContent, href: link.getAttribute("href") };
 })()`;
 
@@ -124,6 +142,9 @@ describe("the analytics question covers no button or field", { skip }, () => {
   after(async () => t?.close());
 
   const shown = (selector) => t.page.until(`document.querySelector(${JSON.stringify(selector)})?.checkVisibility()`);
+
+  const PAGES = [["buy", SESSION], ["account", null], ["account", SESSION], ["withdraw", null], ["billing/done", SESSION]];
+  const TWO_SIZES = [[1440, 707], [390, 844]];
 
   /** Every size on the page as it stands. */
   async function measure() {
@@ -168,7 +189,32 @@ describe("the analytics question covers no button or field", { skip }, () => {
     t.srv.state.sub = PRO;
     await t.open("account");
     assert.ok(await shown("[data-plan-box] button"), "the plan");
+    assert.equal(await t.page.js(AFTER_NEXT_STEP), true);
     await measure();
+  });
+
+  const AFTER_NEXT_STEP = "document.querySelector('[data-analytics-after]').nextElementSibling === document.querySelector('[data-analytics-banner]')";
+  const BEFORE_FOOTER = "document.querySelector('.site-footer').previousElementSibling === document.querySelector('[data-analytics-banner]')";
+
+  // /account draws its screen after the script runs: the question waits for it, so that nothing lands on a button
+  // somebody is about to press, and it follows a sign-in without a new page.
+  test("/account: the question waits for the first screen, and follows a sign-in by code", async () => {
+    await t.fresh({ session: SESSION, width: 390, height: 844 });
+    t.srv.state.routeDelay = { "POST /auth/admit": 1500 };
+    await t.open("account");
+    assert.equal(await t.page.js("document.querySelector('[data-analytics-banner]')"), null, "not yet asked");
+    assert.ok(await shown("[data-analytics-banner]"), "asked");
+    assert.equal(await t.page.js(AFTER_NEXT_STEP), true);
+
+    await t.fresh({ width: 390, height: 844 });
+    await t.open("account");
+    assert.ok(await shown("[data-analytics-banner]"), "asked signed out");
+    assert.equal(await t.page.js(BEFORE_FOOTER), true);
+    await t.type("#signin-email", "name@example.com");
+    await t.click("[data-signin] button[type=submit]");
+    assert.ok(await shown("#signin-code"), "the code");
+    await t.type("#signin-code", "1234567890");
+    assert.ok(await t.page.until(AFTER_NEXT_STEP), "with the account");
   });
 
   test("/withdraw, first step with the sign-in open", async () => {
@@ -195,17 +241,28 @@ describe("the analytics question covers no button or field", { skip }, () => {
     await measure();
   });
 
-  // The pricing page is marked as a billing page too, but its box waits unseen
-  // until the plans are above the screen: in the page it would leave a hole.
-  test("/pricing keeps its box floating, so that the waiting one takes no room", async () => {
-    await t.fresh();
-    await t.page.open(`${t.base}/pricing`);
-    assert.ok(await t.page.until("document.querySelector('[data-analytics-banner]')"), "the question is there");
-    assert.equal(await t.page.js("getComputedStyle(document.querySelector('[data-analytics-banner]')).position"), "fixed");
+  // The longer pages ask after a section that it is safe to stand under: the two stories on the home page (on a phone,
+  // the keyboard demo after them), the plans, the sky of the download page, the first section of a page to read.
+  test("on the longer pages the box stands after its section and covers no button", async () => {
+    const PAGES_AND_SECTIONS = [["", "#jobs", "#iphone"], ["pricing", "#plans", "#plans"], ["download", "main > .sky", "main > .sky"],
+      ["terms", "main .paper section", "main .paper section"]];
+    for (const [name, wide, narrow] of PAGES_AND_SECTIONS) {
+      for (const [width, height] of TWO_SIZES) {
+        const label = `/${name} ${width} x ${height}`;
+        await t.fresh({ width, height });
+        await t.page.open(`${t.base}/${name}`);
+        assert.ok(await shown("[data-analytics-banner]"), label);
+        await t.page.wait(300);
+        const [after, position] = await t.page.js(`(() => { const box = document.querySelector("[data-analytics-banner]");
+          return [box.previousElementSibling === document.querySelector(${JSON.stringify(width <= 600 ? narrow : wide)}), getComputedStyle(box).position]; })()`);
+        assert.deepEqual([after, position], [true, "static"], label);
+        const { covered } = await t.page.js(MEASURE);
+        assert.deepEqual(covered, [], label);
+        await t.fits(label);
+      }
+    }
+    assert.deepEqual(t.page.problems, []);
   });
-
-  const PAGES = [["buy", SESSION], ["account", null], ["withdraw", null], ["billing/done", SESSION]];
-  const TWO_SIZES = [[1440, 707], [390, 844]];
 
   async function asked(name, session, width, height) {
     await t.fresh({ session, width, height });
@@ -218,13 +275,39 @@ describe("the analytics question covers no button or field", { skip }, () => {
   test("Tab reaches the box after the content and before the footer", async () => {
     await asked("account", null, 1280, 800);
     const order = [];
-    for (let i = 0; i < 40 && !order.includes("account-footer_pricing"); i += 1) {
+    for (let i = 0; i < 40 && !order.includes("account-footer_terms"); i += 1) {
       await t.key("Tab");
       order.push(await t.page.js("document.activeElement.getAttribute('data-cta-id') || document.activeElement.id"));
     }
-    const at = (id) => order.indexOf(id);
-    assert.ok(at("account-send_code") >= 0 && at("account-send_code") < at("account-banner_allow"), order.join(", "));
-    assert.ok(at("account-banner_deny") < at("account-footer_pricing"), order.join(", "));
+    const places = ["account-send_code", "account-banner_details", "account-banner_allow", "account-banner_deny", "account-footer_terms"].map((id) => order.indexOf(id));
+    assert.ok(places.every((at, i) => at >= 0 && (!i || places[i - 1] < at)), order.join(", "));
+  });
+
+  // Details opens downward: nothing above moves, the question stays, and on a computer so do the two choices.
+  test("Details opens in place, and Less brings back the first state", async () => {
+    const PARTS = `(() => { const box = document.querySelector(".analytics-panel-box"), toggle = box.querySelector(".analytics-panel-toggle");
+      const top = (n) => Math.round(n.getBoundingClientRect().top * 10) / 10;
+      return { seen: ${SEEN}, box: top(box), height: Math.round(box.getBoundingClientRect().height), choices: top(box.querySelector("[data-analytics-choice]")),
+        open: toggle.getAttribute("aria-expanded"), label: toggle.textContent, short: box.querySelector(".analytics-panel-short").checkVisibility(),
+        more: box.querySelector(".analytics-panel-details").checkVisibility() }; })()`;
+    for (const [name, session] of PAGES) {
+      for (const [width, height] of TWO_SIZES) {
+        const label = `${name} ${width} x ${height}`;
+        await asked(name, session, width, height);
+        const closed = await t.page.js(PARTS);
+        assert.deepEqual([closed.open, closed.label, closed.short, closed.more], ["false", "Details", true, false], label);
+        await t.click(".analytics-panel-toggle");
+        await t.page.js(SETTLED);
+        const open = await t.page.js(PARTS);
+        assert.deepEqual([open.open, open.label, open.short, open.more], ["true", "Less", false, true], label);
+        assert.deepEqual([open.seen, open.box], [closed.seen, closed.box], `${label}: nothing above moves`);
+        if (width >= 720) assert.equal(open.choices, closed.choices, `${label}: the choices stay`);
+        await t.click(".analytics-panel-toggle");
+        await t.page.js(SETTLED);
+        assert.deepEqual(await t.page.js(PARTS), closed, label);
+        assert.equal(await t.page.js("Object.keys(localStorage).filter((k) => k.startsWith('ownflow_analytics')).length"), 0, `${label}: Details is no answer`);
+      }
+    }
   });
 
   // Answered at the end of the page, the box leaves less below than the window
@@ -249,7 +332,7 @@ describe("the analytics question covers no button or field", { skip }, () => {
     assert.deepEqual(moved, []);
   });
 
-  test("Analytics in the footer opens the box in the same place, in view, on its first button", async () => {
+  test("Analytics in the footer opens the box above the footer, in view, on its question, and gets the focus back", async () => {
     for (const [name, session] of PAGES) {
       for (const [width, height] of TWO_SIZES) {
         const label = `${name} ${width} x ${height}`;
@@ -261,32 +344,48 @@ describe("the analytics question covers no button or field", { skip }, () => {
         assert.deepEqual(await t.page.js(PLACE), [], label);
         const [top, bottom, windowHeight, focused] = await t.page.js(`(() => {
           const box = document.querySelector("[data-analytics-banner]"), r = box.getBoundingClientRect();
-          return [r.top, r.bottom, innerHeight, document.activeElement === box.querySelector("button")];
+          return [r.top, r.bottom, innerHeight, document.activeElement === box.querySelector("h2")];
         })()`);
         assert.ok(top >= -1 && bottom <= windowHeight + 1, `${label}: in view, ${top} to ${bottom} of ${windowHeight}`);
-        assert.ok(focused, `${label}: its first button has the focus`);
+        assert.ok(focused, `${label}: its question has the focus`);
         const before = await t.page.js(SEEN);
         await t.click('[data-analytics-choice="denied"]');
         await t.page.js(SETTLED);
         assert.deepEqual(await t.page.js(SEEN), before, `${label}: answered again`);
+        assert.equal(await t.page.js("document.activeElement.className"), "analytics-footer-button", `${label}: the focus is back`);
       }
     }
   });
+
   /** What the box should say in `lang`; `now` is the line of a box asked again. */
-  // /account and /billing/done are in the split shape, with "More"; /buy and /withdraw say it all at once.
-  const expected = (lang, now = "", split = false) => {
-    const { text, privacy, more, allow, deny, footer, region } = WORDS[lang];
-    return { footer, footerLang: lang, lang, region, privacy, text, now, more: split ? more : null, allow, deny };
+  const expected = (lang, now = "") => {
+    const { question, short, sends, limits, keeps, details, privacy, allow, deny, footer, region } = WORDS[lang];
+    return { footer, footerLang: lang, lang, region, privacy, question, short, sends, limits, keeps, toggle: details, now, allow, deny };
   };
 
   /** The page's words arrive after its scripts run, so the box is waited for. */
   async function says(lang, now, label) {
     await t.page.until(`document.querySelector("[data-analytics-banner]")?.lang === ${JSON.stringify(lang)}`);
     const { href, ...said } = await t.page.js(SAID);
-    const split = await t.page.js("document.documentElement.hasAttribute('data-pages')");
-    assert.deepEqual(said, expected(lang, now, split), label);
+    assert.deepEqual(said, expected(lang, now), label);
     assert.match(href, /privacy#site-analytics$/, label);
   }
+
+  // These pages style their own headings, buttons and paragraphs; the box keeps to its own.
+  test("the page's own styles stay out of the box", async () => {
+    for (const name of ["", "pricing", "terms", "account"]) {
+      await t.fresh();
+      await t.page.open(`${t.base}/${name}`);
+      assert.ok(await t.page.until("document.querySelector('[data-analytics-banner] h2')"), name);
+      const look = await t.page.js(`(() => {
+        const box = document.querySelector("[data-analytics-banner]");
+        const of = (selector, ...keys) => { const s = getComputedStyle(box.querySelector(selector)); return keys.map((k) => s[k]).join(" "); };
+        return [of("h2", "fontSize", "fontWeight", "color"), of(".analytics-panel-short", "fontSize", "color"),
+          of("[data-analytics-choice]", "fontSize", "fontWeight", "borderTopLeftRadius", "backgroundColor")];
+      })()`);
+      assert.deepEqual(look, ["16px 600 rgb(255, 255, 255)", "14px rgb(223, 227, 242)", "15px 500 22px rgba(255, 255, 255, 0.05)"], name);
+    }
+  });
 
   test("in Spanish, the box and the footer's button say the accepted words", async () => {
     for (const [name, session] of PAGES) {
@@ -305,6 +404,9 @@ describe("the analytics question covers no button or field", { skip }, () => {
         for (const lang of ["es", "en"]) {
           await t.click(`[data-lang-switch] [data-lang="${lang}"]`);
           await says(lang, "", `${name} ${width} x ${height}, switched to ${lang}`);
+          await t.click(".analytics-panel-toggle");
+          assert.equal(await t.page.js("document.querySelector('.analytics-panel-toggle').textContent"), WORDS[lang].less);
+          await t.click(".analytics-panel-toggle");
           const [allow, deny] = await t.page.js(
             `[...document.querySelectorAll("[data-analytics-choice]")].map((b) => { const r = b.getBoundingClientRect(); return [r.width, r.height]; })`);
           assert.ok(Math.abs(allow[0] - deny[0]) < 0.5 && allow[1] === deny[1], `${name} ${width} x ${height} ${lang}: ${allow} and ${deny}`);
