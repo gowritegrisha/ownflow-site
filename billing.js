@@ -811,10 +811,12 @@
     function errorKey(error, fallback) {
       if (error.code === "sign_in_unavailable") return "err_sign_in_unavailable";
       if (error.code === "captcha_failed") return "err_security_check";
-      if (error.code === "otp_disabled" || error.code === "no_account") return "err_no_account";
+      if (error.code === "otp_disabled" || error.code === "no_account") {
+        return config.providers_open ? "err_no_account_providers" : "err_no_account";
+      }
       if (error.code === "bad_request") return "err_email_invalid";
       if (error.code === "code_mail_paused") return "err_code_mail_paused";
-      if (error.status === 429) return "err_too_many_emails";
+      if (error.status === 429) return config.providers_open ? "err_too_many_emails_providers" : "err_too_many_emails";
       if (error.name === "AuthRetryableFetchError" || !error.status || error.status >= 500) return "err_network";
       return fallback;
     }
