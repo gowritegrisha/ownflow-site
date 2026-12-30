@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { CHROME, HAVE_CHROME } from "./chrome.mjs";
-import { SESSION, SITE, setup, word } from "./pay-harness.mjs";
+import { SESSION, SESSION_KEY, SITE, setup, word } from "./pay-harness.mjs";
 
 const skip = HAVE_CHROME ? false : `no Chrome at ${CHROME}`;
 const PAGES = ["account", "buy", "withdraw"];
@@ -72,13 +72,31 @@ describe("the emailed code, while it creates no account", { skip }, () => {
       });
     }
 
+    test(`/${name}: paste replaces a partial entry and submits only the first whole code once`, async () => {
+      await askForCode(t, name, "name@example.com");
+      assert.ok(await codeField(t));
+      await t.type("#signin-code", "999");
+      const paste = (text) => t.page.js(`(() => {
+        const data = new DataTransfer();
+        data.setData("text/plain", ${JSON.stringify(text)});
+        const field = document.querySelector("#signin-code");
+        const event = new ClipboardEvent("paste", { clipboardData: data, cancelable: true });
+        field.dispatchEvent(event);
+        return [event.defaultPrevented, field.value];
+      })()`);
+      assert.deepEqual(await paste("12345678901"), [true, "12345678901"]);
+      assert.equal(await t.page.js("window.__sb.calls.filter(c => c[0] === 'verifyOtp').length"), 0);
+      assert.deepEqual(await paste("Your code is\n123.456-78 90, valid for 10 minutes. Or 9876543210"), [true, CODE]);
+      await t.sees(SIGNED_IN[name]);
+      assert.deepEqual(await t.page.js("window.__sb.calls.filter(c => c[0] === 'verifyOtp').map(c => c[1].token)"), [CODE]);
+    });
+
     test(`/${name}: an account that exists still gets its code and gets in`, async () => {
       await askForCode(t, name, "name@example.com");
       assert.ok(await codeField(t), await t.text("main"));
       assert.deepEqual(await asked(t), [false]);
       await enterCode(t, CODE);
-      // /account sends a whole code by itself.
-      if (name !== "account") await t.click(SEND);
+      assert.ok(await t.page.until("window.__sb.calls.some(c => c[0] === 'verifyOtp')"));
       await t.sees(SIGNED_IN[name]);
       assert.deepEqual(t.page.problems, []);
     });
@@ -169,6 +187,21 @@ describe("the emailed code, with the switch turned for Mac 0.12.0", { skip }, ()
       assert.deepEqual(t.calls("/billing/withdraw"), []);
     });
   }
+
+  test("both plan links keep an unknown source after another tab signs in during a purchase", async () => {
+    await t.fresh();
+    t.srv.state.extra = { takes_purchase_source: true, max_prices: [{ amount: 6900, currency: "eur" }] };
+    await t.open("buy?src=settings");
+    await t.sees(word("apple_relay"));
+    await t.page.js(`localStorage.setItem('${SESSION_KEY}', ${JSON.stringify(JSON.stringify(SESSION))})`);
+    await t.page.reload();
+    const links = () => t.page.js(`Array.from(document.querySelectorAll('[data-cta-id="account-get_pro"], [data-cta-id="account-get_max"]'), a => a.getAttribute("href"))`);
+    await t.sees(word("get_max"));
+    assert.deepEqual(await links(), ["buy?src=", "buy?plan=max&src="]);
+    await t.open("account");
+    await t.sees(word("get_max"));
+    assert.deepEqual(await links(), ["buy", "buy?plan=max"]);
+  });
 
   test("a purchase through account cannot inherit an unrelated pricing source or default to website", async () => {
     await t.fresh();
