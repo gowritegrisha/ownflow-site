@@ -792,9 +792,9 @@
         if (result.error) throw result.error;
         return { length: config.code_length, ttl: config.code_ttl_ms };
       }
-      if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(reply.code_id) ||
+      if (typeof reply.code_id !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(reply.code_id) ||
           ![6, 10].includes(reply.code_length) || !Number.isSafeInteger(reply.expires_in) ||
-          reply.expires_in <= 0 || reply.expires_in > 2147483) throw new BillingError("network");
+          reply.expires_in <= 0 || reply.expires_in * 1000 >= 2 ** 31) throw new BillingError("network");
       return { id: reply.code_id, length: reply.code_length, ttl: reply.expires_in * 1000 };
     }
 
@@ -808,6 +808,7 @@
 
     /** A lost connection or a broken server is no wrong address and no wrong code. */
     function errorKey(error, fallback) {
+      if (error.code === "sign_in_unavailable") return "err_sign_in_unavailable";
       if (error.code === "captcha_failed") return "err_security_check";
       if (error.code === "otp_disabled" || error.code === "no_account") return "err_no_account";
       if (error.code === "bad_request") return "err_email_invalid";
@@ -865,7 +866,8 @@
       noteBuyPlan();
       // "We sent a code to…" from the time before is not said over this try.
       if (again) say(null);
-      const attempt = pending = {};
+      const attempt = {};
+      pending = attempt;
       try {
         const client = await loadClient();
         const options = { emailRedirectTo: returnUrl(), shouldCreateUser: page === "account" && config.code_sign_up_open };
@@ -944,7 +946,7 @@
       if (sent.length !== 6) return input;
       const row = el("div", { "data-code-boxes": "" });
       Object.assign(row.style, {
-        position: "relative", width: "100%", maxWidth: "336px", containerType: "inline-size",
+        position: "relative", width: "100%", maxWidth: "336px", containerType: "inline-size", overflow: "clip", borderRadius: "12px",
         display: "grid", gridTemplateColumns: "repeat(6, 1fr)", height: "54px",
       });
       for (let i = 0; i < 6; i++) {
@@ -955,11 +957,17 @@
         });
         row.appendChild(cell);
       }
+      // Browsers include the last letter-spacing in the scroll width. Leave
+      // room for it so typing the sixth digit never scrolls the first away.
+      const offset = "calc((100cqw / 6 - 1ch) / 2)";
       Object.assign(input.style, {
-        position: "absolute", inset: "0", width: "100%", height: "100%", margin: "0", border: "0",
+        position: "absolute", inset: "0", width: "calc(100% + " + offset + " + 2px)", maxWidth: "none", height: "100%", margin: "0", border: "0",
         borderRadius: "10px", background: "transparent", font: "600 min(24px, 8cqw) monospace",
-        textAlign: "left", padding: "0 0 0 calc((100cqw / 6 - 1ch) / 2)", letterSpacing: "calc(100cqw / 6 - 1ch)",
+        textAlign: "left", padding: "0 0 0 " + offset, letterSpacing: "calc(100cqw / 6 - 1ch)",
       });
+      input.style.outline = "none";
+      input.addEventListener("focus", () => { row.style.outline = "2px solid currentColor"; });
+      input.addEventListener("blur", () => { row.style.outline = ""; });
       row.appendChild(input);
       return row;
     }
@@ -1006,7 +1014,8 @@
       const token = readCode(code, sent.length);
       if (!token) return fail("err_code_wrong");
       setBusy(button, true);
-      const attempt = pending = {};
+      const attempt = {};
+      pending = attempt;
       try {
         const client = await loadClient();
         if (pending !== attempt) return;
@@ -1024,13 +1033,14 @@
         const result = await client.auth.verifyOtp(credentials);
         if (pending !== attempt) return;
         if (result.error) throw result.error;
+        const session = await currentSession();
+        if (pending !== attempt) return;
         clearAttempt();
         state.step = "start";
         state.error = "";
-        state.code = "";
         draw();
         say(null);
-        onSession(await currentSession());
+        onSession(session);
       } catch (e) {
         if (pending === attempt) fail(errorKey(e, "err_code_wrong"));
       } finally {
@@ -1043,7 +1053,6 @@
       clearAttempt();
       state.step = "start";
       state.error = "";
-      state.code = "";
       say(null);
       draw();
     }
@@ -1104,6 +1113,7 @@
       state.code = input.value;
       if (sent.id && expired()) {
         state.error = state.error || "code_expired";
+        input.disabled = true;
         submit.hidden = true;
       } else bindCode(input, () => verify(input.value, submit));
       [label, codeField(input)].concat(errorLine(state.error), [el("p", { class: "pay-actions" }, [submit, other])]).forEach((node) => form.appendChild(node));

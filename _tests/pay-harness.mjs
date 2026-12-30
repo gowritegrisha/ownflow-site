@@ -291,6 +291,7 @@ export async function setup({ salesOpen = true, words = null, banner = false, ca
         return;
       }
       if (url.pathname === "/ts/api.js") {
+        if (srv.state.checkUnavailable) return res.writeHead(503).end();
         srv.log.push({ method: req.method, path: url.pathname });
         res.writeHead(200, { "content-type": TYPES[".js"] }).end(FAKE_TURNSTILE);
         return;
@@ -390,6 +391,8 @@ export async function setup({ salesOpen = true, words = null, banner = false, ca
       await page.open(`${base}/${name}`);
       assert.ok(await page.until("document.body.hasAttribute('data-billing-ready')"), `${name} started`);
     },
+    // Chrome reports the explicit off response as a failed resource load.
+    codeOffLog: "Failed to load resource: the server responded with a status of 404 (Not Found) " + base + "/api/sign-in-codes",
     calls: (route) => srv.log.filter((r) => r.route && (!route || r.route === route)),
     events: () => srv.log.filter((r) => r.event).map((r) => r.event),
     /** What a person sees of the element, or "" when it is hidden or absent. */

@@ -68,7 +68,7 @@ describe("the emailed code, while it creates no account", { skip }, () => {
         assert.equal(await t.text("[data-action=sign_in_google]"), word(name === "account" ? "continue_google" : "sign_in_google", {}, lang));
         await t.click("[data-action=sign_in_google]");
         assert.ok(await t.page.until("window.__sb.calls.some((c) => c[0] === 'signInWithOAuth' && c[1].provider === 'google')"));
-        assert.deepEqual(t.page.problems, []);
+        assert.deepEqual(t.page.problems, [t.codeOffLog]);
       });
     }
 
@@ -138,7 +138,7 @@ describe("the emailed code, while it creates no account", { skip }, () => {
       await enterCode(t, CODE);
       assert.ok(await t.page.until("window.__sb.calls.some(c => c[0] === 'verifyOtp')"));
       await t.sees(SIGNED_IN[name]);
-      assert.deepEqual(t.page.problems, []);
+      assert.deepEqual(t.page.problems, [t.codeOffLog]);
     });
   }
 
@@ -420,4 +420,206 @@ test("billing.js holds the switch once, and it is off while the Mac download is 
   assert.equal(found.length, 1, "code_sign_up_open in billing.js");
   const [, major, minor] = read("download.html").match(/\bOwnflow (\d+)\.(\d+)\.\d+/).map(Number);
   if (major === 0 && minor < 12) assert.equal(found[0], "code_sign_up_open: false,");
+});
+
+describe("the code issuer for this sign-in", { skip }, () => {
+  let t;
+  before(async () => (t = await setup({ captcha: true })));
+  after(async () => t?.close());
+
+  const request = "/sign-in-codes";
+  const verify = request + "/verify";
+  const email = "name@example.com";
+  const delivery = (length) => ({
+    code_id: "12345678-1234-1234-1234-123456789abc", code_length: length, expires_in: 600, resend_in: 60,
+  });
+  const swaps = () => t.page.js("window.__sb.calls.filter(c => c[0] === 'verifyOtp').map(c => c[1])");
+  async function start(name, length, options = {}) {
+    await t.fresh(options);
+    if (length) t.srv.state.code = delivery(length);
+    await t.open(name);
+    if (name === "withdraw") await t.click("[data-withdraw-sign-in-open]");
+    await t.type("#signin-email", email);
+  }
+
+  for (const name of PAGES) {
+    for (const length of [6, 10]) {
+      test(`/${name}: ${length} digits, a refused code, then a paste after the server switch closes`, async () => {
+        await start(name, length, { width: 320 });
+        await t.click(SEND);
+        assert.ok(await codeField(t));
+        const [call] = t.calls(request);
+        assert.equal(call.auth, null);
+        assert.match(call.body.challenge, /^[a-f0-9]{64}$/);
+        assert.deepEqual(call.body, {
+          purpose: "sign_in", email, create_account: false, challenge: call.body.challenge, captcha_token: "captcha-answer-1",
+        });
+        assert.equal(await t.page.js("window.__ts.options[0].action"), "site_email");
+        assert.equal(await t.page.js("document.querySelectorAll('[data-code-boxes] span').length"), length === 6 ? 6 : 0);
+        await t.fits(name);
+        t.srv.state.fail["POST " + request] = { status: 404, code: "sign_in_codes_off" };
+        await enterCode(t, "0".repeat(length));
+        await t.sees(word("err_code_wrong"));
+        assert.deepEqual(await swaps(), []);
+        await t.page.js(`(() => {
+          const field = document.querySelector("#signin-code");
+          field.focus();
+          field.setSelectionRange(2, 2);
+          const data = new DataTransfer();
+          data.setData("text/plain", "Order 4821\\n123-" + "${CODE.slice(3, length)}");
+          field.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, cancelable: true }));
+        })()`);
+        assert.ok(await t.page.until("window.__sb.calls.some(c => c[0] === 'verifyOtp')"));
+        await t.sees(SIGNED_IN[name]);
+        assert.deepEqual(await asked(t), []);
+        assert.deepEqual(await swaps(), [{ type: "email", token_hash: "verified-email" }]);
+        const attempts = t.calls(verify);
+        assert.equal(attempts.length, 2);
+        assert.equal(attempts[1].body.code, CODE.slice(0, length));
+        assert.equal(attempts[1].body.email, email);
+        assert.match(attempts[1].body.verifier, /^[a-f0-9]{64}$/);
+        assert.equal(await t.page.js(`[localStorage, sessionStorage].some(s => JSON.stringify(s).includes("${attempts[1].body.verifier}"))`), false);
+      });
+    }
+  }
+
+  test("typing all six digits leaves every box visible and waits for Continue", async () => {
+    await start("account", 6, { width: 320, language: "es" });
+    await t.click(SEND);
+    assert.ok(await codeField(t));
+    for (const digit of "123456") await enterCode(t, digit);
+    assert.deepEqual(t.calls(verify), []);
+    assert.deepEqual(await t.page.js(`(() => {
+      const field = document.querySelector("#signin-code");
+      return [field.value, field.scrollLeft, field.parentNode.scrollLeft];
+    })()`), ["123456", 0, 0]);
+    await t.click(SEND);
+    await t.sees(SIGNED_IN.account);
+  });
+
+  test("AutoFill can replace five digits with a leading-zero suggestion", async () => {
+    await start("account", 6);
+    await t.click(SEND);
+    assert.ok(await codeField(t));
+    await t.type("#signin-code", "12345");
+    await t.page.js(`(() => {
+      const field = document.querySelector("#signin-code");
+      field.value = "０１２-３４５";
+      field.dispatchEvent(new InputEvent("input", { inputType: "insertReplacementText" }));
+    })()`);
+    await t.sees(word("err_code_wrong"));
+    assert.deepEqual(t.calls(verify).map(c => c.body.code), ["012345"]);
+  });
+
+  test("a failed resend leaves the original delivery in place", async () => {
+    await start("account", 6);
+    await t.click(SEND);
+    assert.ok(await codeField(t));
+    t.srv.state.fail["POST " + request] = { status: 503, code: "service_unavailable" };
+    await t.click("[data-cta-id=account-resend_code]");
+    await t.sees(word("err_network"));
+    await enterCode(t, "123456");
+    await t.sees(SIGNED_IN.account);
+    assert.deepEqual(await asked(t), []);
+    assert.deepEqual(await swaps(), [{ type: "email", token_hash: "verified-email" }]);
+  });
+
+  test("a malformed success cannot select the fallback", async () => {
+    await start("account", 8);
+    await t.click(SEND);
+    await t.sees(word("err_network"));
+    assert.deepEqual(await asked(t), []);
+  });
+
+  test("the fallback code goes only to Supabase even after the switch opens", async () => {
+    await start("account", null);
+    await t.click(SEND);
+    assert.ok(await codeField(t));
+    t.srv.state.code = delivery(6);
+    await enterCode(t, CODE);
+    await t.sees(SIGNED_IN.account);
+    assert.deepEqual(await asked(t), [false]);
+    assert.deepEqual(await swaps(), [{ type: "email", email, token: CODE }]);
+    assert.deepEqual(t.calls(verify), []);
+  });
+
+  test("resend keeps the challenge, changes length and expiry, and a new sign-in rotates it", async () => {
+    await start("account", 6);
+    await t.click(SEND);
+    assert.ok(await codeField(t));
+    t.srv.state.code = { ...delivery(10), expires_in: 45 };
+    await t.click("[data-cta-id=account-resend_code]");
+    assert.ok(await t.page.until("document.querySelector('#signin-code') && !document.querySelector('[data-code-boxes]')"));
+    const [first, second] = t.calls(request);
+    assert.equal(first.body.challenge, second.body.challenge);
+    assert.notEqual(first.body.captcha_token, second.body.captcha_token);
+    await t.page.js("{ const real = Date.now; Date.now = () => real() + 45001; }");
+    await enterCode(t, CODE);
+    await t.sees(word("code_expired"));
+    assert.deepEqual(t.calls(verify), []);
+    await t.click("[data-cta-id=account-other_email]");
+    await t.click(SEND);
+    assert.ok(await codeField(t));
+    assert.notEqual(first.body.challenge, t.calls(request)[2].body.challenge);
+  });
+
+  for (const [status, code, key] of [
+    [400, "bad_request", "err_email_invalid"], [403, "captcha_failed", "err_security_check"],
+    [404, "not_found", "err_sign_in_failed"], [429, "rate_limited", "err_too_many_emails"],
+    [429, "code_mail_paused", "err_code_mail_paused"], [503, "sign_in_codes_off", "err_network"],
+    [0, "timeout", "err_network"],
+  ]) {
+    test(`${status} ${code} never asks Supabase for a code`, async () => {
+      await start("account", 6);
+      if (status) t.srv.state.fail["POST " + request] = { status, code };
+      else await t.page.js("window.fetch = async () => { throw new DOMException('timeout', 'AbortError'); }");
+      await t.click(SEND);
+      await t.sees(word(key));
+      assert.deepEqual(await asked(t), []);
+      assert.equal(await t.visible("#signin-code"), false);
+    });
+  }
+
+  test("a verification failure never retries with a raw code at Supabase", async () => {
+    await start("account", 6);
+    await t.click(SEND);
+    assert.ok(await codeField(t));
+    t.srv.state.fail["POST " + verify] = { status: 404, code: "sign_in_codes_off" };
+    await enterCode(t, "123456");
+    await t.sees(word("err_code_wrong"));
+    assert.deepEqual(await swaps(), []);
+    assert.deepEqual(await asked(t), []);
+  });
+});
+
+describe("email registration with the code service", { skip }, () => {
+  let t;
+  before(async () => (t = await setup({ captcha: true, codeSignUpOpen: true })));
+  after(async () => t?.close());
+
+  test("the site can ask to create an account and show the Spanish send limit", async () => {
+    await t.fresh({ language: "es" });
+    t.srv.state.fail["POST /sign-in-codes"] = { status: 429, code: "code_mail_paused" };
+    await t.open("account#sign-up");
+    await t.type("#signin-email", "name@example.com");
+    await t.click(SEND);
+    await t.sees(word("err_code_mail_paused", {}, "es"));
+    assert.equal(t.calls("/sign-in-codes")[0].body.create_account, true);
+    assert.deepEqual(await asked(t), []);
+  });
+
+  test("a broken human check leaves every provider available", async () => {
+    await t.fresh();
+    t.srv.state.checkUnavailable = true;
+    await t.open("account");
+    await t.type("#signin-email", "name@example.com");
+    await t.click(SEND);
+    await t.sees(word("err_security_check"));
+    assert.deepEqual(t.calls("/sign-in-codes"), []);
+    assert.deepEqual(await asked(t), []);
+    for (const provider of ["google", "apple", "github"]) {
+      await t.click(`[data-action=sign_in_${provider}]`);
+    }
+    assert.ok(await t.page.until("window.__sb.calls.filter(c => c[0] === 'signInWithOAuth').length === 3"));
+  });
 });
