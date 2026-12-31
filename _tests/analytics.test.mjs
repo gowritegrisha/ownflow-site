@@ -705,7 +705,6 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     await allowOn(`${base}/on/index.html`);
     await page.js(NO_NAVIGATION);
     const funnel = [
-      "home-header_download",
       "home-hero_download",
       "home-meetings_link",
       "home-connect_ai_link",
@@ -713,7 +712,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
       "home-pricing_link",
     ];
     const ids = await page.js("[...document.querySelectorAll('[data-cta-id]')].map((el) => el.dataset.ctaId)");
-    assert.deepEqual(ids.filter((id) => funnel.includes(id)), funnel, "the six keep their names and order");
+    assert.deepEqual(ids.filter((id) => funnel.includes(id)), funnel, "the five keep their names and order");
     await page.js(`${JSON.stringify(funnel)}.forEach((id) => document.querySelector('[data-cta-id=' + id + ']').click())`);
     assert.deepEqual((await captured("cta_click")).map((c) => c[2].cta_id), funnel);
     await page.open(`${base}/on/support.html`);
@@ -1731,8 +1730,10 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     }
   });
 
-  test("banner: says the choice can be changed later, and on a small phone leaves Download free", async () => {
+  test("banner: says the choice can be changed later, and on a small phone leaves Sign up free uncovered", async () => {
     await page.send("Emulation.setDeviceMetricsOverride", { width: 375, height: 667, deviceScaleFactor: 1, mobile: true });
+    const { userAgent } = await page.send("Browser.getVersion");
+    await page.send("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (iPhone) Safari" });
     try {
       await fresh();
       await page.open(`${base}/on/index.html`);
@@ -1749,8 +1750,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
         ["iphone", "static"]
       );
       const free = () => page.js(`(() => {
-        const button = [...document.querySelectorAll('[data-cta-id=home-hero_download], [data-cta-id=home-hero_sign_up]')]
-          .find((el) => el.offsetWidth);
+        const button = document.querySelector('[data-cta-id=home-hero_sign_up]');
         const r = button.getBoundingClientRect();
         return [r.top + 3, r.top + r.height / 2, r.bottom - 3]
           .every((y) => button.contains(document.elementFromPoint(r.left + r.width / 2, y)));
@@ -1760,6 +1760,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
       await page.js("window.scrollTo({ top: 0, behavior: 'instant' })");
       assert.equal(await free(), true);
     } finally {
+      await page.send("Emulation.setUserAgentOverride", { userAgent });
       await page.send("Emulation.clearDeviceMetricsOverride");
     }
   });
@@ -1857,8 +1858,10 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
   test("a real click on each control of the home page, on whatever is under the pointer, sends exactly one event", async () => {
     // el.click() in the test above is not a visitor's click: a click lands on the icon inside a button, and a handler that
     // swaps the icon leaves that node off the page before analytics.js looks for the button around it.
+    const { userAgent } = await page.send("Browser.getVersion");
     try {
       for (const size of [{ width: 1440, height: 900, mobile: false }, { width: 390, height: 844, mobile: true }]) {
+        await page.send("Emulation.setUserAgentOverride", { userAgent: size.mobile ? "Mozilla/5.0 (iPhone) Safari" : userAgent });
         await fresh();
         await page.send("Emulation.setDeviceMetricsOverride", { ...size, deviceScaleFactor: 1 });
         await allowOn(`${base}/on/index.html`);
@@ -1867,7 +1870,10 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
           .filter((e) => e.offsetWidth).map((e) => e.dataset.ctaId)`);
         // on a phone the header has one button, no Pause stands under the first screen or the close, and the titles of
         // the computer's stages are not shown
-        assert.equal(ids.length, size.mobile ? 18 : 29, `${size.width}: ${ids.length} controls`);
+        // The desktop header no longer duplicates the hero download.
+        assert.ok(!ids.includes("home-header_download"));
+        assert.ok(ids.includes(size.mobile ? "home-hero_sign_up" : "home-hero_download"));
+        assert.equal(ids.length, size.mobile ? 18 : 28, `${size.width}: ${ids.length} controls`);
         const sent = () => page.js(`window.__ph.calls.filter((c) => c[0] === "capture" && /_click$/.test(c[1])).map((c) => c[2].cta_id)`);
         for (const id of ids) {
           const at = `document.querySelector('[data-cta-id=${id}]')`;
@@ -1884,6 +1890,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
         }
       }
     } finally {
+      await page.send("Emulation.setUserAgentOverride", { userAgent });
       await page.send("Emulation.clearDeviceMetricsOverride");
     }
   });
