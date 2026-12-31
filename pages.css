@@ -129,3 +129,8 @@ h1,h2,h3,.btn,.fold>summary{overflow-wrap:anywhere;min-width:0}.btn{max-width:10
 .hero-fine{margin-top:14px;color:#fff}
 .paper.paper-meetings{padding-bottom:0}.paper-meetings>.w{padding-top:clamp(28px,4vw,56px)}
 .card p:not([hidden])+h2.big,.card .billing-who:not([hidden])~h2.big{margin-top:24px}
+
+/* Choose the download by device, independently of window width. */
+.page-download:not(.handheld) .mac-link,.page-download.handheld .two,.page-download.handheld .paper-download,.page-download.handheld .site-header .btn{display:none}
+#mac-address{overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}
+.mac-link [role=status]{min-height:1.5em;margin-top:8px}
