@@ -25,7 +25,7 @@ const ok = (what, value, detail = '') => {
 const browser = await launch();
 const open = async (size, { locale = 'en-US', rm = false, js = true, init, quiet = false } = {}) => {
   const [width, height] = size;
-  const { context, page } = await newPage(browser, { viewport: { width, height }, deviceScaleFactor: 1, hasTouch: width <= 600, locale, reducedMotion: rm ? 'reduce' : 'no-preference', javaScriptEnabled: js });
+  const { context, page } = await newPage(browser, { viewport: { width, height }, deviceScaleFactor: 1, hasTouch: width <= 600, userAgent: width <= 600 ? "Mozilla/5.0 (iPhone) Safari" : undefined, locale, reducedMotion: rm ? 'reduce' : 'no-preference', javaScriptEnabled: js });
   if (init) await context.addInitScript(init);
   if (!quiet) {
     page.on('pageerror', e => bad.push(`${width}x${height} error: ${e.message}`));

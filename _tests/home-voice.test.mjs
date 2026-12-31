@@ -60,11 +60,10 @@ describe("the phone's hero", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROM
     server?.close();
   });
 
-  const open = async ({ width = 390, height = 699, accept = "en-US,en", reduced = false, query = "", init = "" } = {}) => {
-    const phone = width <= 600;
+  const open = async ({ width = 390, height = 699, phone = width <= 600, accept = "en-US,en", reduced = false, query = "", init = "" } = {}) => {
     await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: phone });
     await page.send("Emulation.setTouchEmulationEnabled", { enabled: phone, ...(phone ? { maxTouchPoints: 5 } : {}) });
-    await page.send("Emulation.setUserAgentOverride", { userAgent, acceptLanguage: accept });
+    await page.send("Emulation.setUserAgentOverride", { userAgent: phone ? "Mozilla/5.0 (iPhone) Safari" : userAgent, acceptLanguage: accept });
     await page.send("Emulation.setEmulatedMedia", { features: reduced ? [{ name: "prefers-reduced-motion", value: "reduce" }] : [] });
     await page.open("about:blank");
     const added = init ? await page.send("Page.addScriptToEvaluateOnNewDocument", { source: init }) : null;
@@ -240,10 +239,18 @@ describe("the phone's hero", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROM
   });
 
   test("when a recording ends by itself the page glides once to the draft, then shows the earlier call there", async () => {
-    for (const [width, height] of SIZES) {
-      await open({ width, height });
+    for (const [width, height, phone = true] of [...SIZES, [320, 568, false]]) {
+      await open({ width, height, phone });
+      assert.equal(await page.js("document.querySelector('.hero .btn.phn').offsetWidth > 0"), phone);
+      // The narrow Mac has an extra requirements line. The glide rounds a fractional
+      // boundary up so no strip of the hero stays above the story.
+      const landing = phone ? storyTop : () => page.js("Math.ceil(document.querySelector('.story').getBoundingClientRect().top + scrollY)");
       await until("__hero.tau >= 2 && __hero.tau < 2.5", 15000);
-      await press();
+      if (phone) await press();
+      else {
+        const spot = { ...await at("document.querySelector('#hb')"), button: "left", clickCount: 1 };
+        for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, ...spot });
+      }
       await heard();
       await page.js(`window.__frames = []; window.__beat = {}; (function f() { __frames.push([performance.now(), scrollY, __hero.flying]); if (__frames.length < 1500) requestAnimationFrame(f) })();
         new MutationObserver(() => { const d = document.querySelector('.story').classList.contains('draft'); if (d && !__beat.on) __beat.on = performance.now(); if (!d && __beat.on && !__beat.off) __beat.off = performance.now() })
@@ -251,8 +258,8 @@ describe("the phone's hero", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROM
       await page.js(WATCH_SECTIONS);
       await fast();
       await glided();
-      const size = `${width}x${height}`;
-      assert.equal(await y(), await storyTop(), size);
+      const size = `${phone ? "phone" : "Mac"} ${width}x${height}`;
+      assert.equal(await y(), await landing(), size);
       const draft = await scene();
       assert.deepEqual([draft.draft, draft.shown, draft.text, draft.line], [true, true, sentence("en"), "Your words become a draft."], size);
       const move = await page.js("(() => { const m = __frames.filter((f) => f[2]); const s = m.map((f) => f[1]); return { ms: m.at(-1)[0] - m[0][0], one: s.every((v, i) => !i || v >= s[i - 1]), far: s.at(-1) - s[0] } })()");
@@ -264,7 +271,7 @@ describe("the phone's hero", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROM
       const call = await scene();
       assert.deepEqual([call.draft, call.named, call.line], [false, true, "Your iPhone writes down who said what."], size);
       assert.ok(call.t > 0.3, `${size}: the story starts: ${call.t}`);
-      assert.equal(await y(), await storyTop(), `${size}: in the same place`);
+      assert.equal(await y(), await landing(), `${size}: in the same place`);
       // the move ends on the story and reaches no other section; the iPhone, below, keeps the one time it shows itself
       assert.deepEqual(await page.js("__counted"), ["top", "jobs"], size);
       assert.equal(await page.js("document.querySelector('#pnow').dataset.k"), "wait", size);
