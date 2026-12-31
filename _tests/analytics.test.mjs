@@ -1858,8 +1858,10 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
   test("a real click on each control of the home page, on whatever is under the pointer, sends exactly one event", async () => {
     // el.click() in the test above is not a visitor's click: a click lands on the icon inside a button, and a handler that
     // swaps the icon leaves that node off the page before analytics.js looks for the button around it.
+    const { userAgent } = await page.send("Browser.getVersion");
     try {
       for (const size of [{ width: 1440, height: 900, mobile: false }, { width: 390, height: 844, mobile: true }]) {
+        await page.send("Emulation.setUserAgentOverride", { userAgent: size.mobile ? "Mozilla/5.0 (iPhone) Safari" : userAgent });
         await fresh();
         await page.send("Emulation.setDeviceMetricsOverride", { ...size, deviceScaleFactor: 1 });
         await allowOn(`${base}/on/index.html`);
@@ -1868,7 +1870,10 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
           .filter((e) => e.offsetWidth).map((e) => e.dataset.ctaId)`);
         // on a phone the header has one button, no Pause stands under the first screen or the close, and the titles of
         // the computer's stages are not shown
-        assert.equal(ids.length, size.mobile ? 18 : 29, `${size.width}: ${ids.length} controls`);
+        // The desktop header no longer duplicates the hero download.
+        assert.ok(!ids.includes("home-header_download"));
+        assert.ok(ids.includes(size.mobile ? "home-hero_sign_up" : "home-hero_download"));
+        assert.equal(ids.length, size.mobile ? 18 : 28, `${size.width}: ${ids.length} controls`);
         const sent = () => page.js(`window.__ph.calls.filter((c) => c[0] === "capture" && /_click$/.test(c[1])).map((c) => c[2].cta_id)`);
         for (const id of ids) {
           const at = `document.querySelector('[data-cta-id=${id}]')`;
@@ -1885,6 +1890,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
         }
       }
     } finally {
+      await page.send("Emulation.setUserAgentOverride", { userAgent });
       await page.send("Emulation.clearDeviceMetricsOverride");
     }
   });
