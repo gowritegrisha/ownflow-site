@@ -61,9 +61,7 @@
     // beta takes new people and the link works.
     testflight_open: false,
     testflight_url: "",
-    // The emailed code as the server sends it: its digits, and the longest it lives (mailer_otp_length and
-    // mailer_otp_exp in Auth). Supabase answers the same for a wrong and an expired code, so only this clock can say
-    // a code has expired.
+    // Only the Supabase fallback uses fixed digits and expiry.
     code_length: 10,
     code_ttl_ms: 60 * 60 * 1000,
     supabase_url: "https://vppwhrhiegiqijxupxvn.supabase.co",
@@ -604,6 +602,15 @@
 
   let clientPromise = null;
 
+  function supabaseFetch(url, init) {
+    // Abort the exchange itself, including the response body. A late reply
+    // must not reach verifyOtp and save a session after the form unlocks.
+    if (typeof url === "string" && new URL(url).pathname === "/auth/v1/verify") {
+      return fetch(url, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+    }
+    return fetch(url, init);
+  }
+
   function loadClient() {
     if (clientPromise) return clientPromise;
     clientPromise = new Promise((resolve, reject) => {
@@ -624,6 +631,7 @@
       document.head.appendChild(script);
     }).then((lib) =>
       lib.createClient(config.supabase_url, config.supabase_publishable_key, {
+        global: { fetch: supabaseFetch },
         auth: {
           flowType: "pkce",
           detectSessionInUrl: false,
@@ -718,6 +726,7 @@
       if (gone) return;
       widget = turnstile.render(node, {
         sitekey: config.turnstile_site_key,
+        action: "site_email",
         appearance: "interaction-only",
         language: lang,
         "response-field": false,
@@ -730,7 +739,7 @@
           return true;
         },
       });
-    }, refuse);
+    }).catch(refuse);
     return {
       token() {
         if (newest) return Promise.resolve(newest);
@@ -761,6 +770,50 @@
     // Where the check goes in the form now on screen; null when that form asks for no email.
     let captchaBox = null;
     let expiry = null;
+    let pending = null;
+    let verifier = null;
+    let sent = null;
+
+    const exchanging = () => !!pending?.exchanging;
+
+    function lockCodeForm() {
+      box.querySelectorAll("input, button").forEach((control) => { control.disabled = true; });
+    }
+
+    function clearAttempt() {
+      clearTimeout(expiry);
+      pending = null;
+      verifier = null;
+      sent = null;
+      state.code = "";
+    }
+
+    // Only the digest leaves this page before verification. Resends use the same bytes.
+    function hex(bytes) {
+      return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    }
+
+    async function requestCode(client, email, options, attempt) {
+      if (!verifier) verifier = crypto.getRandomValues(new Uint8Array(32));
+      const challenge = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", verifier)));
+      if (pending !== attempt) return;
+      let reply;
+      try {
+        reply = await api("POST", "/sign-in-codes", {
+          email, purpose: "sign_in", create_account: options.shouldCreateUser, challenge, captcha_token: options.captchaToken,
+        }, true);
+      } catch (error) {
+        if (error.status !== 404 || error.code !== "sign_in_codes_off") throw error;
+        if (pending !== attempt) return;
+        const result = await client.auth.signInWithOtp({ email, options });
+        if (result.error) throw result.error;
+        return { length: config.code_length, ttl: config.code_ttl_ms };
+      }
+      if (typeof reply.code_id !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(reply.code_id) ||
+          ![6, 10].includes(reply.code_length) || !Number.isSafeInteger(reply.expires_in) ||
+          reply.expires_in <= 0 || reply.expires_in * 1000 >= 2 ** 31) throw new BillingError("network");
+      return { id: reply.code_id, length: reply.code_length, ttl: reply.expires_in * 1000 };
+    }
 
     // The check starts with the first use of the email field, as in the apps, so a visitor who picks a provider first
     // is not checked. Not before the box is shown: a widget in a hidden box would wait for nobody.
@@ -768,10 +821,17 @@
       if (captchaBox && !captcha) captcha = captchaIn(captchaBox);
     }
 
-    const expired = () => state.step === "code" && Date.now() - state.sentAt >= config.code_ttl_ms;
+    const expired = () => state.step === "code" && Date.now() - state.sentAt >= sent.ttl;
 
     /** A lost connection or a broken server is no wrong address and no wrong code. */
     function errorKey(error, fallback) {
+      if (error.code === "sign_in_unavailable") return "err_sign_in_unavailable";
+      if (error.code === "captcha_failed") return "err_security_check";
+      if (error.code === "otp_disabled" || error.code === "no_account") {
+        return config.providers_open ? "err_no_account_providers" : "err_no_account";
+      }
+      if (error.code === "bad_request") return "err_email_invalid";
+      if (error.code === "code_mail_paused") return "err_code_mail_paused";
       if (error.status === 429) return config.providers_open ? "err_too_many_emails_providers" : "err_too_many_emails";
       if (error.name === "AuthRetryableFetchError" || !error.status || error.status >= 500) return "err_network";
       return fallback;
@@ -800,7 +860,7 @@
 
     /** The code on screen ran out: what was said about it before no longer counts. */
     function expireCode() {
-      if (state.step !== "code") return;
+      if (state.step !== "code" || exchanging()) return;
       state.error = "";
       draw();
     }
@@ -813,7 +873,7 @@
     }
 
     async function sendCode(email, button) {
-      if (isBusy(button)) return;
+      if (pending || isBusy(button)) return;
       const again = state.step === "code";
       state.email = email;
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -825,36 +885,44 @@
       noteBuyPlan();
       // "We sent a code to…" from the time before is not said over this try.
       if (again) say(null);
+      const attempt = {};
+      pending = attempt;
       try {
         const client = await loadClient();
         const options = { emailRedirectTo: returnUrl(), shouldCreateUser: page === "account" && config.code_sign_up_open };
         // Here too, after the wait: for a field never focused, and for a form drawn again while the library loaded.
         startCheck();
-        if (captcha) options.captchaToken = await captcha.token();
-        const result = await client.auth.signInWithOtp({ email: email, options: options });
-        if (result.error) {
-          // otp_disabled is Supabase's answer for an address with no account when it may create none.
-          if (result.error.code === "otp_disabled") fail(config.providers_open ? "err_no_account_providers" : "err_no_account");
-          else fail(errorKey(result.error, "err_sign_in_failed"));
-          return;
+        if (pending !== attempt) return;
+        if (captcha) {
+          try {
+            options.captchaToken = await captcha.token();
+          } catch {
+            throw new BillingError("captcha_failed");
+          }
         }
+        if (pending !== attempt) return;
+        const delivery = await requestCode(client, email, options, attempt);
+        if (pending !== attempt) return;
+        sent = delivery;
         // The address it went to, whatever was typed into the field while the request was away.
         state.email = email;
         state.step = "code";
         state.error = "";
         state.code = "";
         state.sentAt = Date.now();
-        if (drawn && config.providers_open) drawn.codeSent(state.sentAt);
+        if (drawn && config.providers_open) drawn.codeSent(state.sentAt, !sent.id);
         clearTimeout(expiry);
         // The page says so by itself when the code runs out while it is open.
-        if (drawn) expiry = setTimeout(expireCode, config.code_ttl_ms);
+        if (drawn || sent.id) expiry = setTimeout(expireCode, sent.ttl);
         draw();
         if (!drawn) box.querySelector("input").focus();
         // Not the field: that would open the keyboard over the screen the person has not read yet.
         else if (again) say(() => [t("sign_in_code_sent", { email: state.email })]);
         else focusOn(box.querySelector("h1"));
       } catch (e) {
-        fail("err_sign_in_unavailable");
+        if (pending === attempt) fail(errorKey(e, "err_sign_in_failed"));
+      } finally {
+        if (pending === attempt) pending = null;
       }
     }
 
@@ -892,6 +960,37 @@
       return candidate;
     }
 
+    // Keep one real input for selection, paste, AutoFill and screen readers.
+    function codeField(input) {
+      if (sent.length !== 6) return input;
+      const row = el("div", { "data-code-boxes": "" });
+      Object.assign(row.style, {
+        position: "relative", width: "100%", maxWidth: "336px", containerType: "inline-size", overflow: "clip", borderRadius: "12px",
+        display: "grid", gridTemplateColumns: "repeat(6, 1fr)", height: "54px",
+      });
+      for (let i = 0; i < 6; i++) {
+        const cell = el("span", { "aria-hidden": "true" });
+        Object.assign(cell.style, {
+          margin: "0 3px", border: "1px solid currentColor", borderRadius: "12px",
+          opacity: state.error ? "1" : "0.65", pointerEvents: "none",
+        });
+        row.appendChild(cell);
+      }
+      // Browsers include the last letter-spacing in the scroll width. Leave
+      // room for it so typing the sixth digit never scrolls the first away.
+      const offset = "calc((100cqw / 6 - 1ch) / 2)";
+      Object.assign(input.style, {
+        position: "absolute", inset: "0", width: "calc(100% + " + offset + " + 2px)", maxWidth: "none", height: "100%", margin: "0", border: "0",
+        borderRadius: "10px", background: "transparent", font: "600 min(24px, 8cqw) monospace",
+        textAlign: "left", padding: "0 0 0 " + offset, letterSpacing: "calc(100cqw / 6 - 1ch)",
+      });
+      input.style.outline = "none";
+      input.addEventListener("focus", () => { row.style.outline = "2px solid currentColor"; });
+      input.addEventListener("blur", () => { row.style.outline = ""; });
+      row.appendChild(input);
+      return row;
+    }
+
     function bindCode(input, send) {
       let previousLength = input.value.length;
       function fill(code) {
@@ -902,14 +1001,14 @@
       }
       input.addEventListener("paste", (event) => {
         if (!event.clipboardData) return;
-        const code = readCode(event.clipboardData.getData("text/plain"), config.code_length);
+        const code = readCode(event.clipboardData.getData("text/plain"), sent.length);
         // An invalid or ambiguous paste must not replace the typed digits.
         event.preventDefault();
         if (code) fill(code);
       });
       input.addEventListener("input", (event) => {
         if (event.inputType === "insertFromPaste") {
-          const code = readCode(event.data ?? "", config.code_length);
+          const code = readCode(event.data ?? "", sent.length);
           input.value = state.code;
           fill(code);
           return;
@@ -920,8 +1019,8 @@
         // before submitting a programmatically populated field.
         const bulk = (event.data || "").length > 1 || input.value.length > previousLength + 1;
         if (replacement || (bulk && (drawn || event.inputType || event.isTrusted))) {
-          const code = readCode(event.data || "", config.code_length);
-          fill(code || readCode(input.value, config.code_length));
+          const code = readCode(event.data || "", sent.length);
+          fill(code || readCode(input.value, sent.length));
         } else {
           fill("");
         }
@@ -929,35 +1028,55 @@
     }
 
     async function verify(code, button) {
-      if (isBusy(button)) return;
-      const token = readCode(code, config.code_length);
+      if (pending || !sent || isBusy(button)) return;
+      if (expired() && (drawn || sent.id)) return expireCode();
+      const token = readCode(code, sent.length);
       if (!token) return fail("err_code_wrong");
       setBusy(button, true);
+      const attempt = {};
+      pending = attempt;
       try {
         const client = await loadClient();
-        const result = await client.auth.verifyOtp({ email: state.email, token, type: "email" });
-        if (result.error) {
-          fail(errorKey(result.error, "err_code_wrong"));
-          return;
+        if (pending !== attempt) return;
+        let credentials;
+        if (sent.id) {
+          const reply = await api("POST", "/sign-in-codes/verify", {
+            email: state.email, code_id: sent.id, code: token, verifier: hex(verifier),
+          }, true);
+          if (pending !== attempt) return;
+          if (typeof reply.token_hash !== "string" || !reply.token_hash) throw new BillingError("network");
+          credentials = { token_hash: reply.token_hash, type: "email" };
+        } else {
+          credentials = { email: state.email, token, type: "email" };
         }
-        clearTimeout(expiry);
+        // Supabase saves the session before verifyOtp returns. From here through
+        // the session read, abandoning the attempt would hide a successful sign-in.
+        attempt.exchanging = true;
+        lockCodeForm();
+        const result = await client.auth.verifyOtp(credentials);
+        if (result.error) throw result.error;
+        const session = await currentSession();
+        if (!session) throw new BillingError("network");
+        clearAttempt();
         state.step = "start";
         state.error = "";
-        state.code = "";
         draw();
         say(null);
-        onSession(await currentSession());
+        onSession(session);
       } catch (e) {
-        fail("err_sign_in_unavailable");
+        if (pending === attempt) {
+          pending = null;
+          fail(errorKey(e, "err_code_wrong"));
+        }
       }
     }
 
     /** From the code back to the address, which stays filled in. */
     function back() {
-      clearTimeout(expiry);
+      if (exchanging()) return;
+      clearAttempt();
       state.step = "start";
       state.error = "";
-      state.code = "";
       say(null);
       draw();
     }
@@ -1013,11 +1132,15 @@
       const other = el("button", { type: "button", class: "link-button", "data-cta-id": ctaId("other_email"), text: t("sign_in_other_email") });
       other.addEventListener("click", () => {
         back();
-        box.querySelector("#signin-email").focus();
+        box.querySelector("#signin-email")?.focus();
       });
       state.code = input.value;
-      bindCode(input, () => verify(input.value, submit));
-      [label, input].concat(errorLine(state.error), [el("p", { class: "pay-actions" }, [submit, other])]).forEach((node) => form.appendChild(node));
+      if (sent.id && expired()) {
+        state.error = state.error || "code_expired";
+        input.disabled = true;
+        submit.hidden = true;
+      } else bindCode(input, () => verify(input.value, submit));
+      [label, codeField(input)].concat(errorLine(state.error), [el("p", { class: "pay-actions" }, [submit, other])]).forEach((node) => form.appendChild(node));
       form.addEventListener("submit", (event) => {
         event.preventDefault();
         verify(input.value, submit);
@@ -1130,7 +1253,7 @@
         if (over) resend.click();
         else send();
       });
-      [el("label", { for: "signin-code", class: "sr-only", text: t("sign_in_code_label") }), input]
+      [el("label", { for: "signin-code", class: "sr-only", text: t("sign_in_code_label") }), codeField(input)]
         .concat(errorLine(problem), check || [], over ? [resend] : [submit, resend], [change])
         .forEach((node) => form.appendChild(node));
       // The address has its own line, with the full stop of its sentence.
@@ -1155,6 +1278,7 @@
         if (state.step === "start") drawStart();
         else drawCode();
       }
+      if (exchanging()) lockCodeForm();
     }
 
     // /account draws it as part of its own redraw.
@@ -1162,7 +1286,10 @@
     return {
       draw: draw,
       back: back,
+      exchanging: exchanging,
       reset() {
+        if (exchanging()) return;
+        clearAttempt();
         state.step = "start";
         state.error = "";
         state.email = "";
@@ -1766,10 +1893,10 @@
       active: () => state.session === false,
       creating: creating,
       loginHref: choice ? "#" : "account",
-      codeSent: (sentAt) => {
+      codeSent: (sentAt, hasLink) => {
         storageSet(window.sessionStorage, pendingKey, null);
         storageSet(window.sessionStorage, returnKey, null);
-        emailRecord = sentAt + "|" + (choice || "none");
+        emailRecord = hasLink ? sentAt + "|" + (choice || "none") : null;
         storageSet(window.localStorage, emailKey, emailRecord);
       },
       leaving: (provider) => {
@@ -1797,6 +1924,10 @@
       const hash = window.location.hash;
       const next = hash === "#sign-up" || (hash !== "" && signingUp);
       if (next === signingUp) return;
+      if (panel.exchanging()) {
+        window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search + (signingUp ? "#sign-up" : ""));
+        return;
+      }
       signingUp = next;
       if (state.session !== false) return;
       say(null);

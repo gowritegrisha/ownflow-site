@@ -76,6 +76,7 @@
     rendered = true;
     window.turnstile.render(document.getElementById("captcha"), {
       sitekey: SITE_KEY,
+      action: "app_email",
       appearance: "interaction-only",
       size: "normal",
       /* No hidden input holding the token in the DOM. */

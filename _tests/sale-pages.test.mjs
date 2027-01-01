@@ -221,7 +221,7 @@ describe("the emailed code with a site key set", { skip }, () => {
     assert.equal(answers.length, 2);
     for (const answer of answers) assert.match(answer, /^captcha-answer-\d+$/);
     assert.notEqual(answers[0], answers[1]);
-    assert.deepEqual(t.page.problems, []);
+    assert.deepEqual(t.page.problems, [t.codeOffLog, t.codeOffLog]);
   });
 });
 

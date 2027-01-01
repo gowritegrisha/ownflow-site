@@ -53,7 +53,10 @@ window.supabase = {
     const signIn = (email, identity = {}) => localStorage.setItem(KEY, JSON.stringify({ access_token: "stub-token", user: { email, ...identity } }));
     return {
       auth: {
-        async getSession() { return { data: { session: read() }, error: null }; },
+        async getSession() {
+          if (window.__sb.holdSession) await new Promise(done => { window.__sb.finishSession = done; });
+          return { data: { session: read() }, error: null };
+        },
         async signInWithOAuth(args) { window.__sb.calls.push(["signInWithOAuth", args]); return { data: {}, error: null }; },
         async signInWithOtp(args) {
           window.__sb.calls.push(["signInWithOtp", args]);
@@ -67,6 +70,21 @@ window.supabase = {
         },
         async verifyOtp(args) {
           window.__sb.calls.push(["verifyOtp", args]);
+          if (window.__sb.holdExchange) await new Promise(done => { window.__sb.finishExchange = done; });
+          if (window.__sb.stallExchange) {
+            const request = options.global?.fetch || fetch;
+            try {
+              const response = await request(location.origin + "/auth/v1/verify", { method: "POST" });
+              await response.json();
+            } catch (error) {
+              window.__sb.fetchError = error.name;
+              return { data: {}, error: { name: "AuthRetryableFetchError", status: 0 } };
+            }
+          }
+          if (args.token_hash === "verified-email" && args.type === "email") {
+            signIn("name@example.com");
+            return { data: {}, error: null };
+          }
           // "0000000000" stands for a connection that drops, as supabase-js reports one.
           if (args.token === "0000000000") return { data: {}, error: { name: "AuthRetryableFetchError", status: 0 } };
           if (args.token !== "${CODE}") return { data: {}, error: { status: 403 } };
@@ -201,6 +219,17 @@ function answer(state, method, route, auth, body) {
   const error = (status, code, message = code) => ({ status, body: { error: { code, message } } });
   const failing = state.fail[`${method} ${route}`];
   if (failing) return error(failing.status, failing.code, failing.message);
+  if (method === "POST" && route === "/sign-in-codes") {
+    if (!state.code) return error(404, "sign_in_codes_off");
+    state.challenge = body.challenge;
+    return { status: 202, body: state.code };
+  }
+  if (method === "POST" && route === "/sign-in-codes/verify") {
+    const challenge = crypto.createHash("sha256").update(Buffer.from(body.verifier, "hex")).digest("hex");
+    if (challenge !== state.challenge || body.code_id !== state.code.code_id ||
+        body.code !== CODE.slice(0, state.code.code_length)) return error(403, "code_refused");
+    return { status: 200, body: { token_hash: "verified-email" } };
+  }
   const open = route === "/billing/withdraw_form";
   if (!open && auth !== "Bearer stub-token" && auth !== "Bearer relay-token") return error(401, "unauthorized");
   const ok = (value) => ({ status: 200, body: value });
@@ -266,6 +295,11 @@ export async function setup({ salesOpen = true, words = null, banner = false, ca
     req.on("end", () => {
       const url = new URL(req.url, "http://x");
       const text = Buffer.concat(chunks).toString("utf8");
+      if (url.pathname === "/auth/v1/verify") {
+        // Hold the real browser request until the test sends a late success.
+        srv.state.exchange = res;
+        return;
+      }
       if (url.pathname === "/__event") {
         srv.log.push({ event: JSON.parse(text) });
         res.writeHead(204).end();
@@ -277,6 +311,7 @@ export async function setup({ salesOpen = true, words = null, banner = false, ca
         return;
       }
       if (url.pathname === "/ts/api.js") {
+        if (srv.state.checkUnavailable) return res.writeHead(503).end();
         srv.log.push({ method: req.method, path: url.pathname });
         res.writeHead(200, { "content-type": TYPES[".js"] }).end(FAKE_TURNSTILE);
         return;
@@ -376,6 +411,8 @@ export async function setup({ salesOpen = true, words = null, banner = false, ca
       await page.open(`${base}/${name}`);
       assert.ok(await page.until("document.body.hasAttribute('data-billing-ready')"), `${name} started`);
     },
+    // Chrome reports the explicit off response as a failed resource load.
+    codeOffLog: "Failed to load resource: the server responded with a status of 404 (Not Found) " + base + "/api/sign-in-codes",
     calls: (route) => srv.log.filter((r) => r.route && (!route || r.route === route)),
     events: () => srv.log.filter((r) => r.event).map((r) => r.event),
     /** What a person sees of the element, or "" when it is hidden or absent. */
