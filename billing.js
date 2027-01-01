@@ -602,6 +602,15 @@
 
   let clientPromise = null;
 
+  function supabaseFetch(url, init) {
+    // Abort the exchange itself, including the response body. A late reply
+    // must not reach verifyOtp and save a session after the form unlocks.
+    if (typeof url === "string" && new URL(url).pathname === "/auth/v1/verify") {
+      return fetch(url, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+    }
+    return fetch(url, init);
+  }
+
   function loadClient() {
     if (clientPromise) return clientPromise;
     clientPromise = new Promise((resolve, reject) => {
@@ -622,6 +631,7 @@
       document.head.appendChild(script);
     }).then((lib) =>
       lib.createClient(config.supabase_url, config.supabase_publishable_key, {
+        global: { fetch: supabaseFetch },
         auth: {
           flowType: "pkce",
           detectSessionInUrl: false,

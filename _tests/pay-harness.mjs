@@ -71,6 +71,16 @@ window.supabase = {
         async verifyOtp(args) {
           window.__sb.calls.push(["verifyOtp", args]);
           if (window.__sb.holdExchange) await new Promise(done => { window.__sb.finishExchange = done; });
+          if (window.__sb.stallExchange) {
+            const request = options.global?.fetch || fetch;
+            try {
+              const response = await request(location.origin + "/auth/v1/verify", { method: "POST" });
+              await response.json();
+            } catch (error) {
+              window.__sb.fetchError = error.name;
+              return { data: {}, error: { name: "AuthRetryableFetchError", status: 0 } };
+            }
+          }
           if (args.token_hash === "verified-email" && args.type === "email") {
             signIn("name@example.com");
             return { data: {}, error: null };
@@ -285,6 +295,11 @@ export async function setup({ salesOpen = true, words = null, banner = false, ca
     req.on("end", () => {
       const url = new URL(req.url, "http://x");
       const text = Buffer.concat(chunks).toString("utf8");
+      if (url.pathname === "/auth/v1/verify") {
+        // Hold the real browser request until the test sends a late success.
+        srv.state.exchange = res;
+        return;
+      }
       if (url.pathname === "/__event") {
         srv.log.push({ event: JSON.parse(text) });
         res.writeHead(204).end();

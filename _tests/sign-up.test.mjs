@@ -588,6 +588,31 @@ describe("the code issuer for this sign-in", { skip }, () => {
   });
 
   for (const [issuer, length] of [["sign-in API", 6], ["Supabase fallback", null]]) {
+    test(`${issuer}: a stalled exchange aborts before Change email unlocks`, async () => {
+      await start("account", length);
+      await t.click(SEND);
+      assert.ok(await codeField(t));
+      await t.page.js(`{
+        window.__sb.stallExchange = true;
+        const timeout = AbortSignal.timeout.bind(AbortSignal);
+        AbortSignal.timeout = (ms) => {
+          window.__sb.timeout = ms;
+          return timeout(250);
+        };
+      }`);
+      await enterCode(t, length ? CODE.slice(0, length) : CODE);
+      await t.sees(word("err_network"));
+      assert.equal(await t.page.js("window.__sb.timeout"), 20000);
+      assert.equal(await t.page.js("window.__sb.fetchError"), "TimeoutError");
+      assert.equal(await t.page.js("document.querySelectorAll('[data-signin] :disabled').length"), 0);
+      await t.click("[data-cta-id=account-other_email]");
+      await t.type("#signin-email", "other@example.com");
+      t.srv.state.exchange.end("{}");
+      await t.page.reload();
+      assert.ok(await t.visible("#signin-email"));
+      assert.equal(await t.page.js(`localStorage.getItem("${SESSION_KEY}")`), null);
+    });
+
     test(`${issuer}: changing email during the exchange cannot hide a saved sign-in`, async () => {
       await start("account", length);
       await t.click(SEND);
