@@ -53,7 +53,10 @@ window.supabase = {
     const signIn = (email, identity = {}) => localStorage.setItem(KEY, JSON.stringify({ access_token: "stub-token", user: { email, ...identity } }));
     return {
       auth: {
-        async getSession() { return { data: { session: read() }, error: null }; },
+        async getSession() {
+          if (window.__sb.holdSession) await new Promise(done => { window.__sb.finishSession = done; });
+          return { data: { session: read() }, error: null };
+        },
         async signInWithOAuth(args) { window.__sb.calls.push(["signInWithOAuth", args]); return { data: {}, error: null }; },
         async signInWithOtp(args) {
           window.__sb.calls.push(["signInWithOtp", args]);
@@ -67,6 +70,7 @@ window.supabase = {
         },
         async verifyOtp(args) {
           window.__sb.calls.push(["verifyOtp", args]);
+          if (window.__sb.holdExchange) await new Promise(done => { window.__sb.finishExchange = done; });
           if (args.token_hash === "verified-email" && args.type === "email") {
             signIn("name@example.com");
             return { data: {}, error: null };

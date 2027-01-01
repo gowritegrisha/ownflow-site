@@ -565,6 +565,94 @@ describe("the code issuer for this sign-in", { skip }, () => {
     }
   }
 
+  test("Change email can still cancel a code check before the exchange", async () => {
+    await start("account", 6);
+    await t.click(SEND);
+    assert.ok(await codeField(t));
+    await t.page.js(`{
+      const request = window.fetch;
+      window.fetch = async (...args) => {
+        const response = await request(...args);
+        if (!response.url.endsWith("${verify}")) return response;
+        const reply = await response.json();
+        return { ok: response.ok, json: () => new Promise(done => { window.finishCheck = () => done(reply); }) };
+      };
+    }`);
+    await enterCode(t, "123456");
+    assert.ok(await t.page.until("window.finishCheck"));
+    await t.click("[data-cta-id=account-other_email]");
+    await t.type("#signin-email", "other@example.com");
+    await t.page.js("window.finishCheck()");
+    assert.deepEqual(await swaps(), []);
+    assert.equal(await t.page.js("document.querySelector('#signin-email').value"), "other@example.com");
+  });
+
+  for (const [issuer, length] of [["sign-in API", 6], ["Supabase fallback", null]]) {
+    test(`${issuer}: changing email during the exchange cannot hide a saved sign-in`, async () => {
+      await start("account", length);
+      await t.click(SEND);
+      assert.ok(await codeField(t));
+      await t.page.js("window.__sb.holdExchange = true");
+      await enterCode(t, length ? CODE.slice(0, length) : CODE);
+      assert.ok(await t.page.until("window.__sb.finishExchange"));
+      assert.deepEqual(await asked(t), length ? [] : [false]);
+
+      const change = "[data-cta-id=account-other_email]";
+      await t.click(change);
+      assert.equal(await t.visible("#signin-email"), false, "cannot change email during verifyOtp");
+      await t.page.js(`{
+        window.hashChanges = 0;
+        addEventListener("hashchange", () => window.hashChanges++);
+        location.hash = "sign-up";
+      }`);
+      assert.ok(await t.page.until("window.hashChanges === 1"));
+      assert.equal(await t.page.js("location.hash"), "");
+      assert.ok(await t.visible("#signin-code"));
+
+      await t.page.js("window.__sb.holdSession = true; window.__sb.finishExchange()");
+      assert.ok(await t.page.until("window.__sb.finishSession"));
+      await t.click(change);
+      // Back to a sign-up entry while the stored session is being read.
+      await t.page.js(`{
+        history.pushState(null, "", "#sign-up");
+        history.pushState(null, "", location.pathname);
+        history.back();
+      }`);
+      assert.ok(await t.page.until("window.hashChanges === 2"));
+      assert.ok(await t.visible("#signin-code"), "still waiting for the saved session");
+      await t.page.js("window.__sb.holdSession = false; window.__sb.finishSession()");
+
+      async function checkAccount() {
+        await t.sees(email, "[data-account-lead]");
+        assert.equal(await t.text("[data-account-lead]"), email);
+        assert.equal(await t.page.js(`JSON.parse(localStorage.getItem("${SESSION_KEY}")).user.email`), email);
+        assert.equal(await t.visible("#signin-email"), false);
+      }
+      await checkAccount();
+      await t.page.reload();
+      await checkAccount();
+    });
+  }
+
+  for (const name of PAGES) {
+    test(`/${name}: a failed exchange unlocks Change email`, async () => {
+      await start(name, null);
+      await t.click(SEND);
+      assert.ok(await codeField(t));
+      await t.page.js("window.__sb.holdExchange = true");
+      await enterCode(t, "0000000000");
+      assert.ok(await t.page.until("window.__sb.finishExchange"));
+      const change = `[data-cta-id=${name}-other_email]`;
+      await t.click(change);
+      assert.ok(await t.visible("#signin-code"));
+      await t.page.js("window.__sb.finishExchange()");
+      await t.sees(word("err_network"));
+      await t.click(change);
+      assert.ok(await t.visible("#signin-email"));
+      assert.equal(await t.page.js(`localStorage.getItem("${SESSION_KEY}")`), null);
+    });
+  }
+
   test("typing all six digits leaves every box visible and waits for Continue", async () => {
     await start("account", 6, { width: 320, language: "es" });
     await t.click(SEND);

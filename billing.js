@@ -764,6 +764,12 @@
     let verifier = null;
     let sent = null;
 
+    const exchanging = () => !!pending?.exchanging;
+
+    function lockCodeForm() {
+      box.querySelectorAll("input, button").forEach((control) => { control.disabled = true; });
+    }
+
     function clearAttempt() {
       clearTimeout(expiry);
       pending = null;
@@ -844,7 +850,7 @@
 
     /** The code on screen ran out: what was said about it before no longer counts. */
     function expireCode() {
-      if (state.step !== "code") return;
+      if (state.step !== "code" || exchanging()) return;
       state.error = "";
       draw();
     }
@@ -1033,11 +1039,14 @@
         } else {
           credentials = { email: state.email, token, type: "email" };
         }
+        // Supabase saves the session before verifyOtp returns. From here through
+        // the session read, abandoning the attempt would hide a successful sign-in.
+        attempt.exchanging = true;
+        lockCodeForm();
         const result = await client.auth.verifyOtp(credentials);
-        if (pending !== attempt) return;
         if (result.error) throw result.error;
         const session = await currentSession();
-        if (pending !== attempt) return;
+        if (!session) throw new BillingError("network");
         clearAttempt();
         state.step = "start";
         state.error = "";
@@ -1045,14 +1054,16 @@
         say(null);
         onSession(session);
       } catch (e) {
-        if (pending === attempt) fail(errorKey(e, "err_code_wrong"));
-      } finally {
-        if (pending === attempt) pending = null;
+        if (pending === attempt) {
+          pending = null;
+          fail(errorKey(e, "err_code_wrong"));
+        }
       }
     }
 
     /** From the code back to the address, which stays filled in. */
     function back() {
+      if (exchanging()) return;
       clearAttempt();
       state.step = "start";
       state.error = "";
@@ -1111,7 +1122,7 @@
       const other = el("button", { type: "button", class: "link-button", "data-cta-id": ctaId("other_email"), text: t("sign_in_other_email") });
       other.addEventListener("click", () => {
         back();
-        box.querySelector("#signin-email").focus();
+        box.querySelector("#signin-email")?.focus();
       });
       state.code = input.value;
       if (sent.id && expired()) {
@@ -1257,6 +1268,7 @@
         if (state.step === "start") drawStart();
         else drawCode();
       }
+      if (exchanging()) lockCodeForm();
     }
 
     // /account draws it as part of its own redraw.
@@ -1264,7 +1276,9 @@
     return {
       draw: draw,
       back: back,
+      exchanging: exchanging,
       reset() {
+        if (exchanging()) return;
         clearAttempt();
         state.step = "start";
         state.error = "";
@@ -1900,6 +1914,10 @@
       const hash = window.location.hash;
       const next = hash === "#sign-up" || (hash !== "" && signingUp);
       if (next === signingUp) return;
+      if (panel.exchanging()) {
+        window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search + (signingUp ? "#sign-up" : ""));
+        return;
+      }
       signingUp = next;
       if (state.session !== false) return;
       say(null);
