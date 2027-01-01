@@ -218,15 +218,15 @@ Source: https://ownflow.ai/download
 
 Dictation and calls on your Mac are free. They need no account.
 
-[Download for Mac, Ownflow 0.11.2 · Apple silicon, macOS 14.4+](https://github.com/gowritegrisha/ownflow-releases/releases/latest/download/Ownflow-arm64.dmg)
+[Download for Mac, Ownflow 0.12.0 · Apple silicon, macOS 14.4+](https://github.com/gowritegrisha/ownflow-releases/releases/latest/download/Ownflow-arm64.dmg)
 
-Open the disk image, drag Ownflow to Applications, and open it from there. Ownflow is signed and notarized by Apple, so macOS opens it without extra steps.
+Open the disk image and double-click Ownflow. When macOS asks, click Open. Ownflow installs itself in Applications and starts. It is signed and notarized by Apple.
 
 The first run walks you through the microphone, Accessibility and the speech model download. After you allow Accessibility in System Settings, click Ownflow in the menu bar to go back to it.
 
 Ownflow checks for new versions in Settings › Help and installs signed updates. What changed in each version is in the [release notes](https://github.com/gowritegrisha/ownflow-releases/releases/latest).
 
-If your copy can't update itself, download this one and drag it over the old copy in Applications.
+If your copy can't update itself, quit Ownflow, then download this one and open it the same way. When asked, choose Replace.
 
 ## Calls
 
