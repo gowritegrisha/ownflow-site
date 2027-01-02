@@ -30,13 +30,14 @@ function sellerDetails() {
     .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ")
     .trim();
-  const found = text.match(/^Provided by (.+?), Ownflow, (.+), ([^,]+), support@ownflow\.ai$/);
+  const found = text.match(/^Provided by (.+?), Ownflow, (.+), support@ownflow\.ai$/);
   assert.ok(found, `the seller line of buy.html: ${text}`);
-  const [, name, address, phone] = found;
-  for (const [key, value] of Object.entries({ name, address, phone })) {
+  const [, name, address] = found;
+  for (const [key, value] of Object.entries({ name, address })) {
     if (value !== `[[seller: ${key}]]`) assert.doesNotMatch(value, /\[\[|\]\]/, `seller ${key}`);
   }
-  return { name, address, phone };
+  assert.doesNotMatch(text, /\+\s?\d[\d\s().-]{6,}/, `the seller line of buy.html: ${text}`);
+  return { name, address };
 }
 
 describe("buy, sales closed (the site as it is)", { skip }, () => {
@@ -257,11 +258,11 @@ describe("buy, sales open", { skip }, () => {
   const flat = (text) => text.replace(/\s+/g, " ").trim();
 
   test("pay, in both languages: the approved words, in the fixed order", async () => {
-    const { name, address, phone } = sellerDetails();
+    const { name, address } = sellerDetails();
     for (const [language, lines] of Object.entries(PAY)) {
       await ready({ language });
       assert.equal(flat(await t.text("main")), flat(lines.join(" ")), language);
-      assert.equal(flat(await t.text(".seller")), `${PROVIDED_BY[language]} ${name}, Ownflow, ${address}, ${phone}, support@ownflow.ai`);
+      assert.equal(flat(await t.text(".seller")), `${PROVIDED_BY[language]} ${name}, Ownflow, ${address}, support@ownflow.ai`);
       assert.equal(await t.page.js("document.querySelector('[data-cta-id=buy-withdraw]').pathname"), "/withdraw");
       assert.equal(await t.page.js("document.querySelector('[data-cta-id=buy-terms]').pathname"), "/terms");
       assert.equal(await t.visible(".mark"), true);
