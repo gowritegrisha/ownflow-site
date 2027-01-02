@@ -861,12 +861,34 @@
     function readCode(text, length) {
       // Convert Arabic-Indic, Eastern Arabic-Indic and full-width digits before counting.
       text = text.replace(/[٠-٩۰-۹０-９]/g, (digit) => String(digit.charCodeAt(0) % 16));
-      for (const [group] of text.matchAll(/\d(?:[ .-]?\d)*/g)) {
-        const digits = group.replace(/\D/g, "");
-        if (digits.length === length) return digits;
+      // Strip a timestamp before grouping. Never strip a prefix of a longer number.
+      text = text.replace(/\b(?:[0-3]\d\.[01]\d\.\d{4}|(?:[01]\d|2[0-3]):[0-5]\d)\b/g, "|");
+      text = text.replace(/\b(?:order|pedido)\b[^\S\r\n]*[:#]?(?:[^\S\r\n]|[\d-])+(?=\r|\n|$)/gi, "|");
+      const compact = text.replace(/[^\S\r\n]/g, "").replace(/-?[\r\n]+-?/g, "\n");
+      let candidate = "";
+      for (const [group] of compact.matchAll(/\d(?:[.:\n-]?\d)*/g)) {
+        // A complete line stands alone. Join consecutive short lines only as a whole.
+        let wrapped = "";
+        for (const line of [...group.split("\n"), ""]) {
+          // A dotted number or a phone prefix disqualifies its whole run.
+          if (/[.:]/.test(line)) {
+            wrapped = "";
+            continue;
+          }
+          const digits = line.replace(/\D/g, "");
+          if (digits && digits.length < length) {
+            wrapped += digits;
+            continue;
+          }
+          for (const code of [wrapped, digits]) {
+            if (code.length !== length) continue;
+            if (candidate) return "";
+            candidate = code;
+          }
+          wrapped = "";
+        }
       }
-      const digits = text.replace(/\D/g, "");
-      return digits.length === length ? digits : "";
+      return candidate;
     }
 
     function bindCode(input, send) {
@@ -880,14 +902,19 @@
       input.addEventListener("paste", (event) => {
         if (!event.clipboardData) return;
         const code = readCode(event.clipboardData.getData("text/plain"), config.code_length);
-        // Leave partial text to the browser so it respects the caret and selection.
-        if (!code) return;
+        // An invalid or ambiguous paste must not replace the typed digits.
         event.preventDefault();
-        fill(code);
+        if (code) fill(code);
       });
       input.addEventListener("input", (event) => {
+        if (event.inputType === "insertFromPaste") {
+          const code = readCode(event.data ?? "", config.code_length);
+          input.value = state.code;
+          fill(code);
+          return;
+        }
         // A keyboard suggestion may replace even a nearly complete code.
-        const replacement = event.inputType === "insertReplacementText" || event.inputType === "insertFromPaste";
+        const replacement = event.inputType === "insertReplacementText";
         // Account also accepts a value-only fill. Billing cards wait for browser input
         // before submitting a programmatically populated field.
         const bulk = (event.data || "").length > 1 || input.value.length > previousLength + 1;
@@ -987,6 +1014,7 @@
         back();
         box.querySelector("#signin-email").focus();
       });
+      state.code = input.value;
       bindCode(input, () => verify(input.value, submit));
       [label, input].concat(errorLine(state.error), [el("p", { class: "pay-actions" }, [submit, other])]).forEach((node) => form.appendChild(node));
       form.addEventListener("submit", (event) => {
@@ -1027,7 +1055,7 @@
         el("p", { class: "lead", text: t(creating ? "sign_up_lead" : "welcome_lead") })
       );
       box.appendChild(providers());
-      if (config.code_sign_up_open) box.appendChild(el("p", { class: "relay", text: t("apple_relay") }));
+      if (!creating && config.code_sign_up_open) box.appendChild(el("p", { class: "relay", text: t("apple_relay") }));
       // A new person has Google only while an emailed code creates no account.
       if (creating && !config.code_sign_up_open) box.appendChild(noGoogle());
       else {

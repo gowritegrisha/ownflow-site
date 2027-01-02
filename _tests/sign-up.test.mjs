@@ -72,7 +72,7 @@ describe("the emailed code, while it creates no account", { skip }, () => {
       });
     }
 
-    test(`/${name}: paste replaces a partial entry and submits only the first whole code once`, async () => {
+    test(`/${name}: paste replaces a partial entry and submits only an unambiguous code once`, async () => {
       await askForCode(t, name, "name@example.com");
       assert.ok(await codeField(t));
       await t.type("#signin-code", "999");
@@ -84,33 +84,48 @@ describe("the emailed code, while it creates no account", { skip }, () => {
         field.dispatchEvent(event);
         return [event.defaultPrevented, field.value];
       })()`);
-      // Synthetic paste has no browser default. Incomplete text must leave insertion to the browser.
-      for (const text of ["", "456", "12345678901"]) {
-        assert.deepEqual(await paste(text), [false, "999"]);
+      for (const text of ["", "456", "12345678901", "30.12.2026 21:20", "123.456-78 90", "1234567890 or 9876543210"]) {
+        assert.deepEqual(await paste(text), [true, "999"]);
       }
       assert.equal(await t.page.js("window.__sb.calls.filter(c => c[0] === 'verifyOtp').length"), 0);
-      assert.deepEqual(await paste("Your code is\n123.456-78 90, valid for 10 minutes. Or 9876543210"), [true, CODE]);
+      assert.deepEqual(await paste("30.12.2026 21:20\nOrder 4821\n123-456 7890"), [true, CODE]);
       await t.sees(SIGNED_IN[name]);
       assert.deepEqual(await t.page.js("window.__sb.calls.filter(c => c[0] === 'verifyOtp').map(c => c[1].token)"), [CODE]);
     });
 
+    test(`/${name}: invalid paste after a refusal keeps only the digits still visible`, async () => {
+      await askForCode(t, name, "name@example.com");
+      assert.ok(await codeField(t));
+      await enterCode(t, "1111111111");
+      await t.sees(word("err_code_wrong"));
+      const visible = name === "account" ? "1111111111" : "";
+      assert.equal(await t.page.js(`(() => {
+        const field = document.querySelector("#signin-code");
+        field.value += "xx";
+        field.dispatchEvent(new InputEvent("input", { inputType: "insertFromPaste", data: "xx" }));
+        return field.value;
+      })()`), visible);
+      assert.equal(await t.page.js("window.__sb.calls.filter(c => c[0] === 'verifyOtp').length"), 1);
+    });
+
     for (const inputType of ["insertFromPaste", "insertCompositionText"]) {
-      test(`/${name}: ${inputType} keeps typed digits and can finish a code`, async () => {
+      test(`/${name}: ${inputType} respects the typed digits`, async () => {
         await askForCode(t, name, "name@example.com");
         assert.ok(await codeField(t));
         await t.type("#signin-code", "123");
         const insert = (data) => t.page.js(`(() => {
           const field = document.querySelector("#signin-code");
           const data = ${JSON.stringify(data)};
-          field.value += data;
+          field.value += data ?? "4567890";
           field.dispatchEvent(new InputEvent("input", {
             inputType: "${inputType}", data, isComposing: "${inputType}" === "insertCompositionText",
           }));
           return field.value;
         })()`);
-        assert.equal(await insert("45"), "12345");
+        if (inputType === "insertFromPaste") assert.equal(await insert(null), "123");
+        assert.equal(await insert("45"), inputType === "insertFromPaste" ? "123" : "12345");
         assert.equal(await t.page.js("window.__sb.calls.filter(c => c[0] === 'verifyOtp').length"), 0);
-        assert.equal(await insert("67890"), CODE);
+        assert.equal(await insert(inputType === "insertFromPaste" ? CODE : "67890"), CODE);
         await t.sees(SIGNED_IN[name]);
         assert.deepEqual(await t.page.js("window.__sb.calls.filter(c => c[0] === 'verifyOtp').map(c => c[1].token)"), [CODE]);
       });
