@@ -478,7 +478,7 @@ describe("Apple and GitHub available before email registration", { skip }, () =>
   });
 });
 
-test("both switches stay closed before Mac 0.12.0 and email registration stays closed for its launch", () => {
+test("Apple and GitHub open with Mac 0.12.0 and email registration stays closed for its launch", () => {
   const read = (name) => fs.readFileSync(path.join(SITE, name), "utf8");
   const code = read("billing.js");
   const providers = code.match(/providers_open: (?:false|true),/g) || [];
@@ -487,5 +487,6 @@ test("both switches stay closed before Mac 0.12.0 and email registration stays c
   assert.equal(registration.length, 1);
   const [, major, minor, patch] = read("download.html").match(/\bOwnflow (\d+)\.(\d+)\.(\d+)/).map(Number);
   if (major === 0 && minor < 12) assert.equal(providers[0], "providers_open: false,");
+  else assert.equal(providers[0], "providers_open: true,");
   if (major === 0 && (minor < 12 || (minor === 12 && patch === 0))) assert.equal(registration[0], "code_sign_up_open: false,");
 });

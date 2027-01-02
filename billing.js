@@ -54,7 +54,7 @@
     // Max, on top of sales_open. The server has its own switch for it too.
     max_open: true,
     // Apple and GitHub on /account, including returns to checkout and withdrawal.
-    providers_open: false,
+    providers_open: true,
     // Existing accounts can still sign in by email while registration is closed.
     code_sign_up_open: false,
     // "Try it on this iPhone" on "Your account": the public TestFlight link, and its switch. Open it only while the
@@ -1034,13 +1034,13 @@
       const row = el("div", { class: "providers" }, [google]);
       if (!full) return row;
 
-      const apple = el("button", { type: "button", class: "provider apple", "data-action": "sign_in_apple", "data-cta-id": ctaId("sign_in") }, [
+      const apple = el("button", { type: "button", class: "provider apple", "data-action": "sign_in_apple", "data-cta-id": ctaId("sign_in_apple") }, [
         el("img", { src: siteRoot() + "assets/pages/apple-continue-" + lang + ".svg", alt: t("continue_apple") }),
       ]);
       apple.addEventListener("click", () => oauth(apple, "apple"));
       if (/iPhone/i.test(navigator.userAgent)) row.prepend(apple);
       else row.appendChild(apple);
-      const github = el("button", { type: "button", class: "provider github", "data-action": "sign_in_github", "data-cta-id": ctaId("sign_in") }, [
+      const github = el("button", { type: "button", class: "provider github", "data-action": "sign_in_github", "data-cta-id": ctaId("sign_in_github") }, [
         el("img", { src: siteRoot() + "assets/pages/github.svg", alt: "", width: "20", height: "20" }),
         t("continue_github"),
       ]);
