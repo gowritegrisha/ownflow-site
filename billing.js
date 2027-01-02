@@ -54,7 +54,7 @@
     // Max, on top of sales_open. The server has its own switch for it too.
     max_open: true,
     // Apple and GitHub on /account, including returns to checkout and withdrawal.
-    providers_open: false,
+    providers_open: true,
     // Existing accounts can still sign in by email while registration is closed.
     code_sign_up_open: false,
     // "Try it on this iPhone" on "Your account": the public TestFlight link, and its switch. Open it only while the
