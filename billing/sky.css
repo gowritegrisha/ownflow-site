@@ -103,6 +103,8 @@ h1:focus-visible { outline: 3px solid #fff; }
 .pay-form p { min-width: 0; }
 
 .fine { margin-top: 18px; color: var(--soft); font-size: 14.5px; line-height: 1.5; }
+.who-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; }
+.who-links > * { display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap; }
 .billing-message { margin-bottom: 14px; font-weight: 500; }
 .billing-message[data-tone="error"] { color: var(--bad); }
 

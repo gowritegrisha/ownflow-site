@@ -619,6 +619,23 @@ describe("withdraw, the drawn states", { skip: HAVE_CHROME ? false : `no Chrome 
     // "net" loses its answer on purpose; nothing else may be logged.
     assert.deepEqual(t.page.problems.filter((p) => !p.includes("ERR_EMPTY_RESPONSE")), []);
   });
+
+  for (const width of [1280, 390, 320]) {
+    test(`${width} px, no contract: the links under "Signed in as" stand on their own line, apart`, async () => {
+      for (const language of ["en-GB", "es-ES"]) {
+        await reach(t, "none", { language, width });
+        const box = await t.page.js(`(() => {
+          const rect = (part) => document.querySelector("[data-billing-who] " + part).getBoundingClientRect().toJSON();
+          return { email: rect("strong"), account: rect(".who-links a"), out: rect("[data-action=sign_out]") };
+        })()`);
+        const label = `${language} ${width}`;
+        assert.ok(box.account.top >= box.email.bottom - 1, `${label}: "Your account" shares a line with the address`);
+        assert.ok(box.out.left - box.account.right >= 12 || box.out.top >= box.account.bottom - 1, `${label}: the two links touch`);
+        assert.ok(box.account.height >= 43.5 && box.out.height >= 43.5, `${label}: too small to press`);
+        await t.fits(label);
+      }
+    });
+  }
 });
 
 describe("withdraw, the layout with text of a real length", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` }, () => {
