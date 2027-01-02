@@ -1,0 +1,46 @@
+.call-help {
+  background:radial-gradient(ellipse 52% 31% at 75% 71%,#f0bba7bd,transparent 90%),
+    radial-gradient(ellipse 62% 30% at 26% 72%,#b86a94c7,transparent 89%),
+    linear-gradient(#202855,#19214a 25%,#3a4484 48%,#7462a0 68%,#945d87 83%,#553d72);
+  padding-top:clamp(36px,4.6svh,65px);padding-bottom:clamp(34px,4.5svh,65px)
+}
+.call-speaker,.request,.other-questions {display:flex;align-items:center;gap:10px;font-size:17px;font-weight:550}
+.call-speaker img {width:32px;height:32px}
+.conversation {--inset:clamp(22px,3vw,42px);padding:calc(var(--inset) - 10px) var(--inset);text-align:left}
+.conversation p,.code-advice p {font-size:clamp(24px,2.25vw,32px);line-height:1.22;letter-spacing:-.03em;font-weight:515;margin-top:10px;text-wrap:pretty}
+.request {justify-content:flex-end;margin:14px 0;color:var(--mist)}
+.request b {padding:12px 18px;border-radius:22px 22px 4px 22px;background:#d6dfff;color:#21223d;font-weight:550}
+.answer .call-speaker,.code-advice .call-speaker:nth-child(4) {color:var(--peach)}
+.answer small {display:block;margin-top:14px;color:var(--mist);font-size:16px}
+.other-questions {justify-content:center;flex-wrap:wrap;margin:22px auto 0}
+.other-questions button {padding-inline:19px}
+@media(max-width:740px){
+  .call-help h2 {font-size:clamp(32px,9.5vw,47px)}
+  .call-speaker,.request {font-size:15px}
+  .request b {padding:10px}
+  .conversation p {font-size:clamp(19px,5.5vw,24px)}
+  .other-questions {gap:6px;max-width:400px}
+  .other-questions button {font-size:14px;padding-inline:10px}
+  .other-questions button:nth-child(2) {order:1}
+}
+.reply-stack {display:grid}
+.reply-stack>* {grid-area:1/1}
+.reply-stack [aria-hidden=true] {visibility:hidden}
+.request .reply-stack {justify-items:end}
+.venue {display:flex;align-items:center;gap:7px;font-size:14px;font-weight:550;color:var(--mist);padding-bottom:7px;border-bottom:1px solid #fff3;margin-bottom:7px}
+.venue svg {width:18px;height:18px;color:var(--peach)}
+.venue time {margin-left:auto;font-variant-numeric:tabular-nums}
+.request-row {display:flex;align-items:center;gap:8px}
+.speaking {display:flex;align-items:center;gap:3px;height:18px;color:var(--peach);opacity:0}
+.speaking i {width:3px;height:16px;background:currentColor;border-radius:3px}
+#ask[data-beat=speaking] .speaking {opacity:1}
+.conversation .scene-progress {display:none}
+#ask[data-beat=speaking] .request,
+#ask:is([data-beat=speaking],[data-beat=typing],[data-beat=sent]) .answer,
+#ask[data-beat=working] .answer :is(.reply-stack,small) {opacity:0}
+#ask[data-beat=typing] .request b {background:#fff2;color:white}
+#ask[data-beat=typing] .request b::after {content:"";border-right:2px solid var(--peach)}
+#ask[data-beat=working] .answer .call-speaker::after {content:"•••";letter-spacing:3px;animation:thinking .42s ease-in-out infinite alternate}
+@keyframes thinking {from {opacity:.25}}
+
+.cloud-plans {text-align:center;margin-top:16px;font-size:16px;color:var(--mist)}

@@ -1,20 +1,26 @@
 # Build the home and pricing pages: python3 -I _src/home/build.py [out_dir]
-# Writes index.html, home-v7.css and home-v7.js from this folder, and pricing.html, pricing-v3.css and pricing-v2.js from
+# Writes index.html, home-v8.css and home-v8.js from this folder, and pricing.html, pricing-v3.css and pricing-v2.js from
 # _src/pricing (to the repo root unless out_dir is given).
 # The output is committed, because GitHub Pages publishes this repo as it is. A second run changes nothing.
 #
 # Older versions (home.css, home.js, home-v4.*, home-v5.*, home-v6.*, pricing-v2.css) stay in the repo root as they are: a
 # visitor's cached page may still ask for them, and they make a quick rollback. Nothing builds them any more.
+import argparse
+import base64
 import json
 import math
 import os
 import re
-import sys
 
 SRC = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(SRC))
 PRICING = os.path.join(os.path.dirname(SRC), 'pricing')
-OUT = sys.argv[1] if len(sys.argv) > 1 else ROOT
+parser = argparse.ArgumentParser()
+parser.add_argument('out_dir', nargs='?', default=ROOT)
+parser.add_argument('--legacy-v7', action='store_true')
+parser.add_argument('--standalone', metavar='HTML')
+args = parser.parse_args()
+OUT = args.out_dir
 
 def read(name, folder=SRC):
     with open(os.path.join(folder, name), encoding='utf-8') as f:
@@ -140,9 +146,53 @@ pricing = include(read('page.src.html', PRICING))
 left = re.findall(r'\{\{\w+\}\}|<!--@[\w-]+-->', pricing)
 assert not left, left
 
-write('index.html', page)
-write('home-v7.css', bare(read('v7.css')))
-write('home-v7.js', bare(script))
-write('pricing.html', pricing)
-write('pricing-v3.css', read('pricing.css', PRICING))
-write('pricing-v2.js', read('pricing.js', PRICING))
+# Retain a reproducible fixture for cached v7 pages and their playback tests.
+if args.legacy_v7:
+    write('legacy-v7.html', page)
+    write('home-v7.css', bare(read('v7.css')))
+    write('home-v7.js', bare(script))
+
+def bundle(names, extension):
+    parts = [bare(read('v8/' + name + '.' + extension)) for name in names.split()]
+    return re.sub(r'(?m)^[ \t]*//[^\n]*\n', '', '\n'.join(parts))
+
+
+home = read('v8/landing.src.html').replace('<!--@json-ld-->', read('json-ld.html').rstrip())
+styles = bundle('hero story call meetings proofs interview writing pill follow iphone pricing', 'css')
+scripts = bundle('hero scenes proofs pill iphone writing rewrite follow pricing call meetings', 'js')
+hero = {k: tight(v) for k, v in VOICES.items() if k.endswith('_hero')}
+assert scripts.count('{{voices}}') == 1
+scripts = scripts.replace('{{voices}}', json.dumps(hero, ensure_ascii=False, separators=(',', ':')))
+
+
+def data_url(name):
+    types = {'svg': 'image/svg+xml', 'webp': 'image/webp', 'woff2': 'font/woff2', 'm4a': 'audio/mp4'}
+    with open(os.path.join(ROOT, name), 'rb') as asset:
+        return 'data:' + types[name.split('.')[-1]] + ';base64,' + base64.b64encode(asset.read()).decode()
+
+
+def standalone():
+    page = home.replace('<script src="analytics.js"></script>', '')
+    page = re.sub(r'(src|href)="((?:assets/home/|fonts/)?[\w.-]+\.(?:webp|svg|woff2))"',
+                  lambda m: m[1] + '="' + data_url(m[2]) + '"', page)
+    css = styles.replace('fonts/onest.woff2', data_url('fonts/onest.woff2'))
+    recordings = {key: data_url('assets/home/voice/' + key + '.m4a') for key in hero}
+    audio = "'assets/home/voice/'+H.k+'.m4a'"
+    assert scripts.count(audio) == 1
+    js = scripts.replace(audio, json.dumps(recordings) + '[H.k]')
+    page = page.replace('<link rel="stylesheet" href="home-v8.css">', '<style>' + css + '</style>')
+    page = re.sub(r'<script src="home-v8.js"[^>]*></script>', lambda _: '<script>' + js + '</script>', page)
+    # Keep local fragments in the file. Other navigation still points to the site.
+    return re.sub(r'<a ([^>]*?)href="(?!#|https?:|mailto:)', r'<a \1href="https://ownflow.ai/', page)
+
+
+if args.standalone:
+    with open(args.standalone, 'w', encoding='utf-8') as output:
+        output.write(standalone())
+else:
+    write('index.html', home)
+    write('home-v8.css', styles)
+    write('home-v8.js', scripts)
+    write('pricing.html', pricing)
+    write('pricing-v3.css', read('pricing.css', PRICING))
+    write('pricing-v2.js', read('pricing.js', PRICING))
