@@ -707,9 +707,9 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     const funnel = [
       "home-hero_download",
       "home-meetings_link",
-      "home-connect_ai_link",
       "home-close_download",
       "home-pricing_link",
+      "home-connect_ai_link",
     ];
     const ids = await page.js("[...document.querySelectorAll('[data-cta-id]')].map((el) => el.dataset.ctaId)");
     assert.deepEqual(ids.filter((id) => funnel.includes(id)), funnel, "the five keep their names and order");
@@ -810,12 +810,12 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
       const sent = () => window.__ph.calls.filter((c) => c[0] === "capture" && /_click$/.test(c[1])).length;
       const before = sent();
       // the language choices are options, not buttons: they send nothing either
-      const own = [...document.querySelectorAll("button[data-try], .lm [data-l]")];
-      const inside = [...document.querySelectorAll(".mst > div, .stg > div, #phone > div")].flatMap((host) => [...(host.shadowRoot?.querySelectorAll("button") ?? [])]);
+      const own = [...document.querySelectorAll("button[data-try]:not([data-scene] *), .lm [data-l]")];
+      const inside = [...document.querySelectorAll("[data-scene] button[data-try]")];
       for (const el of [...own, ...inside]) if (el.isConnected && !el.disabled) el.click();
       return { own: own.length, inside: inside.length, sent: sent() - before };
     })()`);
-    assert.ok(tried.own >= 11 && tried.inside >= 5, JSON.stringify(tried));
+    assert.ok(tried.own >= 7 && tried.inside >= 30, JSON.stringify(tried));
     assert.equal(tried.sent, 0);
   });
 
@@ -872,8 +872,8 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
   test("section_view: each home section is reported once, when it comes into view", async () => {
     await fresh();
     await allowOn(`${base}/on/index.html`);
-    const ids = await page.js("[...document.querySelectorAll('main section')].map((s) => s.id)");
-    assert.ok(ids.every(Boolean), "every section has an id");
+    const ids = await page.js("[...document.querySelectorAll('main section[data-section-view]')].map((s) => s.id)");
+    assert.deepEqual(ids, ["top", "jobs", "agents", "iphone", "price", "close"]);
     assert.ok(await page.until(`${CALLS}.some((c) => c[1] === "section_view")`), "the first section");
     const seen = async () => (await captured("section_view")).map((c) => c[2].section_id);
     assert.deepEqual(await seen(), ["top"], "nothing below the first screen yet");
@@ -1855,7 +1855,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     }
   });
 
-  test("a real click on each control of the home page, on whatever is under the pointer, sends exactly one event", async () => {
+  test("a real click on each pointer control of the home page, on whatever is under the pointer, sends exactly one event", async () => {
     // el.click() in the test above is not a visitor's click: a click lands on the icon inside a button, and a handler that
     // swaps the icon leaves that node off the page before analytics.js looks for the button around it.
     const { userAgent } = await page.send("Browser.getVersion");
@@ -1868,14 +1868,15 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
         await page.js(NO_NAVIGATION);
         const ids = await page.js(`[...document.querySelectorAll('header a, main a, main button:not([data-try]), main summary, footer a')]
           .filter((e) => e.offsetWidth).map((e) => e.dataset.ctaId)`);
-        // on a phone the header has one button, no Pause stands under the first screen or the close, and the titles of
-        // the computer's stages are not shown
-        // The desktop header no longer duplicates the hero download.
-        assert.ok(!ids.includes("home-header_download"));
+        assert.equal(ids.includes("home-header_download"), false);
         assert.ok(ids.includes(size.mobile ? "home-hero_sign_up" : "home-hero_download"));
-        assert.equal(ids.length, size.mobile ? 18 : 28, `${size.width}: ${ids.length} controls`);
+        assert.equal(ids.length, size.mobile ? 26 : 28, `${size.width}: ${ids.length} controls`);
         const sent = () => page.js(`window.__ph.calls.filter((c) => c[0] === "capture" && /_click$/.test(c[1])).map((c) => c[2].cta_id)`);
-        for (const id of ids) {
+        // The two pause controls appear on keyboard focus. The waves handle pointer presses.
+        const keyboard = await page.js(`[...document.querySelectorAll("main .stop")]
+          .filter(e => getComputedStyle(e).pointerEvents === "none").map(e => e.dataset.ctaId)`);
+        assert.deepEqual(keyboard, ["home-hero_pause", "home-close_pause"]);
+        for (const id of ids.filter(id => !keyboard.includes(id))) {
           const at = `document.querySelector('[data-cta-id=${id}]')`;
           await page.js(`${at}.scrollIntoView({ block: "center", behavior: "instant" })`);
           await page.wait(80);
@@ -1887,6 +1888,7 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
           await page.send("Input.dispatchMouseEvent", { type: "mousePressed", ...press });
           await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...press });
           assert.deepEqual((await sent()).slice(before), [id], `${size.width} ${id}`);
+          if (id === "home-jobs_done") await page.js("document.querySelector('#agents dialog').close()");
         }
       }
     } finally {
@@ -1909,10 +1911,12 @@ describe("analytics.js", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROME}` 
     const space = { key: " ", code: "Space", windowsVirtualKeyCode: 32, text: " " };
     await press("home-hero_pause", enter);
     await press("home-hero_pause", space);
+    await press("home-close_pause", enter);
+    await press("home-close_pause", space);
     await press("home-faq_consent", enter);
     await press("home-faq_consent", space);
     await press("home-plan_compare", enter);
-    assert.deepEqual(await sent(), ["home-hero_pause", "home-hero_pause", "home-faq_consent", "home-faq_consent", "home-plan_compare"]);
+    assert.deepEqual(await sent(), ["home-hero_pause", "home-hero_pause", "home-close_pause", "home-close_pause", "home-faq_consent", "home-faq_consent", "home-plan_compare"]);
   });
 
   test("both legal pages say what the browser keeps, the banner sums it up, and recordings have their row", () => {

@@ -1,3 +1,5 @@
+import {legacyHome} from "./legacy-home.mjs";
+// Cached v7 playback. Current recordings are exercised in home-v8.test.mjs.
 // The phone's hero on the home page (600 px and narrower): one line of words and sound through the pill, playback that
 // goes on from the word on screen, and the one glide to the draft and the story after a recording ends by itself.
 // Headless Chrome; _src/home/tools/check-voice.mjs looks at the same page in Chrome and WebKit.
@@ -38,7 +40,7 @@ describe("the phone's hero", { skip: HAVE_CHROME ? false : `no Chrome at ${CHROM
   const requests = [];
 
   before(async () => {
-    server = createSite();
+    server = createSite(ROOT, legacyHome());
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     base = `http://127.0.0.1:${server.address().port}`;
     chrome = await launchChrome("ownflow-voice-chrome-", ["--mute-audio"]);

@@ -127,7 +127,7 @@ describe("the pricing page's files", () => {
   test("Free, Pro and Max, with the amounts of the home page", () => {
     const amounts = [...html.matchAll(/<h2 class="nm">(\w+)<\/h2><p class="pr"><small data-u>€<\/small>(\d+)/g)].map((m) => [m[1], m[2]]);
     assert.deepEqual(amounts, [["Free", "0"], ["Pro", "18"], ["Max", "69"]]);
-    const home = [...read("index.html").matchAll(/<h3>(\w+)<\/h3><p>[^<]*<\/p><\/div><b>€(\d+)/g)].map((m) => [m[1], m[2]]);
+    const home = [...read("index.html").matchAll(/<h3>(\w+)<\/h3><\/div>\s*<p class="cost">€(\d+)/g)].map((m) => [m[1], m[2]]);
     assert.deepEqual(amounts, home);
   });
 

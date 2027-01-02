@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".json": "application/json", ".txt": "text/plain", ".xml": "application/xml", ".m4a": "audio/mp4" };
 
-export function createSite(root = ROOT) {
+export function createSite(root = ROOT, indexHtml = null) {
   return http.createServer((req, res) => {
     let name;
     try {
@@ -23,6 +23,9 @@ export function createSite(root = ROOT) {
     // As GitHub Pages does, /pricing serves pricing.html.
     if (!path.extname(name) && fs.existsSync(path.join(root, `${name}.html`))) name += ".html";
     const local = path.normalize(`/${name}`).slice(1);
+    if (local === "index.html" && indexHtml !== null) {
+      return res.writeHead(200, {"content-type":"text/html", "cache-control":"no-store"}).end(indexHtml);
+    }
     const file = path.join(root, local);
     if (local.split(path.sep).some((part) => /^[._]/.test(part)) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return res.writeHead(404).end();
     const head = { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "cache-control": "no-store", "accept-ranges": "bytes" };

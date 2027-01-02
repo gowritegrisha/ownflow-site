@@ -1,3 +1,5 @@
+import {legacyHome} from "./legacy-home.mjs";
+// Cached v7 regression suite. The current landing page is covered in home-v8.test.mjs.
 // The home page: static rules on the committed files, and its behaviour in headless Chrome.
 // The page is built by _src/home/build.py; _src/home/tools/check-home-v6.mjs checks how it looks in Chrome and WebKit.
 // Jekyll does not publish folders that start with "_", so this file is not on the site.
@@ -15,11 +17,12 @@ import { gzipSync } from "node:zlib";
 import { CHROME, HAVE_CHROME, launchChrome } from "./chrome.mjs";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const read = (name) => fs.readFileSync(path.join(ROOT, name), "utf8");
-const BUILT = ["index.html", "home-v7.css", "home-v7.js"];
+const cached = legacyHome();
+const read = (name) => name === "legacy-v7.html" ? cached : fs.readFileSync(path.join(ROOT, name), "utf8");
+const BUILT = ["legacy-v7.html", "home-v7.css", "home-v7.js"];
 // the previous page's files, which stay for pages that visitors have cached and for a quick rollback
 const PREVIOUS = ["home.css", "home.js"];
-const html = read("index.html");
+const html = read(BUILT[0]);
 const css = read("home-v7.css");
 const js = read("home-v7.js");
 // the recordings, each fetched when somebody presses for it
@@ -97,7 +100,7 @@ describe("the home page's files", () => {
   test("the committed files are what the sources build", () => {
     const out = fs.mkdtempSync(path.join(os.tmpdir(), "ownflow-home-build-"));
     try {
-      execFileSync("python3", ["-I", path.join(ROOT, "_src/home/build.py"), out], { stdio: "pipe" });
+      execFileSync("python3", ["-I", path.join(ROOT, "_src/home/build.py"), out, "--legacy-v7"], { stdio: "pipe" });
       for (const name of BUILT) assert.equal(fs.readFileSync(path.join(out, name), "utf8"), read(name), `${name}: rebuild it`);
     } finally {
       fs.rmSync(out, { recursive: true, force: true });
@@ -451,7 +454,7 @@ describe("the home page's files", () => {
   });
 
   test("the three files weigh 70,000 bytes or less, gzipped", () => {
-    const bytes = BUILT.reduce((sum, name) => sum + gzipSync(fs.readFileSync(path.join(ROOT, name)), { level: 9 }).length, 0);
+    const bytes = BUILT.reduce((sum, name) => sum + gzipSync(read(name), { level: 9 }).length, 0);
     assert.ok(bytes <= 70000, `${bytes} bytes`);
   });
 });
@@ -468,6 +471,7 @@ describe("the home page in a browser", { skip: HAVE_CHROME ? false : `no Chrome 
   before(async () => {
     server = http.createServer((req, res) => {
       let name = decodeURIComponent(new URL(req.url, "http://x").pathname).slice(1) || "index.html";
+      if (name === "index.html") return res.writeHead(200, {"content-type": "text/html"}).end(html);
       // As GitHub Pages does, /pricing serves pricing.html.
       if (!path.extname(name) && fs.existsSync(path.join(ROOT, `${name}.html`))) name += ".html";
       const file = path.join(ROOT, path.normalize(`/${name}`));
