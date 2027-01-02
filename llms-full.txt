@@ -123,7 +123,7 @@ Try questions like these:
 - Which calls mentioned the lease?
 - Turn yesterday's call into tickets.
 
-Agents read the meetings in your Ownflow account, so you need to sign in. They can't read calls you keep on your Mac.
+Agents read the meetings in your Ownflow account, so you need to sign in. They can't read meetings kept only on your Mac.
 
 ## What agents can do
 
