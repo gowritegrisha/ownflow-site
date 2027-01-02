@@ -694,25 +694,19 @@
   }
 
   /**
-   * One widget in `node`. `token()` resolves with the newest answer, or rejects
-   * when none comes. An answer is good for one request and for a few minutes;
-   * the widget renews it, so the newest one is kept.
+   * Use the newest answer when available. If the check cannot finish, let
+   * the sign-in service decide whether to accept the request without it.
    */
   function captchaIn(node) {
     let widget = null;
     let gone = false;
-    let newest = "";
-    let failed = null;
-    let waiting = [];
+    let newest = null;
+    const waiting = [];
     const settle = (answer) => {
       newest = answer;
-      failed = null;
-      waiting.splice(0).forEach((next) => next.resolve(answer));
+      waiting.splice(0).forEach((resolve) => resolve(answer));
     };
-    const refuse = (error) => {
-      failed = error;
-      waiting.splice(0).forEach((next) => next.reject(error));
-    };
+    const unavailable = () => settle("");
     loadTurnstile().then((turnstile) => {
       if (gone) return;
       widget = turnstile.render(node, {
@@ -722,20 +716,20 @@
         "response-field": false,
         callback: settle,
         "expired-callback": () => {
-          newest = "";
+          newest = null;
         },
+        "timeout-callback": unavailable,
         "error-callback": () => {
-          refuse(new BillingError("sign_in_unavailable"));
+          unavailable();
           return true;
         },
       });
-    }, refuse);
+    }).catch(unavailable);
     return {
       token() {
-        if (newest) return Promise.resolve(newest);
-        if (failed) return Promise.reject(failed);
-        const next = new Promise((resolve, reject) => waiting.push({ resolve: resolve, reject: reject }));
-        return Promise.race([next, wait(REQUEST_TIMEOUT_MS).then(() => Promise.reject(new BillingError("sign_in_unavailable")))]);
+        if (newest !== null) return Promise.resolve(newest);
+        const next = new Promise((resolve) => waiting.push(resolve));
+        return Promise.race([next, wait(REQUEST_TIMEOUT_MS).then(() => "")]);
       },
       remove() {
         gone = true;
@@ -829,7 +823,8 @@
         const options = { emailRedirectTo: returnUrl(), shouldCreateUser: page === "account" && config.code_sign_up_open };
         // Here too, after the wait: for a field never focused, and for a form drawn again while the library loaded.
         startCheck();
-        if (captcha) options.captchaToken = await captcha.token();
+        const answer = captcha && await captcha.token();
+        if (answer) options.captchaToken = answer;
         const result = await client.auth.signInWithOtp({ email: email, options: options });
         if (result.error) {
           // otp_disabled is Supabase's answer for an address with no account when it may create none.

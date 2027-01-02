@@ -209,6 +209,51 @@ describe("the emailed code with a site key set", { skip }, () => {
     assert.deepEqual(await sent(), ["captcha-answer-1"]);
   });
 
+  for (const page of ["account", "buy", "withdraw"]) {
+    for (const failure of ["blocked", "error", "timeout", "host", "render", "silent"]) {
+      test(`${page}: send and resend without a token when the widget fails (${failure})`, async () => {
+        await t.fresh();
+        t.srv.state.blockTurnstile = failure === "blocked";
+        await t.open(page);
+        if (page === "withdraw") await t.click("[data-withdraw-sign-in-open]");
+        await t.page.js(`window.__tsFailure = ${JSON.stringify(failure)}`);
+        if (failure === "silent") {
+          // Advance only the wait for a missing answer.
+          await t.page.js(`{
+            const schedule = window.setTimeout;
+            window.setTimeout = (fn, ms, ...args) => schedule(fn, ms === 20000 ? 200 : ms, ...args);
+          }`);
+        }
+        await ask("name@example.com");
+        assert.ok(await t.page.until("document.querySelector('#signin-code')"), "first send");
+        if (page === "account") await t.click("[data-cta-id=account-resend_code]");
+        else {
+          // The cards return to the filled address to request another code.
+          await t.click(`[data-cta-id=${page}-other_email]`);
+          assert.equal(await t.page.js("document.querySelector('#signin-email').value"), "name@example.com");
+          await t.click("[data-signin] button[type=submit]");
+        }
+        assert.ok(await t.page.until("window.__sb.calls.filter(c => c[0] === 'signInWithOtp').length === 2"), "resend");
+        const requests = await t.page.js("window.__sb.calls.filter(c => c[0] === 'signInWithOtp').map(c => [c[1].email, 'captchaToken' in c[1].options])");
+        assert.deepEqual(requests, [["name@example.com", false], ["name@example.com", false]]);
+        if (failure === "blocked") assert.equal(t.srv.log.filter(r => r.path === "/ts/api.js").length, 2);
+        else {
+          assert.equal(await t.page.js("window.__ts.rendered.length"), 2);
+          assert.deepEqual(t.page.problems, []);
+        }
+      });
+    }
+  }
+
+  test("a refused code request still shows the error when the widget is unavailable", async () => {
+    await t.fresh();
+    t.srv.state.blockTurnstile = true;
+    await t.open("account");
+    await ask("limit@example.com");
+    await t.sees(word("err_too_many_emails"));
+    assert.deepEqual(await sent(), [null]);
+  });
+
   test("each request carries a fresh CAPTCHA answer", async () => {
     await t.fresh();
     await t.open("account");

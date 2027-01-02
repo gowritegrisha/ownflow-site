@@ -102,7 +102,14 @@ window.turnstile = {
   render(node, options) {
     window.__ts.options.push(options);
     const id = window.__ts.rendered.push(options.sitekey);
-    setTimeout(() => options.callback("captcha-answer-" + id), 50);
+    if (window.__tsFailure === "render") throw new Error("Cannot render widget");
+    if (window.__tsFailure === "silent") return id;
+    setTimeout(() => {
+      if (window.__tsFailure === "timeout") options["timeout-callback"]();
+      else if (window.__tsFailure === "host") options["error-callback"]("110200");
+      else if (window.__tsFailure === "error") options["error-callback"]("300030");
+      else options.callback("captcha-answer-" + id);
+    }, 50);
     return id;
   },
   remove(id) { window.__ts.removed.push(id); },
@@ -187,6 +194,7 @@ function freshState() {
     routeDelay: {},
     /** How late the sign-in library comes. */
     libraryDelay: 0,
+    blockTurnstile: false,
     withdrawals: new Set(),
     /** Languages whose word file answers 404. */
     noWords: [],
@@ -277,7 +285,8 @@ export async function setup({ salesOpen = true, words = null, banner = false, ca
       }
       if (url.pathname === "/ts/api.js") {
         srv.log.push({ method: req.method, path: url.pathname });
-        res.writeHead(200, { "content-type": TYPES[".js"] }).end(FAKE_TURNSTILE);
+        if (srv.state.blockTurnstile) res.writeHead(403).end();
+        else res.writeHead(200, { "content-type": TYPES[".js"] }).end(FAKE_TURNSTILE);
         return;
       }
       if (url.pathname.startsWith("/api/")) {
