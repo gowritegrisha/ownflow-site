@@ -137,7 +137,7 @@ export const switches = (salesOpen, maxOpen) => [
 /** Sets the switch for new accounts by emailed code, whichever way the repository has it. */
 const codeSignUp = (code, open) => code.replace(/code_sign_up_open: (?:false|true),/, `code_sign_up_open: ${open},`);
 
-function copySite(dest, port, salesOpen, words, banner, captcha, maxOpen, codeSignUpOpen, testflight) {
+function copySite(dest, port, salesOpen, words, banner, captcha, maxOpen, codeSignUpOpen, providersOpen, testflight) {
   fs.cpSync(SITE, dest, {
     recursive: true,
     filter: (src) => {
@@ -157,6 +157,7 @@ function copySite(dest, port, salesOpen, words, banner, captcha, maxOpen, codeSi
     [/supabase_js_src: "[^"]*",/g, `supabase_js_src: "http://127.0.0.1:${port}/sb/supabase.js",`],
     [/supabase_js_integrity: "[^"]*",/g, `supabase_js_integrity: "${integrity}",`],
     ...switches(salesOpen, maxOpen),
+    [/providers_open: (?:false|true),/g, `providers_open: ${providersOpen},`],
     // Stripe's pages are pretend ones too, answered inside Chrome.
     [/stripe_domain: "stripe\.com",/g, `stripe_domain: "stripe.test",`],
     [/turnstile_site_key: "[^"]*",/g, `turnstile_site_key: "${captcha ? "test-site-key" : ""}",`],
@@ -256,7 +257,7 @@ function answer(state, method, route, auth, body) {
  * loads unless a test presses "Allow", and what it then sends stays here.
  * `testflight` turns the iPhone beta's switch on, with that address.
  */
-export async function setup({ salesOpen = true, words = null, banner = false, captcha = false, maxOpen = false, codeSignUpOpen = false, testflight = "" } = {}) {
+export async function setup({ salesOpen = true, words = null, banner = false, captcha = false, maxOpen = false, codeSignUpOpen = false, providersOpen = false, testflight = "" } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ownflow-pay-site-"));
   const srv = { log: [], state: freshState() };
   const server = http.createServer((req, res) => {
@@ -307,7 +308,7 @@ export async function setup({ salesOpen = true, words = null, banner = false, ca
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = server.address().port;
-  copySite(root, port, salesOpen, words, banner, captcha, maxOpen, codeSignUpOpen, testflight);
+  copySite(root, port, salesOpen, words, banner, captcha, maxOpen, codeSignUpOpen, providersOpen, testflight);
   const base = `http://127.0.0.1:${port}`;
   const chrome = await launchChrome("ownflow-pay-chrome-");
   const page = chrome.page;
