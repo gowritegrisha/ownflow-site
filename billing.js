@@ -74,7 +74,7 @@
     stripe_domain: "stripe.com",
     // Cloudflare Turnstile for the emailed code. The same key as SITE_KEY in captcha.js; a site key is public by
     // design. While it is empty no widget is loaded and sign-in sends no CAPTCHA answer.
-    turnstile_site_key: "",
+    turnstile_site_key: "0x4AAAAAAHONPGcBYKjoovQZ",
     turnstile_src: "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit",
   };
 

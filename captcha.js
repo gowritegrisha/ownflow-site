@@ -31,7 +31,7 @@
   /* The production Turnstile site key. A site key is public by design. billing.js holds
      the same one (turnstile_site_key), so set both together. While it is empty the page
      does nothing. */
-  var SITE_KEY = "";
+  var SITE_KEY = "0x4AAAAAAHONPGcBYKjoovQZ";
   /* Explicit rendering, so nothing renders until a host has been found. */
   var ON_TURNSTILE_LOAD = "ownflowCaptchaReady";
   var TURNSTILE_API = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=" + ON_TURNSTILE_LOAD;
