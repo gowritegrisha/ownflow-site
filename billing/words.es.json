@@ -206,7 +206,7 @@
   "log_out": "Cerrar sesión",
   "continue_apple": "Continuar con Apple",
   "continue_github": "Continuar con GitHub",
-  "apple_relay": "¿Usaste Ocultar mi correo? Continúa con Apple. Si usas tu correo habitual, podrías crear otra cuenta.",
+  "apple_relay": "¿Te registraste con Apple y ocultaste tu correo? Continúa con Apple.",
   "open_browser": "Para usar Apple, Google o GitHub, abre esta página en el navegador de tu móvil.",
   "mac_sign_in_apple": "Inicia sesión con Apple.",
   "mac_in_app_apple": "Inicia sesión con Apple en la app.",
